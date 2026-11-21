@@ -1,0 +1,153 @@
+<header class="page-heading">
+  <div>
+    <h1>{{ i18n.t('Insurance') }}</h1>
+  </div>
+  @if (section() === 'Claims') {
+    <button class="btn primary large" (click)="open()">
+      <ui-icon name="plus" />{{ i18n.t('New claim') }}
+    </button>
+  }
+</header>
+<div class="tabs" [attr.aria-label]="i18n.t('Insurance sections')">
+  @for (t of sections; track t) {
+    <button class="tab-button" [attr.aria-pressed]="section() === t" (click)="section.set(t)">
+      {{ i18n.label(t) }}
+    </button>
+  }
+</div>
+@if (section() === 'Claims') {
+  <div class="filters">
+    <div class="searchbox">
+      <ui-icon name="search" /><input
+        [attr.aria-label]="i18n.t('Search claims')"
+        [placeholder]="i18n.t('Claim, patient or provider')"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event)"
+      />
+    </div>
+    <select
+      [attr.aria-label]="i18n.t('Claim status')"
+      [ngModel]="filter()"
+      (ngModelChange)="filter.set($event)"
+    >
+      <option value="">{{ i18n.t('All statuses') }}</option>
+      <option value="pending">{{ i18n.t('Pending review') }}</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ i18n.label(s) }}</option>
+      }
+    </select>
+  </div>
+  <section class="panel">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('Claim / invoice') }}</th>
+            <th>{{ i18n.t('Patient / provider') }}</th>
+            <th>{{ i18n.t('Status') }}</th>
+            <th class="amount">{{ i18n.t('Requested') }}</th>
+            <th class="amount">{{ i18n.t('Approved amount') }}</th>
+            <th class="amount">{{ i18n.t('Received') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.c.id) {
+            <tr>
+              <td>
+                <button class="row-link" (click)="open(r.c)">{{ r.c.id }}</button><small
+                  ><a [routerLink]="['/billing', r.i.id]">{{ r.i.id }}</a></small
+                >
+              </td>
+              <td>
+                <strong>{{ store.patientName(r.i.patientId) }}</strong><small>{{
+                  r.c.provider
+                }}</small>
+              </td>
+              <td><ui-badge [value]="r.c.status" /></td>
+              <td class="amount nowrap">{{ i18n.money(r.c.requested) }} {{ i18n.t('JOD') }}</td>
+              <td class="amount nowrap">{{ i18n.money(r.c.approved) }} {{ i18n.t('JOD') }}</td>
+              <td class="amount nowrap">{{ i18n.money(r.received) }} {{ i18n.t('JOD') }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">{{ i18n.t('No claims match this view.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <insurance-coverage [view]="section() === 'Policies' ? 'Policies' : 'Providers'" />
+}
+@if (editing()) {
+  <ui-dialog
+    [heading]="
+      selected() ? i18n.t('Edit claim {id}', { id: selected() }) : i18n.t('New insurance claim')
+    "
+    (dismissed)="editing.set(false)"
+    ><form [formGroup]="form" (ngSubmit)="save()">
+      @if (!available().length) {
+        <p class="message">
+          {{ i18n.t('A new claim needs an invoice with an insurer share.') }}
+          <a routerLink="/billing" [queryParams]="{ new: 1 }">{{ i18n.t('Create invoice') }}</a>
+        </p>
+      }
+      <label
+        >{{ i18n.t('Invoice')
+        }}<select formControlName="invoiceId" (change)="chooseInvoice()">
+          <option value="">{{ i18n.t('Select invoice') }}</option>
+          @for (i of available(); track i.id) {
+            <option [value]="i.id">{{ i.id }} · {{ store.patientName(i.patientId) }}</option>
+          }
+        </select></label
+      >
+      <div class="form-grid">
+        <label
+          >{{ i18n.t('Provider')
+          }}<input dir="auto" formControlName="provider" required maxlength="100" /></label
+        ><label
+          >{{ i18n.t('Membership ID') }}<input formControlName="member" required maxlength="80"
+        /></label>
+        <label
+          >{{ i18n.t('Requested (JOD)')
+          }}<input
+            dir="ltr"
+            type="number"
+            step=".001"
+            min=".001"
+            formControlName="requested"
+            required /></label
+        ><label
+          >{{ i18n.t('Approved (JOD)')
+          }}<input dir="ltr" type="number" step=".001" min="0" formControlName="approved"
+        /></label>
+      </div>
+      <label
+        >{{ i18n.t('Claim status')
+        }}<select formControlName="status">
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ i18n.label(s) }}</option>
+          }
+        </select></label
+      >
+      @if (selected()) {
+        <a class="row-link" [routerLink]="['/billing', form.controls.invoiceId.value]">{{
+          i18n.t('Open invoice and payments')
+        }}</a>
+      }
+      @if (error()) {
+        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="editing.set(false)">
+          {{ i18n.t('Cancel') }}</button><button
+          class="btn primary"
+          [disabled]="!available().length"
+        >
+          {{ i18n.t('Save claim') }}
+        </button>
+      </div>
+    </form></ui-dialog
+  >
+}

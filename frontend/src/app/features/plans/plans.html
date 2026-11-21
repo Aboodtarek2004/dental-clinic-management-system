@@ -1,0 +1,166 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.t('Clinical workspace') }}</p>
+    <h1>{{ i18n.t('Treatment plans') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="adding.set(true)">
+    <ui-icon name="plus" />{{ i18n.t('New treatment plan') }}
+  </button>
+</header>
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      [attr.aria-label]="i18n.t('Search treatment plans')"
+      [placeholder]="i18n.t('Plan or patient')"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+  </div>
+  <select
+    [attr.aria-label]="i18n.t('Plan status')"
+    [ngModel]="status()"
+    (ngModelChange)="status.set($event)"
+  >
+    <option value="">{{ i18n.t('All statuses') }}</option>
+    @for (s of statuses; track s) {
+      <option [value]="s">{{ i18n.label(s) }}</option>
+    }
+  </select>
+</div>
+<section class="panel">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('Plan') }}</th>
+          <th>{{ i18n.t('Patient') }}</th>
+          <th>{{ i18n.t('Dentist') }}</th>
+          <th>{{ i18n.t('Status') }}</th>
+          <th class="amount">{{ i18n.t('Estimate') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of list(); track p.id) {
+          <tr>
+            <td>
+              <button class="row-link" (click)="open(p.id)">{{ p.title }}</button><small>{{
+                p.id
+              }}</small>
+            </td>
+            <td>
+              <a class="row-link" [routerLink]="['/patients', p.patientId]">{{
+                store.patientName(p.patientId)
+              }}</a>
+            </td>
+            <td>{{ store.staffName(p.dentistId) }}</td>
+            <td><ui-badge [value]="p.status" /></td>
+            <td class="amount nowrap">{{ i18n.money(total(p.procedures)) }} {{ i18n.t('JOD') }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">{{ i18n.t('No matching treatment plans.') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (adding()) {
+  <plan-editor
+    [patientId]="preset"
+    [tooth]="tooth"
+    (dismissed)="adding.set(false)"
+    (saved)="adding.set(false); open($event)"
+  />
+}
+@if (plan(); as p) {
+  <ui-dialog [heading]="p.title" [wide]="true" (dismissed)="selected.set('')"
+    ><div class="stack">
+      <p>
+        {{ p.id }} · <strong>{{ store.patientName(p.patientId) }}</strong> ·
+        {{ store.staffName(p.dentistId) }} · {{ i18n.date(p.date) }}
+      </p>
+      <div class="inline">
+        <ui-badge [value]="p.status" /><select
+          class="no-print"
+          [attr.aria-label]="i18n.t('Change plan status')"
+          [ngModel]="p.status"
+          (ngModelChange)="changeStatus($event)"
+        >
+          @for (s of statuses; track s) {
+            <option [value]="s">{{ i18n.label(s) }}</option>
+          }
+        </select>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('Procedure') }}</th>
+            <th>{{ i18n.t('Tooth') }}</th>
+            <th class="amount">{{ i18n.t('Estimate') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of p.procedures; track $index) {
+            <tr>
+              <td>{{ row.label }}</td>
+              <td>{{ row.tooth ?? '—' }}</td>
+              <td class="amount">{{ i18n.money(row.fee) }} {{ i18n.t('JOD') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <div class="ledger-line">
+        <strong>{{ i18n.t('Estimated total') }}</strong><strong
+          >{{ i18n.money(total(p.procedures)) }} {{ i18n.t('JOD') }}</strong
+        >
+      </div>
+      <div>
+        <h3>{{ i18n.t('Treatment sessions') }}</h3>
+        <ul class="note-list">
+          @for (s of p.sessions; track s.id) {
+            <li>
+              <p dir="auto">{{ s.note }}</p>
+              <small>{{ i18n.date(s.at.slice(0, 10)) }} · {{ s.author }}</small>
+            </li>
+          } @empty {
+            <li class="muted">{{ i18n.t('No sessions recorded.') }}</li>
+          }
+        </ul>
+      </div>
+      <div class="no-print stack">
+        <label class="field"
+          >{{ i18n.t('Session note')
+          }}<textarea
+            dir="auto"
+            maxlength="4000"
+            [ngModel]="note()"
+            (ngModelChange)="note.set($event)"
+          ></textarea>
+        </label>
+        <div>
+          <button class="btn" (click)="addSession()">{{ i18n.t('Add session') }}</button>
+        </div>
+      </div>
+      @if (error()) {
+        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button class="btn" (click)="print()">
+          <ui-icon name="print" />{{ i18n.t('Print plan / PDF') }}
+        </button>
+        @if (store.finance()) {
+          @if (invoice(); as i) {
+            <a class="btn primary" [routerLink]="['/billing', i.id]">{{
+              i18n.t('View invoice')
+            }}</a>
+          } @else if (p.status !== 'Cancelled') {
+            <a class="btn primary" routerLink="/billing" [queryParams]="{ new: 1, plan: p.id }">{{
+              i18n.t('Create invoice')
+            }}</a>
+          }
+        }
+      </div>
+    </div></ui-dialog
+  >
+}

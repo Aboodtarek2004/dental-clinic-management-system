@@ -1,0 +1,33 @@
+import { Component, inject, computed, input } from '@angular/core';
+import { LanguageService } from '../core/i18n/language';
+@Component({
+  selector: 'ui-badge',
+  template: `<span class="badge" [attr.data-tone]="tone()"
+    ><i aria-hidden="true"></i>{{ i18n.label(value()) }}</span
+  >`,
+})
+export class Badge {
+  readonly i18n = inject(LanguageService);
+  readonly value = input.required<string>();
+  readonly tone = computed(() => {
+    const value = this.value();
+    if (
+      [
+        'Pending',
+        'Unpaid',
+        'Partially paid',
+        'Low stock',
+        'Expiring soon',
+        'Under Review',
+        'Partially Approved',
+        'Decay',
+      ].includes(value)
+    )
+      return 'amber';
+    if (['Cancelled', 'No-Show', 'Rejected', 'Expired', 'Inactive', 'Missing'].includes(value))
+      return 'rose';
+    if (['Planned', 'Draft', 'In Progress', 'Submitted', 'Crown', 'Root canal'].includes(value))
+      return 'violet';
+    return 'blue';
+  });
+}

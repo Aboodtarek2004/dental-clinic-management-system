@@ -1,0 +1,105 @@
+<a class="skip-link" href="#workspace">{{ i18n.t('Skip to content') }}</a>
+<ng-template #navigationContent>
+  <div class="brand">
+    <span class="brand-mark"><ui-icon name="tooth" /></span
+    ><span>{{ i18n.t('Dental') }}<br />{{ i18n.t('Clinic OS') }}</span>
+  </div>
+  <nav [attr.aria-label]="i18n.t('Main navigation')">
+    @for (item of links(); track item.path) {
+      <a
+        [routerLink]="['/', item.path]"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
+        (click)="closeDrawer()"
+      >
+        <ui-icon [name]="item.icon" /><span>{{ i18n.label(item.title) }}</span>
+      </a>
+      @if (item.path === 'patients' && store.clinical()) {
+        <button type="button" (click)="openPanel('chart')">
+          <ui-icon name="tooth" /><span>{{ i18n.t('Dental chart') }}</span>
+        </button>
+      }
+    }
+  </nav>
+  <div class="preferences">
+    <button type="button" class="appearance-trigger" (click)="openPanel('appearance')">
+      <ui-icon name="settings" /><span>{{ i18n.t('Appearance') }}</span
+      ><span class="sample" [class.ice]="appearance.current() === 'ice'" aria-hidden="true"></span>
+    </button>
+    <ui-language-switch />
+  </div>
+</ng-template>
+<aside class="sidebar"><ng-container *ngTemplateOutlet="navigationContent" /></aside>
+<dialog
+  #drawer
+  class="nav-drawer"
+  [attr.aria-label]="i18n.t('Clinic navigation')"
+  (click)="$event.target === drawer && closeDrawer()"
+>
+  <div class="drawer-content">
+    <button
+      class="drawer-close"
+      type="button"
+      (click)="closeDrawer()"
+      [attr.aria-label]="i18n.t('Close navigation')"
+    >
+      <ui-icon name="close" />
+    </button>
+    <ng-container *ngTemplateOutlet="navigationContent" />
+  </div>
+</dialog>
+<div class="workspace">
+  <ui-workspace-header
+    [title]="title()"
+    (menu)="drawer.showModal()"
+    (profiles)="openPanel('profiles')"
+  />
+  <main id="workspace" tabindex="-1">
+    @if (i18n.loadFailed()) {
+      <p class="message error" role="alert" lang="ar" dir="rtl">
+        تعذّر تحميل العربية. أعد الاتصال بالموقع ثم اضغط «العربية» للمحاولة مجددًا.
+      </p>
+    }
+    @if (store.storageNotice()) {
+      <p class="message error" role="status">{{ i18n.label(store.storageNotice()) }}</p>
+    }
+    <router-outlet />
+  </main>
+</div>
+<div class="toast-region" role="status" aria-live="polite">
+  @if (feedback.message()) {
+    <div class="toast"><ui-icon name="check" />{{ i18n.label(feedback.message()) }}</div>
+  }
+</div>
+@defer (when dialog() === 'appearance') {
+  @if (dialog() === 'appearance') {
+    <ui-appearance-picker (dismissed)="dialog.set(null)" />
+  }
+}
+@defer (when dialog() === 'chart') {
+  @if (dialog() === 'chart') {
+    <ui-dialog [heading]="i18n.t('Open a dental chart')" (dismissed)="dialog.set(null)">
+      <ui-patient-picker (valueChange)="openChart($event)" />
+    </ui-dialog>
+  }
+}
+@if (dialog() === 'profiles') {
+  <ui-dialog [heading]="i18n.t('Workspace profile')" (dismissed)="dialog.set(null)">
+    <p class="dialog-intro">{{ i18n.t('Choose a demo staff member to open their workspace.') }}</p>
+    <div class="profile-list">
+      @for (person of activeStaff(); track person.id) {
+        <button type="button" (click)="switchProfile(person.id)">
+          <span class="avatar small">{{ initials(person.name) }}</span>
+          <span
+            ><strong
+              ><bdi>{{ person.name }}</bdi></strong
+            ><small>{{ i18n.label(person.role) }}</small></span
+          >
+          @if (person.id === store.profile().id) {
+            <ui-icon name="check" />
+          }
+        </button>
+      }
+    </div>
+  </ui-dialog>
+}

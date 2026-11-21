@@ -1,0 +1,39 @@
+.searchbox {
+  width: 100%;
+}
+.results {
+  display: grid;
+  gap: 15px;
+  max-height: 54vh;
+  overflow-y: auto;
+}
+.results:not(:empty) {
+  margin-top: 15px;
+}
+h3 {
+  color: var(--muted);
+  font-size: 0.84rem;
+  margin-block: 0 4px;
+}
+a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 4px;
+  text-decoration: none;
+  border-bottom: 1px solid var(--soft-line);
+}
+a:hover {
+  background: var(--blue-wash);
+}
+strong,
+small {
+  display: block;
+}
+strong {
+  color: var(--ink);
+}
+a > ui-icon:last-child {
+  margin-inline-start: auto;
+  width: 15px;
+}

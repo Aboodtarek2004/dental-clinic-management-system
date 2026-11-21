@@ -1,0 +1,89 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.t('Practice administration') }}</p>
+    <h1>{{ i18n.t('Staff') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="open()">
+    <ui-icon name="plus" />{{ i18n.t('Add staff member') }}
+  </button>
+</header>
+<section class="panel">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('Staff member') }}</th>
+          <th>{{ i18n.t('Role') }}</th>
+          <th>{{ i18n.t('Working hours') }}</th>
+          <th>{{ i18n.t('Status') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (s of store.data().staff; track s.id) {
+          <tr>
+            <td>
+              <div class="person">
+                <span class="avatar small">{{ initials(s.name) }}</span>
+                <div>
+                  <button class="row-link" (click)="open(s)">{{ s.name }}</button><small
+                    ><bdi>{{ s.email }}</bdi></small
+                  >
+                </div>
+              </div>
+            </td>
+            <td>{{ i18n.label(s.role) }}</td>
+            <td class="nowrap mono">
+              <bdi dir="ltr">{{ i18n.time(s.start) }} – {{ i18n.time(s.end) }}</bdi>
+            </td>
+            <td><ui-badge [value]="s.active ? 'Active' : 'Inactive'" /></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (editing()) {
+  <ui-dialog
+    [heading]="i18n.t(selected() ? 'Edit staff member' : 'Add staff member')"
+    (dismissed)="editing.set(false)"
+    ><form [formGroup]="form" (ngSubmit)="save()">
+      <label
+        >{{ i18n.t('Full name')
+        }}<input dir="auto" formControlName="name" maxlength="100" required /></label
+      ><label
+        >{{ i18n.t('Email') }}<input dir="ltr" type="email" formControlName="email" required
+      /></label>
+      <div class="form-grid">
+        <label
+          >{{ i18n.t('Role')
+          }}<select formControlName="role">
+            @for (r of roles; track r) {
+              <option [value]="r">{{ i18n.label(r) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ i18n.t('Status')
+          }}<select formControlName="active">
+            <option [ngValue]="true">{{ i18n.t('Active') }}</option>
+            <option [ngValue]="false">{{ i18n.t('Inactive') }}</option>
+          </select></label
+        ><label
+          >{{ i18n.t('Workday starts')
+          }}<input formControlName="start" dir="ltr" type="time" required /></label
+        ><label
+          >{{ i18n.t('Workday ends') }}<input formControlName="end" dir="ltr" type="time" required
+        /></label>
+      </div>
+      @if (error()) {
+        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="editing.set(false)">
+          {{ i18n.t('Cancel') }}</button><button class="btn primary">
+          {{ i18n.t('Save staff member') }}
+        </button>
+      </div>
+    </form></ui-dialog
+  >
+}

@@ -1,0 +1,77 @@
+import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  PRIMARY_OUTLET,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
+import { AppearanceService } from './core/appearance';
+import { LanguageService } from './core/i18n/language';
+import { ClinicStore } from './core/clinic-store';
+import { initials } from './core/date';
+import { homeFor, navigation } from './core/navigation';
+import { AppearancePicker } from './ui/appearance-picker';
+import { Dialog } from './ui/dialog';
+import { Icon } from './ui/icon';
+import { LanguageSwitch } from './ui/language-switch';
+import { PatientPicker } from './ui/patient-picker';
+import { WorkspaceHeader } from './ui/workspace-header';
+import { Feedback } from './ui/feedback';
+
+@Component({
+  selector: 'app-root',
+  imports: [
+    NgTemplateOutlet,
+    RouterOutlet,
+    RouterLink,
+    RouterLinkActive,
+    Dialog,
+    Icon,
+    LanguageSwitch,
+    WorkspaceHeader,
+    AppearancePicker,
+    PatientPicker,
+  ],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App {
+  readonly i18n = inject(LanguageService);
+  readonly store = inject(ClinicStore);
+  readonly appearance = inject(AppearanceService);
+  readonly feedback = inject(Feedback);
+  private readonly router = inject(Router);
+  readonly links = computed(() =>
+    navigation.filter((item) => item.roles.includes(this.store.role())),
+  );
+  readonly title = computed(() => {
+    const section =
+      this.router.lastSuccessfulNavigation()?.finalUrl?.root.children[PRIMARY_OUTLET]?.segments[0]
+        ?.path;
+    return this.links().find((item) => item.path === section)?.title ?? this.links()[0].title;
+  });
+  readonly activeStaff = computed(() => this.store.data().staff.filter((staff) => staff.active));
+  readonly dialog = signal<'appearance' | 'profiles' | 'chart' | null>(null);
+  readonly initials = initials;
+  readonly drawer = viewChild.required<ElementRef<HTMLDialogElement>>('drawer');
+  closeDrawer(): void {
+    const drawer = this.drawer().nativeElement;
+    if (drawer.open) drawer.close();
+  }
+  openPanel(panel: 'appearance' | 'profiles' | 'chart'): void {
+    this.closeDrawer();
+    this.dialog.set(panel);
+  }
+  switchProfile(id: string): void {
+    this.store.switchProfile(id);
+    this.dialog.set(null);
+    void this.router.navigate(['/', homeFor(this.store.role())]);
+  }
+  openChart(id: string): void {
+    if (!this.store.clinical() || !this.store.canOpenPatient(id)) return;
+    this.dialog.set(null);
+    void this.router.navigate(['/patients', id], { queryParams: { section: 'chart' } });
+  }
+}

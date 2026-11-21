@@ -1,0 +1,243 @@
+<a class="back" routerLink="/billing"><ui-icon name="arrow-left" />{{ i18n.t('Invoices') }}</a>
+@if (invoice(); as i) {
+  @if (balance(); as b) {
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">{{ i18n.t('Billing / Invoices') }}</p>
+        <div class="heading-title">
+          <h1>
+            {{ i18n.t('Invoice') }} <bdi>{{ i.id }}</bdi>
+          </h1>
+          <ui-badge [value]="status(i)" />
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" (click)="print()">
+          <ui-icon name="print" />{{ i18n.t('Print / PDF') }}
+        </button>
+        @if (b.open > 0) {
+          <button class="btn primary" (click)="openPayment()">
+            <ui-icon name="plus" />{{ i18n.t('Record payment') }}
+          </button>
+        }
+      </div>
+    </header>
+    <div class="stack">
+      <div class="panel pad inline">
+        <ui-icon name="users" /><strong>{{ store.patientName(i.patientId) }}</strong
+        ><small>{{ i.patientId }}</small
+        ><span class="push">{{ i18n.date(i.date) }}</span>
+      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Invoice items') }}</h2>
+          @if (i.planId) {
+            <small
+              >{{ i18n.t('Treatment plan') }} <bdi>{{ i.planId }}</bdi></small
+            >
+          }
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('Procedure') }}</th>
+                <th>{{ i18n.t('Tooth') }}</th>
+                <th class="amount">{{ i18n.t('Amount') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of i.items; track $index) {
+                <tr>
+                  <td>{{ row.label }}</td>
+                  <td>{{ row.tooth ?? '—' }}</td>
+                  <td class="amount">{{ i18n.money(row.fee) }} {{ i18n.t('JOD') }}</td>
+                </tr>
+              }
+              @if (i.discount) {
+                <tr>
+                  <td colspan="2">{{ i18n.t('Discount') }}</td>
+                  <td class="amount">−{{ i18n.money(i.discount) }} {{ i18n.t('JOD') }}</td>
+                </tr>
+              }
+              <tr>
+                <td colspan="2">
+                  <strong>{{ i18n.t('Invoice total') }}</strong>
+                </td>
+                <td class="amount">
+                  <strong>{{ i18n.money(b.total) }} {{ i18n.t('JOD') }}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <div class="two-col">
+        <section class="panel pad">
+          <h2>{{ i18n.t('Patient') }}</h2>
+          <dl class="facts">
+            <div>
+              <dt>{{ i18n.t('Patient share') }}</dt>
+              <dd>{{ i18n.money(b.patientShare) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Paid by patient') }}</dt>
+              <dd>{{ i18n.money(b.patientPaid) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Patient balance') }}</dt>
+              <dd>{{ i18n.money(b.patientBalance) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+          </dl>
+        </section>
+        <section class="panel pad">
+          <h2>{{ i18n.t('Insurance') }}</h2>
+          <dl class="facts">
+            <div>
+              <dt>{{ i18n.t('Allocated insurer share') }}</dt>
+              <dd>{{ i18n.money(i.insurerShare) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Approved claim') }}</dt>
+              <dd>{{ i18n.money(claim()?.approved ?? 0) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Received from insurer') }}</dt>
+              <dd>{{ i18n.money(b.insurerPaid) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Insurer balance') }}</dt>
+              <dd>{{ i18n.money(b.insurerBalance) }} {{ i18n.t('JOD') }}</dd>
+            </div>
+          </dl>
+          @if (i.insurerShare > 0) {
+            <a
+              class="row-link no-print"
+              routerLink="/insurance"
+              [queryParams]="{ invoice: i.id }"
+              >{{ i18n.t(claim() ? 'Open claim' : 'Create claim') }}</a
+            >
+          }
+        </section>
+      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Payment history') }}</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>{{ i18n.t('Receipt') }}</th>
+                <th>{{ i18n.t('Date') }}</th>
+                <th>{{ i18n.t('Payer') }}</th>
+                <th>{{ i18n.t('Method') }}</th>
+                <th class="amount">{{ i18n.t('Amount') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of i.payments; track p.id) {
+                <tr>
+                  <td>
+                    <button class="row-link" (click)="receipt.set(p)">{{ p.id }}</button>
+                  </td>
+                  <td>{{ i18n.date(p.date) }}</td>
+                  <td>{{ i18n.label(p.payer) }}</td>
+                  <td>{{ i18n.label(p.method) }}</td>
+                  <td class="amount">{{ i18n.money(p.amount) }} {{ i18n.t('JOD') }}</td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="5" class="empty">{{ i18n.t('No payments recorded.') }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+    @if (paying()) {
+      <ui-dialog [heading]="i18n.t('Record payment')" (dismissed)="paying.set(false)"
+        ><form (ngSubmit)="save()">
+          <p>{{ i.id }} · {{ store.patientName(i.patientId) }}</p>
+          <label
+            >{{ i18n.t('Payer')
+            }}<select name="payer" [ngModel]="payer()" (ngModelChange)="switchPayer($event)">
+              <option value="Patient">{{ i18n.t('Patient') }}</option>
+              <option value="Insurer">{{ i18n.t('Insurer') }}</option>
+            </select></label
+          >
+          <div class="message">
+            {{ i18n.t('Available to record') }} · {{ i18n.money(limit()) }} {{ i18n.t('JOD') }}
+          </div>
+          <div class="form-grid">
+            <label
+              >{{ i18n.t('Amount (JOD)')
+              }}<input
+                name="amount"
+                dir="ltr"
+                type="number"
+                min=".001"
+                step=".001"
+                required
+                [ngModel]="amount()"
+                (ngModelChange)="amount.set($event)"
+            /></label>
+            <label
+              >{{ i18n.t('Payment method')
+              }}<select name="method" [ngModel]="method()" (ngModelChange)="method.set($event)">
+                <option value="Card">{{ i18n.t('Card') }}</option>
+                <option value="Cash">{{ i18n.t('Cash') }}</option>
+                <option value="Bank transfer">{{ i18n.t('Bank transfer') }}</option>
+              </select></label
+            >
+          </div>
+          @if (error()) {
+            <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+          }
+          <div class="form-actions">
+            <button class="btn" type="button" (click)="paying.set(false)">
+              {{ i18n.t('Cancel') }}</button><button class="btn primary">
+              {{ i18n.t('Save payment') }}
+            </button>
+          </div>
+        </form></ui-dialog
+      >
+    }
+    @if (receipt(); as r) {
+      <ui-dialog [heading]="i18n.t('Payment receipt')" (dismissed)="receipt.set(null)"
+        ><h3>{{ r.id }}</h3>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Invoice') }}</dt>
+            <dd>{{ i.id }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Patient') }}</dt>
+            <dd>{{ store.patientName(i.patientId) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Date') }}</dt>
+            <dd>{{ i18n.date(r.date) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Payer / method') }}</dt>
+            <dd>{{ i18n.label(r.payer) }} / {{ i18n.label(r.method) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Amount received') }}</dt>
+            <dd>{{ i18n.money(r.amount) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+        </dl>
+        <div class="form-actions">
+          <button class="btn primary" (click)="print()">{{ i18n.t('Print receipt / PDF') }}</button>
+        </div></ui-dialog
+      >
+    }
+  }
+} @else {
+  <section class="panel empty">
+    <h2>{{ i18n.t('Invoice unavailable') }}</h2>
+    <a routerLink="/billing">{{ i18n.t('Return to billing') }}</a>
+  </section>
+}

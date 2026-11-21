@@ -1,0 +1,337 @@
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { Appointment, Claim, ClinicData, Invoice, Patient, Payment, Plan } from './models';
+import { dateKey, nextId, newId } from './date';
+import { createDemo } from './seed';
+import { balances, paymentLimit, subtotal } from './finance';
+import { scheduleError } from './scheduling';
+import { LanguageService } from './i18n/language';
+
+const storageKey = 'dental-clinic-os.v1';
+interface Snapshot {
+  anchor: string;
+  changes: Partial<ClinicData>;
+}
+const emptySnapshot = (): Snapshot => ({ anchor: dateKey(), changes: {} });
+function readSnapshot(raw: string | null): Snapshot {
+  if (!raw) return emptySnapshot();
+  const value = JSON.parse(raw) as Snapshot;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(value.anchor) ||
+    !value.changes ||
+    typeof value.changes !== 'object'
+  )
+    throw new Error('Invalid workspace data.');
+  return value;
+}
+
+@Injectable({ providedIn: 'root' })
+export class ClinicStore {
+  private readonly i18n = inject(LanguageService);
+  readonly storageNotice = signal('');
+  private lastStored: string | null = null;
+  private snapshot = this.initialSnapshot();
+  private base = createDemo(this.snapshot.anchor);
+  private readonly state = signal<ClinicData>({ ...this.base, ...this.snapshot.changes });
+  readonly data = this.state.asReadonly();
+  readonly lowStock = computed(() =>
+    this.data().inventory.filter((item) => item.onHand <= item.minimum),
+  );
+  readonly pendingClaims = computed(() =>
+    this.data().claims.filter(
+      (claim) => claim.status === 'Submitted' || claim.status === 'Under Review',
+    ),
+  );
+  readonly today = signal(dateKey());
+  private readonly profileId = signal(this.initialProfile());
+  readonly profile = computed(
+    () =>
+      this.data().staff.find((person) => person.id === this.profileId() && person.active) ??
+      this.data().staff.find((person) => person.active && person.role === 'Clinic administrator')!,
+  );
+  readonly role = computed(() => this.profile().role);
+  readonly clinical = computed(
+    () => this.role() === 'Dentist' || this.role() === 'Clinic administrator',
+  );
+  readonly finance = computed(
+    () => this.role() === 'Accountant' || this.role() === 'Clinic administrator',
+  );
+  readonly intake = computed(
+    () => this.role() === 'Receptionist' || this.role() === 'Clinic administrator',
+  );
+  readonly dentists = computed(() =>
+    this.data().staff.filter((staff) => staff.role === 'Dentist' && staff.active),
+  );
+  private readonly patientRows = computed(() => this.data().patients);
+  private readonly staffRows = computed(() => this.data().staff);
+  private readonly patientMap = computed(() => new Map(this.patientRows().map((p) => [p.id, p])));
+  private readonly staffMap = computed(() => new Map(this.staffRows().map((p) => [p.id, p])));
+  readonly visits = computed(() =>
+    this.role() === 'Dentist'
+      ? this.data().appointments.filter((a) => a.dentistId === this.profile().id)
+      : this.data().appointments,
+  );
+  readonly plans = computed(() =>
+    this.role() === 'Dentist'
+      ? this.data().plans.filter((p) => p.dentistId === this.profile().id)
+      : this.data().plans,
+  );
+  readonly patients = computed(() => {
+    if (this.role() !== 'Dentist') return this.data().patients;
+    const assigned = new Set([...this.visits(), ...this.plans()].map((record) => record.patientId));
+    return this.data().patients.filter(
+      (p) => p.dentistId === this.profile().id || assigned.has(p.id),
+    );
+  });
+  constructor() {
+    const refreshDate = () => this.today.set(dateKey());
+    const reload = (event: StorageEvent) => {
+      if (event.key !== storageKey && event.key !== null) return;
+      this.snapshot = this.initialSnapshot();
+      this.base = createDemo(this.snapshot.anchor);
+      this.state.set({ ...this.base, ...this.snapshot.changes });
+    };
+    const timer = window.setInterval(refreshDate, 60_000);
+    window.addEventListener('storage', reload);
+    inject(DestroyRef).onDestroy(() => {
+      window.clearInterval(timer);
+      window.removeEventListener('storage', reload);
+    });
+  }
+  private initialSnapshot(): Snapshot {
+    try {
+      this.lastStored = localStorage.getItem(storageKey);
+      return readSnapshot(this.lastStored);
+    } catch {
+      this.storageNotice.set(
+        'Browser storage is unavailable or could not be read. Changes may be limited to this session.',
+      );
+      return emptySnapshot();
+    }
+  }
+  private initialProfile(): string {
+    try {
+      return sessionStorage.getItem('dental-profile') ?? 'salma';
+    } catch {
+      return 'salma';
+    }
+  }
+  switchProfile(id: string): void {
+    if (!this.data().staff.some((p) => p.id === id && p.active)) return;
+    this.profileId.set(id);
+    try {
+      sessionStorage.setItem('dental-profile', id);
+    } catch {
+      /* The profile remains available in memory. */
+    }
+  }
+  patient(id: string): Patient | undefined {
+    return this.patientMap().get(id);
+  }
+  patientName(id: string): string {
+    return this.patient(id)?.name ?? id;
+  }
+  staffName(id: string): string {
+    return this.staffMap().get(id)?.name ?? id;
+  }
+  canOpenPatient(id: string): boolean {
+    return this.role() !== 'Accountant' && this.patients().some((p) => p.id === id);
+  }
+
+  // Persist only changed collections. Financial records that change together share one localStorage write.
+  async mutate(update: (current: ClinicData) => ClinicData): Promise<void> {
+    if (navigator.locks) {
+      await navigator.locks.request(storageKey, () => this.commit(update));
+    } else {
+      this.commit(update);
+    }
+  }
+  private commit(update: (current: ClinicData) => ClinicData): void {
+    let latest = this.snapshot;
+    if (!this.storageNotice()) {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (raw !== this.lastStored) latest = readSnapshot(raw);
+      } catch {
+        throw new Error('The workspace could not be read. Please reload before saving.');
+      }
+    }
+    if (latest.anchor !== this.snapshot.anchor) this.base = createDemo(latest.anchor);
+    const current = { ...this.base, ...latest.changes };
+    const next = update(current);
+    const changes: Partial<ClinicData> = { ...latest.changes };
+    for (const key of Object.keys(next) as (keyof ClinicData)[]) {
+      if (next[key] !== current[key]) Object.assign(changes, { [key]: next[key] });
+    }
+    const snapshot = { anchor: latest.anchor, changes };
+    try {
+      const serialized = JSON.stringify(snapshot);
+      localStorage.setItem(storageKey, serialized);
+      this.lastStored = serialized;
+    } catch {
+      this.storageNotice.set(
+        'Browser storage is full or unavailable. New changes last for this session only.',
+      );
+    }
+    this.snapshot = snapshot;
+    this.state.set(next);
+  }
+  async savePatient(patient: Patient): Promise<string> {
+    let id = patient.id;
+    await this.mutate((s) => {
+      id ||= nextId('P-', s.patients, 1042);
+      const saved = { ...patient, id };
+      return {
+        ...s,
+        patients: patient.id
+          ? s.patients.map((p) => (p.id === id ? saved : p))
+          : [saved, ...s.patients],
+      };
+    });
+    return id;
+  }
+  async saveAppointment(visit: Appointment, waitingId?: string): Promise<void> {
+    await this.mutate((s) => {
+      if (!s.patients.some((p) => p.id === visit.patientId))
+        throw new Error('Choose a registered patient.');
+      const error = scheduleError(
+        visit,
+        s.appointments,
+        s.staff.find((p) => p.id === visit.dentistId),
+        (start, end) =>
+          this.i18n.t('Choose a time within the dentist’s working hours ({hours}).', {
+            hours: this.i18n.time(start) + '–' + this.i18n.time(end),
+          }),
+      );
+      if (error) throw new Error(error);
+      if (waitingId && !s.waiting.some((w) => w.id === waitingId))
+        throw new Error('This waiting-list entry has already been booked.');
+      return {
+        ...s,
+        appointments: [...s.appointments.filter((a) => a.id !== visit.id), visit],
+        waiting: waitingId ? s.waiting.filter((w) => w.id !== waitingId) : s.waiting,
+      };
+    });
+  }
+  async savePlan(plan: Plan): Promise<string> {
+    let id = plan.id;
+    await this.mutate((s) => {
+      id ||= nextId('PL-', s.plans, 100);
+      return { ...s, plans: [{ ...plan, id }, ...s.plans.filter((p) => p.id !== id)] };
+    });
+    return id;
+  }
+  async issueInvoice(draft: Invoice): Promise<string> {
+    let id = '';
+    await this.mutate((s) => {
+      if (!s.patients.some((patient) => patient.id === draft.patientId))
+        throw new Error('Select a registered patient.');
+      if (draft.planId && s.invoices.some((i) => i.planId === draft.planId))
+        throw new Error('This treatment plan already has an invoice.');
+      if (
+        draft.planId &&
+        !s.plans.some(
+          (plan) =>
+            plan.id === draft.planId &&
+            plan.patientId === draft.patientId &&
+            plan.status !== 'Cancelled',
+        )
+      )
+        throw new Error('Select an active treatment plan belonging to this patient.');
+      if (
+        !draft.items.length ||
+        draft.items.some((i) => !Number.isSafeInteger(i.fee) || i.fee < 0) ||
+        !Number.isSafeInteger(draft.discount) ||
+        draft.discount < 0 ||
+        draft.discount > subtotal(draft.items) ||
+        !Number.isSafeInteger(draft.insurerShare) ||
+        draft.insurerShare < 0 ||
+        draft.insurerShare > balances(draft).total
+      ) {
+        throw new Error('Check the fees, discount and insurer share.');
+      }
+      id = nextId('INV-', s.invoices, 248);
+      return { ...s, invoices: [{ ...draft, id }, ...s.invoices] };
+    });
+    return id;
+  }
+  async recordPayment(
+    invoiceId: string,
+    payment: Omit<Payment, 'id' | 'requestId'>,
+    requestId = newId(),
+  ): Promise<void> {
+    await this.mutate((s) => {
+      const invoice = s.invoices.find((item) => item.id === invoiceId);
+      if (!invoice) throw new Error('Invoice could not be found.');
+      if (invoice.payments.some((previous) => previous.requestId === requestId)) return s;
+      const claim = s.claims.find((c) => c.invoiceId === invoiceId);
+      if (
+        !Number.isSafeInteger(payment.amount) ||
+        payment.amount <= 0 ||
+        payment.amount > paymentLimit(invoice, payment.payer, claim)
+      )
+        throw new Error('Enter an amount within the available balance for this payer.');
+      const saved = {
+        ...invoice,
+        payments: [
+          ...invoice.payments,
+          {
+            ...payment,
+            requestId,
+            id: nextId(
+              'RC-',
+              s.invoices.flatMap((record) => record.payments),
+              650,
+            ),
+          },
+        ],
+      };
+      const paid =
+        payment.payer === 'Insurer' && claim && balances(saved).insurerPaid === claim.approved;
+      return {
+        ...s,
+        invoices: s.invoices.map((i) => (i.id === invoice.id ? saved : i)),
+        claims: paid
+          ? s.claims.map((c) => (c.id === claim.id ? { ...c, status: 'Paid' } : c))
+          : s.claims,
+      };
+    });
+  }
+  async saveClaim(draft: Claim): Promise<void> {
+    await this.mutate((s) => {
+      const invoice = s.invoices.find((i) => i.id === draft.invoiceId);
+      if (!invoice) throw new Error('Select an invoice.');
+      const existing = s.claims.find((claim) => claim.id === draft.id);
+      if (existing && existing.invoiceId !== draft.invoiceId)
+        throw new Error('An existing claim must stay linked to its original invoice.');
+      if (s.claims.some((c) => c.invoiceId === draft.invoiceId && c.id !== draft.id))
+        throw new Error('A claim already exists for this invoice.');
+      const received = balances(invoice).insurerPaid;
+      if (
+        !Number.isSafeInteger(draft.requested) ||
+        !Number.isSafeInteger(draft.approved) ||
+        draft.requested <= 0 ||
+        draft.requested > invoice.insurerShare ||
+        draft.approved > draft.requested ||
+        draft.approved < received
+      )
+        throw new Error(
+          'Check the requested and approved amounts against the insurer share and actual receipts.',
+        );
+      const reviewed = ['Approved', 'Partially Approved', 'Paid'].includes(draft.status);
+      if (
+        (reviewed && draft.approved <= 0) ||
+        (!reviewed && draft.approved !== 0) ||
+        (draft.status === 'Approved' && draft.approved !== draft.requested) ||
+        (draft.status === 'Partially Approved' && draft.approved >= draft.requested) ||
+        (draft.status === 'Paid' && received !== draft.approved)
+      )
+        throw new Error(
+          'The approval amount must match the claim status. Paid claims need a matching insurer receipt.',
+        );
+      const saved = { ...draft, id: draft.id || nextId('CL-', s.claims, 320) };
+      return { ...s, claims: [saved, ...s.claims.filter((c) => c.id !== saved.id)] };
+    });
+  }
+}
+export const errorText = (reason: unknown): string =>
+  reason instanceof Error ? reason.message : 'The change could not be saved.';

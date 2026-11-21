@@ -1,0 +1,223 @@
+:host {
+  --rail: clamp(196px, 15.15vw, 252px);
+  --workspace-gutter: clamp(18px, 1.48vw, 30px);
+  display: block;
+  min-height: 100dvh;
+}
+.sidebar,
+.drawer-content {
+  display: flex;
+  flex-direction: column;
+  background: var(--rail-bg);
+  color: var(--rail-text);
+  padding: 22px 12px 15px;
+}
+.sidebar {
+  position: fixed;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--rail);
+  z-index: 10;
+  border-inline-end: 1px solid var(--rail-edge);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 9px;
+  color: var(--rail-text);
+  flex: none;
+}
+.brand-mark {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: white;
+  background: linear-gradient(145deg, #40bbef, #1672df 85%);
+  box-shadow: inset 0 1px #ffffff55;
+}
+.brand-mark ui-icon {
+  width: 29px;
+  height: 29px;
+}
+.brand > span:last-child {
+  font-size: clamp(1.07rem, 1.22vw, 1.27rem);
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  font-weight: 760;
+}
+nav {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  margin-top: clamp(24px, 4.75vh, 48px);
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+nav a,
+nav button,
+.appearance-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  min-height: clamp(39px, 5.35vh, 51px);
+  border: 0;
+  border-radius: 8px;
+  text-align: start;
+  text-decoration: none;
+  background: transparent;
+  color: var(--rail-text);
+  font-size: clamp(0.89rem, 1vw, 1.04rem);
+  font-weight: 580;
+}
+nav ui-icon,
+.appearance-trigger ui-icon {
+  width: 21px;
+  height: 21px;
+}
+nav a:hover,
+nav button:hover,
+.appearance-trigger:hover {
+  background: var(--rail-hover);
+}
+nav a.active {
+  background: var(--rail-active);
+  color: var(--rail-active-text);
+  font-weight: 700;
+}
+.preferences {
+  margin-top: auto;
+  padding-top: 14px;
+}
+.appearance-trigger {
+  border-radius: 0;
+  border-block-start: 1px solid var(--rail-border);
+  min-height: 45px;
+}
+.sample {
+  margin-inline-start: auto;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1px solid var(--rail-border);
+  background: linear-gradient(90deg, #204c85 50%, #e5f1ff 50%);
+}
+.sample.ice {
+  background: linear-gradient(90deg, #cce4ff 50%, #fff 50%);
+}
+.workspace {
+  margin-inline-start: var(--rail);
+  min-width: 0;
+}
+main {
+  min-width: 0;
+  max-width: 2000px;
+  margin-inline: auto;
+  padding: clamp(16px, 2vh, 23px) var(--workspace-gutter) 28px;
+  outline: none;
+}
+.nav-drawer:not([open]) {
+  display: none;
+}
+.skip-link {
+  position: fixed;
+  z-index: 40;
+  top: -5rem;
+  inset-inline-start: 1rem;
+  background: white;
+  color: var(--navy);
+  padding: 12px;
+  border: 1px solid;
+}
+.skip-link:focus {
+  top: 8px;
+}
+.profile-list {
+  display: grid;
+}
+.profile-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: white;
+  padding: 12px;
+  text-align: start;
+}
+.profile-list button:hover {
+  background: var(--canvas);
+}
+.profile-list strong,
+.profile-list small {
+  display: block;
+}
+.profile-list ui-icon {
+  margin-inline-start: auto;
+  color: var(--blue);
+}
+@media (max-width: 850px) {
+  .sidebar {
+    display: none;
+  }
+  .workspace {
+    margin: 0;
+  }
+  main {
+    padding: 18px 14px 28px;
+  }
+  .nav-drawer[open] {
+    display: block;
+    margin: 0;
+    inset-inline: 0 auto;
+    padding: 0;
+    border: 0;
+    background: var(--rail-bg);
+    height: 100dvh;
+    max-height: 100dvh;
+    width: min(285px, 89vw);
+    max-width: 100vw;
+  }
+  .nav-drawer::backdrop {
+    background: #11284355;
+  }
+  .drawer-content {
+    min-height: 100%;
+    position: relative;
+  }
+  .drawer-close {
+    position: absolute;
+    inset-inline-end: 5px;
+    top: 5px;
+    padding: 6px;
+    border: 0;
+    background: transparent;
+    color: var(--rail-text);
+  }
+  .drawer-content nav button,
+  .drawer-content nav a {
+    min-height: 42px;
+  }
+  .preferences {
+    padding-top: 8px;
+  }
+}
+@media print {
+  .sidebar,
+  .skip-link,
+  .nav-drawer,
+  .toast-region {
+    display: none !important;
+  }
+  .workspace {
+    margin: 0;
+  }
+  main {
+    padding: 0;
+  }
+}

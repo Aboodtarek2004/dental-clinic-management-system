@@ -1,0 +1,34 @@
+<ui-dialog [heading]="i18n.t('Search the clinic')" (dismissed)="dismissed.emit()">
+  <label class="searchbox"
+    ><ui-icon name="search" /><input
+      autofocus
+      type="search"
+      autocomplete="off"
+      [attr.aria-label]="i18n.t('Name or record number')"
+      [placeholder]="i18n.t('Name or record number')"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+  /></label>
+  <div class="results">
+    @for (group of groups(); track group.label) {
+      <section>
+        <h3>{{ i18n.t(group.label) }}</h3>
+        @for (r of group.records; track r.params?.['visit'] ?? r.path.join('/')) {
+          <a [routerLink]="r.path" [queryParams]="r.params" (click)="dismissed.emit()">
+            <ui-icon [name]="group.icon" /><span
+              ><strong
+                ><bdi>{{ r.title }}</bdi></strong
+              ><small
+                ><bdi>{{ r.detail }}</bdi></small
+              ></span
+            ><ui-icon name="chevron-right" />
+          </a>
+        }
+      </section>
+    } @empty {
+      @if (term()) {
+        <p class="muted" role="status">{{ i18n.t('No matching records.') }}</p>
+      }
+    }
+  </div>
+</ui-dialog>

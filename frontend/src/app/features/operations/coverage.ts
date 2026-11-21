@@ -1,0 +1,135 @@
+import { Component, computed, inject, input, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { LanguageService } from '../../core/i18n/language';
+import { ClinicStore, errorText } from '../../core/clinic-store';
+import { nextId } from '../../core/date';
+import { toFils } from '../../core/finance';
+import { Policy, Provider } from '../../core/models';
+import { Dialog } from '../../ui/dialog';
+import { Icon } from '../../ui/icon';
+import { PatientPicker } from '../../ui/patient-picker';
+import { Feedback } from '../../ui/feedback';
+@Component({
+  selector: 'insurance-coverage',
+  imports: [ReactiveFormsModule, Dialog, Icon, PatientPicker],
+  templateUrl: './coverage.html',
+})
+export class Coverage {
+  readonly i18n = inject(LanguageService);
+  private saving = false;
+  readonly view = input.required<'Policies' | 'Providers'>();
+  readonly store = inject(ClinicStore);
+  private readonly feedback = inject(Feedback);
+  readonly editing = signal(false);
+  readonly selected = signal('');
+  readonly error = signal('');
+  private readonly fb = inject(FormBuilder).nonNullable;
+  readonly providerForm = this.fb.group({
+    name: ['', Validators.required],
+    email: ['', Validators.email],
+    phone: [''],
+  });
+  readonly policyForm = this.fb.group({
+    patientId: ['', Validators.required],
+    providerId: ['', Validators.required],
+    member: ['', Validators.required],
+    start: ['', Validators.required],
+    end: ['', Validators.required],
+    percent: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
+    limit: [0, [Validators.required, Validators.min(0)]],
+  });
+  readonly providerMap = computed(
+    () => new Map(this.store.data().providers.map((p) => [p.id, p.name])),
+  );
+  openProvider(provider?: Provider): void {
+    this.selected.set(provider?.id ?? '');
+    this.error.set('');
+    this.providerForm.reset();
+    if (provider) this.providerForm.patchValue(provider);
+    this.editing.set(true);
+  }
+  openPolicy(policy?: Policy): void {
+    this.selected.set(policy?.id ?? '');
+    this.error.set('');
+    this.policyForm.reset({
+      start: this.store.today(),
+      providerId: this.store.data().providers[0]?.id ?? '',
+      percent: 0,
+      limit: 0,
+    });
+    if (policy) this.policyForm.patchValue({ ...policy, limit: policy.limit / 1000 });
+    this.editing.set(true);
+  }
+  async saveProvider(): Promise<void> {
+    const value = this.providerForm.getRawValue();
+    if (this.providerForm.invalid || !value.name.trim()) {
+      this.error.set('Enter a provider name and a valid email when supplied.');
+      return;
+    }
+    if (this.saving) return;
+    this.saving = true;
+    try {
+      await this.store.mutate((s) => {
+        const id = this.selected() || nextId('INS-', s.providers);
+        if (
+          s.providers.some(
+            (p) => p.id !== id && p.name.toLowerCase() === value.name.trim().toLowerCase(),
+          )
+        )
+          throw new Error('A provider with this name already exists.');
+        return {
+          ...s,
+          providers: [
+            { ...value, id, name: value.name.trim() },
+            ...s.providers.filter((p) => p.id !== id),
+          ],
+        };
+      });
+      this.editing.set(false);
+      this.feedback.show('Insurance provider saved.');
+    } catch (e) {
+      this.error.set(errorText(e));
+    } finally {
+      this.saving = false;
+    }
+  }
+  async savePolicy(): Promise<void> {
+    const value = this.policyForm.getRawValue();
+    if (this.policyForm.invalid || !value.member.trim() || value.end < value.start) {
+      this.error.set('Complete the policy details and check the coverage dates and amounts.');
+      return;
+    }
+    if (this.saving) return;
+    this.saving = true;
+    try {
+      await this.store.mutate((s) => {
+        const id = this.selected() || nextId('POL-', s.policies);
+        if (
+          s.policies.some(
+            (p) =>
+              p.id !== id &&
+              p.patientId === value.patientId &&
+              p.providerId === value.providerId &&
+              p.member === value.member &&
+              p.start <= value.end &&
+              value.start <= p.end,
+          )
+        )
+          throw new Error('An overlapping policy already exists for this member.');
+        return {
+          ...s,
+          policies: [
+            { ...value, id, member: value.member.trim(), limit: toFils(value.limit) },
+            ...s.policies.filter((p) => p.id !== id),
+          ],
+        };
+      });
+      this.editing.set(false);
+      this.feedback.show('Patient policy saved.');
+    } catch (e) {
+      this.error.set(errorText(e));
+    } finally {
+      this.saving = false;
+    }
+  }
+}

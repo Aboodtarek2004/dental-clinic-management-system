@@ -1,0 +1,27 @@
+<section class="panel pad">
+  <div class="panel-head">
+    <h2>{{ i18n.t('Files and X-rays') }}</h2>
+    <label class="btn"
+      ><ui-icon name="paperclip" />{{ i18n.t('Attach file')
+      }}<input class="file-input" type="file" (change)="upload($event)"
+    /></label>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+  }
+  <ul class="note-list">
+    @for (f of files(); track f.id) {
+      <li class="inline">
+        <ui-icon name="file" />
+        <div>
+          <strong>{{ f.name }}</strong><small>{{ i18n.date(f.date) }} · {{ size(f.size) }}</small>
+        </div>
+        <button class="btn push" (click)="download(f)">{{ i18n.t('Download') }}</button>
+      </li>
+    } @empty {
+      <li class="empty">
+        {{ i18n.t(busy() ? 'Loading attachments…' : 'No files attached to this record.') }}
+      </li>
+    }
+  </ul>
+</section>

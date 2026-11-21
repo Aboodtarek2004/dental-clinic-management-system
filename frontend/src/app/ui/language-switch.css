@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  color: var(--rail-text);
+  font-size: 0.85rem;
+}
+.language-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  min-height: 32px;
+  color: var(--rail-text);
+  background: transparent;
+  border: 1px solid var(--rail-border);
+  border-radius: 7px;
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+.language-switch:lang(ar) {
+  font-family: 'Noto Sans Arabic Variable', sans-serif;
+}
+.language-switch:hover {
+  background: var(--rail-hover);
+}
+:host(.compact) {
+  padding: 0;
+}
+:host(.compact) .caption {
+  display: none;
+}

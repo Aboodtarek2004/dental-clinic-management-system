@@ -1,0 +1,88 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.date(range().start) }} – {{ i18n.date(range().end) }}</p>
+    <h1>{{ i18n.t('Clinic reports') }}</h1>
+  </div>
+  <div class="actions">
+    <button class="btn" (click)="print()">
+      <ui-icon name="print" />{{ i18n.t('Print / PDF') }}</button
+    ><button class="btn primary" (click)="export()" [disabled]="exporting()">
+      <ui-icon name="download" />{{ i18n.t(exporting() ? 'Exporting…' : 'Export Excel') }}
+    </button>
+  </div>
+</header>
+<div class="filters">
+  <div class="seg" [attr.aria-label]="i18n.t('Reporting period')">
+    @for (p of periods; track p) {
+      <button [attr.aria-pressed]="period() === p" (click)="period.set(p)">
+        {{ i18n.label(p) }}
+      </button>
+    }
+  </div>
+  <input
+    [attr.aria-label]="i18n.t('Report date')"
+    type="date"
+    [ngModel]="date()"
+    (ngModelChange)="date.set($event)"
+  />
+</div>
+@if (error()) {
+  <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+}
+<section class="metrics" [attr.aria-label]="i18n.t('Report summary')">
+  <div class="metric">
+    <span class="metric-label">{{ i18n.t('Revenue received') }}</span>
+    <div class="metric-value">
+      {{ i18n.money(result().revenue) }} <small>{{ i18n.t('JOD') }}</small>
+    </div>
+  </div>
+  <div class="metric">
+    <span class="metric-label">{{ i18n.t('Appointments') }}</span>
+    <div class="metric-value">{{ i18n.number(result().visits) }}</div>
+  </div>
+  <div class="metric">
+    <span class="metric-label">{{ i18n.t('New patients') }}</span>
+    <div class="metric-value">{{ i18n.number(result().registrations) }}</div>
+  </div>
+  <div class="metric">
+    <span class="metric-label">{{ i18n.t('Current patient balances') }}</span>
+    <div class="metric-value">
+      {{ i18n.money(result().balancesNow) }} <small>{{ i18n.t('JOD') }}</small>
+    </div>
+  </div>
+</section>
+<div class="two-col">
+  @for (section of result().sections; track section.title) {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ i18n.t(section.title) }}</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              @for (c of section.columns; track c) {
+                <th>{{ i18n.t(c) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of section.rows; track row[0]) {
+              <tr>
+                @for (cell of row; track $index) {
+                  <td>{{ typeof cell === 'number' ? i18n.number(cell) : cell }}</td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="section.columns.length" class="empty">
+                  {{ i18n.t('No records for this period.') }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</div>

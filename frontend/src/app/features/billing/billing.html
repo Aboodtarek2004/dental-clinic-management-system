@@ -1,0 +1,99 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.t('Finance workspace') }}</p>
+    <h1>{{ i18n.t('Billing') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="adding.set(true)">
+    <ui-icon name="plus" />{{ i18n.t('Create invoice') }}
+  </button>
+</header>
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      [attr.aria-label]="i18n.t('Search invoices')"
+      [placeholder]="i18n.t('Invoice or patient')"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+  </div>
+  <select
+    [attr.aria-label]="i18n.t('Invoice status')"
+    [ngModel]="filter()"
+    (ngModelChange)="filter.set($event)"
+  >
+    <option value="">{{ i18n.t('All statuses') }}</option>
+    <option value="Unpaid">{{ i18n.t('Unpaid') }}</option>
+    <option value="Partially paid">{{ i18n.t('Partially paid') }}</option>
+    <option value="Paid">{{ i18n.t('Paid') }}</option>
+  </select>
+</div>
+<section class="panel">
+  <div class="panel-head">
+    <h2>
+      {{
+        receivedDate()
+          ? i18n.t('Payments received on {date}', { date: i18n.date(receivedDate()) })
+          : i18n.t(patientBalances() ? 'Patient balances' : 'Invoices')
+      }}
+    </h2>
+    @if (receivedDate() || patientBalances()) {
+      <a class="row-link" routerLink="/billing">{{ i18n.t('All invoices') }}</a>
+    }
+  </div>
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('Invoice') }}</th>
+          <th>{{ i18n.t('Patient') }}</th>
+          <th>{{ i18n.t('Status') }}</th>
+          <th class="amount">{{ i18n.t('Total') }}</th>
+          <th class="amount">
+            {{
+              i18n.t(
+                receivedDate()
+                  ? 'Payments received'
+                  : patientBalances()
+                    ? 'Patient balance'
+                    : 'Open balance'
+              )
+            }}
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of rows(); track r.i.id) {
+          <tr>
+            <td>
+              <a class="row-link" [routerLink]="['/billing', r.i.id]">{{ r.i.id }}</a><small>{{
+                i18n.date(r.i.date)
+              }}</small>
+            </td>
+            <td>{{ store.patientName(r.i.patientId) }}</td>
+            <td><ui-badge [value]="r.status" /></td>
+            <td class="amount nowrap">{{ i18n.money(r.balance.total) }} {{ i18n.t('JOD') }}</td>
+            <td class="amount nowrap">
+              {{
+                i18n.money(
+                  receivedDate()
+                    ? r.received
+                    : patientBalances()
+                      ? r.balance.patientBalance
+                      : r.balance.open
+                )
+              }}
+              {{ i18n.t('JOD') }}
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">{{ i18n.t('No matching invoices.') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (adding()) {
+  <invoice-editor [initialPlan]="plan" (dismissed)="adding.set(false)" (saved)="open($event)" />
+}

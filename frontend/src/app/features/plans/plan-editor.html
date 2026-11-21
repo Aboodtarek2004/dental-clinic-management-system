@@ -1,0 +1,38 @@
+<ui-dialog [heading]="i18n.t('New treatment plan')" [wide]="true" (dismissed)="dismissed.emit()"
+  ><form [formGroup]="form" (ngSubmit)="save()">
+    <ui-patient-picker
+      [value]="form.controls.patientId.value"
+      (valueChange)="form.controls.patientId.setValue($event)"
+    />
+    <div class="form-grid">
+      <label
+        >{{ i18n.t('Plan name')
+        }}<input dir="auto" formControlName="title" maxlength="100" required /></label
+      ><label
+        >{{ i18n.t('Responsible dentist')
+        }}<select formControlName="dentistId">
+          @for (d of store.dentists(); track d.id) {
+            @if (store.role() !== 'Dentist' || d.id === store.profile().id) {
+              <option [value]="d.id">{{ d.name }}</option>
+            }
+          }
+        </select></label
+      >
+    </div>
+    <procedure-editor [(items)]="items" />
+    <div class="ledger-line">
+      <strong>{{ i18n.t('Estimated total') }}</strong><strong
+        >{{ i18n.money(total(items())) }} {{ i18n.t('JOD') }}</strong
+      >
+    </div>
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}</button><button class="btn primary">
+        {{ i18n.t('Create plan') }}
+      </button>
+    </div>
+  </form></ui-dialog
+>

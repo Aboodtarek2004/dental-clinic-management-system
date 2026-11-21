@@ -1,0 +1,14 @@
+# Local dependencies and output
+node_modules/
+.angular/
+dist/
+out-tsc/
+coverage/
+*.log
+
+# Machine-specific configuration
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db

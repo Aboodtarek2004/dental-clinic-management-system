@@ -1,0 +1,93 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.t('Patient directory') }}</p>
+    <h1>{{ i18n.t('Patients') }}</h1>
+  </div>
+  @if (store.intake()) {
+    <button class="btn primary large" (click)="adding.set(true)">
+      <ui-icon name="plus" />{{ i18n.t('Register patient') }}
+    </button>
+  }
+</header>
+<div class="toolbar">
+  <div class="filters">
+    <div class="searchbox">
+      <ui-icon name="search" /><input
+        type="search"
+        [attr.aria-label]="i18n.t('Search patients')"
+        [placeholder]="i18n.t('Name, patient ID or phone')"
+        [ngModel]="query()"
+        (ngModelChange)="search($event)"
+      />
+    </div>
+    @if (store.role() !== 'Dentist') {
+      <select
+        [attr.aria-label]="i18n.t('Assigned dentist')"
+        [ngModel]="dentist()"
+        (ngModelChange)="dentist.set($event); current.set(1)"
+      >
+        <option value="">{{ i18n.t('All dentists') }}</option>
+        @for (d of store.dentists(); track d.id) {
+          <option [value]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    }
+  </div>
+  <small>{{ i18n.t('{count} patients', { count: i18n.number(filtered().length) }) }}</small>
+</div>
+<section class="panel">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('Patient') }}</th>
+          <th>{{ i18n.t('Phone') }}</th>
+          <th>{{ i18n.t('Assigned dentist') }}</th>
+          <th>{{ i18n.t('Registered') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of visible(); track p.id) {
+          <tr>
+            <td>
+              <span class="person"
+                ><span class="avatar small">{{ initials(p.name) }}</span
+                ><span
+                  ><a [routerLink]="['/patients', p.id]">{{ p.name }}</a
+                  ><small>{{ p.id }}</small></span
+                ></span
+              >
+            </td>
+            <td class="nowrap">
+              <bdi dir="ltr">{{ p.phone }}</bdi>
+            </td>
+            <td>{{ store.staffName(p.dentistId) }}</td>
+            <td class="nowrap">{{ i18n.date(p.registered) }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="4" class="empty">{{ i18n.t('No patients match your search.') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="pager">
+    <span>{{
+      i18n.t('Page {page} of {total}', { page: i18n.number(page()), total: i18n.number(pages()) })
+    }}</span>
+    <div class="inline">
+      <button class="btn" [disabled]="page() === 1" (click)="current.set(page() - 1)">
+        {{ i18n.t('Previous') }}</button><button
+        class="btn"
+        [disabled]="page() === pages()"
+        (click)="current.set(page() + 1)"
+      >
+        {{ i18n.t('Next') }}
+      </button>
+    </div>
+  </div>
+</section>
+@if (adding()) {
+  <patient-editor (dismissed)="closeEditor()" (saved)="saved($event)" />
+}

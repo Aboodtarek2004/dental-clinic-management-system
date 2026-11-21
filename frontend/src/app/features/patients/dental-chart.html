@@ -1,0 +1,117 @@
+<section class="panel pad">
+  <div class="panel-head">
+    <h2>{{ i18n.t('Dental chart') }}</h2>
+    <div class="seg" [attr.aria-label]="i18n.t('Dentition')">
+      <button [attr.aria-pressed]="!primary()" (click)="dentition(false)">
+        {{ i18n.t('Permanent') }}</button><button
+        [attr.aria-pressed]="primary()"
+        (click)="dentition(true)"
+      >
+        {{ i18n.t('Primary') }}
+      </button>
+    </div>
+  </div>
+  <div
+    class="odontogram"
+    dir="ltr"
+    [style.--count]="arches()[0].length"
+    [attr.aria-label]="i18n.t('Select a tooth by FDI number')"
+  >
+    <div class="orientation">
+      <span>{{ i18n.t('Patient’s right') }}</span
+      ><span>{{ i18n.t('Patient’s left') }}</span>
+    </div>
+    @for (arch of arches(); track $index; let lower = $last) {
+      <div class="arch" [class.lower]="lower">
+        @for (t of arch; track t) {
+          <button
+            [class.selected]="t === tooth()"
+            [attr.data-condition]="current().get(t) ?? 'Sound'"
+            [attr.aria-pressed]="t === tooth()"
+            [attr.aria-label]="
+              i18n.t('Tooth {tooth}, {condition}', {
+                tooth: t,
+                condition: i18n.label(current().get(t) ?? 'Sound'),
+              })
+            "
+            (click)="tooth.set(t)"
+          >
+            <svg viewBox="0 0 48 68" aria-hidden="true">
+              <use [attr.href]="'dentition.svg#' + glyph(t)" /></svg
+            ><b>{{ t }}</b>
+          </button>
+        }
+      </div>
+    }
+  </div>
+  <div class="legend" [attr.aria-label]="i18n.t('Chart legend')">
+    @for (c of conditions; track c) {
+      <span [attr.data-condition]="c"><i></i>{{ i18n.label(c) }}</span>
+    }
+  </div>
+</section>
+<section class="panel pad tooth-detail">
+  <div class="panel-head">
+    <div>
+      <h2>{{ i18n.t('Tooth {tooth}', { tooth: tooth() }) }}</h2>
+      <p class="muted">{{ title() }}</p>
+    </div>
+    <div class="actions">
+      <a
+        class="btn"
+        routerLink="/plans"
+        [queryParams]="{ new: 1, patient: patientId(), tooth: tooth() }"
+        >{{ i18n.t('Plan procedure') }}</a><button class="btn primary" (click)="edit()">
+        <ui-icon name="plus" />{{ i18n.t('Add finding') }}
+      </button>
+    </div>
+  </div>
+  <ul class="note-list">
+    @for (f of toothHistory(); track f.id) {
+      <li>
+        <ui-badge [value]="f.condition" />
+        @if (f.note) {
+          <p dir="auto">{{ f.note }}</p>
+        }
+        <small>{{ short(f.at) }} · {{ f.author }}</small>
+      </li>
+    } @empty {
+      <li class="muted">{{ i18n.t('No findings recorded for this tooth.') }}</li>
+    }
+  </ul>
+</section>
+@if (editing()) {
+  <ui-dialog
+    [heading]="i18n.t('Record finding · Tooth {tooth}', { tooth: tooth() })"
+    (dismissed)="editing.set(false)"
+    ><form (ngSubmit)="save()">
+      <label
+        >{{ i18n.t('Condition')
+        }}<select name="condition" [ngModel]="condition()" (ngModelChange)="condition.set($event)">
+          @for (c of conditions; track c) {
+            <option [value]="c">{{ i18n.label(c) }}</option>
+          }
+        </select></label
+      >
+      <label
+        >{{ i18n.t('Clinical note')
+        }}<textarea
+          dir="auto"
+          name="note"
+          maxlength="2000"
+          [ngModel]="note()"
+          (ngModelChange)="note.set($event)"
+        ></textarea>
+      </label>
+      @if (error()) {
+        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="editing.set(false)">
+          {{ i18n.t('Cancel') }}</button><button class="btn primary">
+          {{ i18n.t('Save finding') }}
+        </button>
+      </div>
+    </form></ui-dialog
+  >
+}

@@ -1,0 +1,70 @@
+<ui-dialog
+  [heading]="i18n.t(visit() ? 'Appointment details' : 'New appointment')"
+  (dismissed)="dismissed.emit()"
+>
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <ui-patient-picker
+      [value]="form.controls.patientId.value"
+      (valueChange)="form.controls.patientId.setValue($event)"
+    />
+    @if (visit(); as item) {
+      <a class="row-link" [routerLink]="['/patients', item.patientId]">{{
+        i18n.t('Open patient record')
+      }}</a>
+    }
+    <div class="form-grid">
+      <label
+        >{{ i18n.t('Dentist')
+        }}<select formControlName="dentistId">
+          @for (d of dentists(); track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select></label
+      >
+      <label
+        >{{ i18n.t('Visit type')
+        }}<select formControlName="type">
+          @for (type of types; track type) {
+            <option [value]="type">{{ i18n.label(type) }}</option>
+          }
+        </select></label
+      >
+      <label>{{ i18n.t('Date') }}<input type="date" required formControlName="date" /></label
+      ><label
+        >{{ i18n.t('Start time')
+        }}<input dir="ltr" type="time" required formControlName="start" step="300"
+      /></label>
+      <label
+        >{{ i18n.t('Duration')
+        }}<select formControlName="minutes">
+          @for (n of [15, 30, 45, 60, 90, 120]; track n) {
+            <option [ngValue]="n">
+              {{ i18n.t('{count} minutes', { count: i18n.number(n) }) }}
+            </option>
+          }
+        </select></label
+      >
+      <label
+        >{{ i18n.t('Status')
+        }}<select formControlName="status">
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ i18n.label(status) }}</option>
+          }
+        </select></label
+      >
+    </div>
+    <label
+      >{{ i18n.t('Visit notes')
+      }}<textarea dir="auto" formControlName="notes" maxlength="2000" rows="2"></textarea>
+    </label>
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="dismissed.emit()">{{ i18n.t('Close') }}</button>
+      <button class="btn primary" type="submit">
+        {{ i18n.t(visit() ? 'Save changes' : 'Book appointment') }}
+      </button>
+    </div>
+  </form>
+</ui-dialog>

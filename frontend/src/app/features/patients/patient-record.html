@@ -1,0 +1,176 @@
+<a class="back" routerLink="/patients"><ui-icon name="arrow-left" />{{ i18n.t('Patients') }}</a>
+@if (patient(); as p) {
+  <header class="page-heading">
+    <div class="inline">
+      <span class="avatar large">{{ initials(p.name) }}</span>
+      <div>
+        <p class="eyebrow">{{ p.id }}</p>
+        <h1>{{ p.name }}</h1>
+      </div>
+    </div>
+    <div class="actions">
+      @if (store.intake() || store.clinical()) {
+        <button class="btn" (click)="editing.set(true)">
+          <ui-icon name="edit" />{{ i18n.t('Edit patient') }}
+        </button>
+      }
+      <a class="btn primary" routerLink="/appointments" [queryParams]="{ new: 1, patient: p.id }"
+        ><ui-icon name="calendar" />{{ i18n.t('Book visit') }}</a
+      >
+    </div>
+  </header>
+  @if (store.clinical() && p.allergies) {
+    <p class="message" style="background: #fff0d3; color: #754302; margin-bottom: 14px">
+      <strong>{{ i18n.t('Allergy') }}</strong> · {{ p.allergies }}
+    </p>
+  }
+  <div class="tabs" [attr.aria-label]="i18n.t('Patient sections')">
+    @for (t of tabs(); track t) {
+      <button class="tab-button" [attr.aria-pressed]="tab() === t" (click)="selectTab(t)">
+        {{ i18n.label(t) }}
+      </button>
+    }
+  </div>
+  @if (tab() === 'Dental chart' && store.clinical()) {
+    <dental-chart [patientId]="p.id" />
+  } @else if (tab() === 'Files' && store.clinical()) {
+    <patient-files [patientId]="p.id" />
+  } @else if (tab() === 'Treatment plans' && store.clinical()) {
+    <section class="panel pad">
+      <div class="panel-head">
+        <h2>{{ i18n.t('Treatment plans') }}</h2>
+        <a class="btn primary" routerLink="/plans" [queryParams]="{ new: 1, patient: p.id }">{{
+          i18n.t('New treatment plan')
+        }}</a>
+      </div>
+      <ul class="note-list">
+        @for (plan of plans(); track plan.id) {
+          <li class="inline">
+            <a class="row-link" routerLink="/plans" [queryParams]="{ plan: plan.id }">{{
+              plan.title
+            }}</a><small>{{ plan.id }}</small
+            ><ui-badge class="push" [value]="plan.status" />
+          </li>
+        } @empty {
+          <li class="empty">{{ i18n.t('No treatment plans yet.') }}</li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <div class="two-col">
+      <div class="stack">
+        <section class="panel pad">
+          <h2>{{ i18n.t('Patient details') }}</h2>
+          <dl class="facts">
+            <div>
+              <dt>{{ i18n.t('Phone') }}</dt>
+              <dd>
+                <bdi dir="ltr">{{ p.phone }}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Email') }}</dt>
+              <dd style="overflow-wrap: anywhere">
+                <bdi>{{ p.email || i18n.t('Unrecorded') }}</bdi>
+              </dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Date of birth') }}</dt>
+              <dd>{{ p.birthDate ? i18n.date(p.birthDate) : i18n.t('Unrecorded') }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Dentist') }}</dt>
+              <dd>{{ store.staffName(p.dentistId) }}</dd>
+            </div>
+            <div>
+              <dt>{{ i18n.t('Registered') }}</dt>
+              <dd>{{ i18n.date(p.registered) }}</dd>
+            </div>
+          </dl>
+        </section>
+        @if (store.clinical()) {
+          <section class="panel pad">
+            <h2>{{ i18n.t('Medical history') }}</h2>
+            <dl class="facts">
+              <div>
+                <dt>{{ i18n.t('Allergies') }}</dt>
+                <dd>{{ p.allergies || i18n.t('None recorded') }}</dd>
+              </div>
+              <div>
+                <dt>{{ i18n.t('Medications') }}</dt>
+                <dd>{{ p.medications || i18n.t('None recorded') }}</dd>
+              </div>
+            </dl>
+            <p class="muted">
+              {{ p.history || i18n.t('No additional medical history recorded.') }}
+            </p>
+          </section>
+        }
+        @if (store.finance()) {
+          <section class="panel pad">
+            <h2>{{ i18n.t('Invoices') }}</h2>
+            @for (i of invoices(); track i.id) {
+              <div class="ledger-line">
+                <a [routerLink]="['/billing', i.id]">{{ i.id }}</a><strong
+                  >{{ i18n.money(balances(i).total) }} {{ i18n.t('JOD') }}</strong
+                >
+              </div>
+            } @empty {
+              <p class="muted">{{ i18n.t('No invoices yet.') }}</p>
+            }
+          </section>
+        }
+      </div>
+      <section class="panel pad">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Patient timeline') }}</h2>
+          @if (store.clinical()) {
+            <button class="btn" (click)="addingNote.set(true)">{{ i18n.t('Add note') }}</button>
+          }
+        </div>
+        <ul class="note-list">
+          @for (event of activity(); track event.id) {
+            <li>
+              <small>{{ i18n.date(dateOf(event.at)) }}</small><strong>{{ event.title }}</strong>
+              <p dir="auto">{{ event.note }}</p>
+            </li>
+          } @empty {
+            <li class="muted">{{ i18n.t('No visits or clinical entries recorded yet.') }}</li>
+          }
+        </ul>
+      </section>
+    </div>
+  }
+  @if (editing()) {
+    <patient-editor [patient]="p" (dismissed)="editing.set(false)" (saved)="editing.set(false)" />
+  }
+  @if (addingNote()) {
+    <ui-dialog [heading]="i18n.t('Add clinical note')" (dismissed)="addingNote.set(false)"
+      ><form (ngSubmit)="saveNote()">
+        <label
+          >{{ i18n.t('Clinical note')
+          }}<textarea
+            dir="auto"
+            name="note"
+            maxlength="4000"
+            [ngModel]="note()"
+            (ngModelChange)="note.set($event)"
+            required
+          ></textarea>
+        </label>
+        @if (error()) {
+          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+        }
+        <div class="form-actions">
+          <button class="btn primary">{{ i18n.t('Save note') }}</button>
+        </div>
+      </form></ui-dialog
+    >
+  }
+} @else {
+  <section class="panel empty">
+    <h2>{{ i18n.t('Patient record unavailable') }}</h2>
+    <p>{{ i18n.t('This record is unavailable in the current workspace.') }}</p>
+    <a routerLink="/patients">{{ i18n.t('Return to patients') }}</a>
+  </section>
+}

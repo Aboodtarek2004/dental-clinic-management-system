@@ -1,0 +1,32 @@
+<div class="field">
+  <span>{{ i18n.t('Patient') }}</span>
+  @if (value() && !editing()) {
+    <div class="chosen">
+      <span
+        ><strong>{{ store.patientName(value()) }}</strong> <small>{{ value() }}</small></span
+      >
+      <button class="link" type="button" (click)="editing.set(true); query.set('')">
+        {{ i18n.t('Change patient') }}
+      </button>
+    </div>
+  } @else {
+    <div class="searchbox">
+      <ui-icon name="search" /><input
+        [attr.aria-label]="i18n.t('Search for a patient')"
+        autocomplete="off"
+        [placeholder]="i18n.t('Search by name or patient ID')"
+        [value]="query()"
+        (input)="query.set($any($event.target).value)"
+      />
+    </div>
+    <div class="picker-results" [attr.aria-label]="i18n.t('Matching patients')">
+      @for (p of matches(); track p.id) {
+        <button type="button" (click)="choose(p.id)">
+          <span>{{ p.name }}</span><small>{{ p.id }}</small>
+        </button>
+      } @empty {
+        <p class="muted">{{ i18n.t('No matching patients.') }}</p>
+      }
+    </div>
+  }
+</div>

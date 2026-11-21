@@ -1,0 +1,119 @@
+.cards {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(8px, 0.85vw, 17px);
+}
+.summary-card {
+  --tint: #eaf5ff;
+  --accent: #126aa3;
+  --icon-bg: #d6ecff;
+  --border: #c8e2f7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: clamp(13px, 1.03vw, 19px);
+  background: linear-gradient(130deg, #fff 0%, var(--tint) 120%);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.summary-card:hover {
+  border-color: var(--accent);
+}
+[data-tone='violet'] {
+  --tint: #f0edfc;
+  --accent: #6156b5;
+  --icon-bg: #e8e3fb;
+  --border: #dcd6f4;
+}
+[data-tone='mint'] {
+  --tint: #e9f7ef;
+  --accent: #287451;
+  --icon-bg: #d9f0e2;
+  --border: #cde7d9;
+}
+[data-tone='rose'] {
+  --tint: #fdf0f1;
+  --accent: #a34a56;
+  --icon-bg: #f9dfe3;
+  --border: #f1d5da;
+}
+[data-tone='blue'] {
+  --tint: #eaf2ff;
+  --accent: #2b64b4;
+  --icon-bg: #dceaff;
+  --border: #cfdef2;
+}
+[data-tone='amber'] {
+  --tint: #fff5e6;
+  --accent: #965b0c;
+  --icon-bg: #ffebcc;
+  --border: #f0ddc1;
+}
+.tile-icon {
+  display: grid;
+  place-items: center;
+  background: var(--icon-bg);
+  color: var(--accent);
+  border-radius: 10px;
+  width: 40px;
+  height: 35px;
+  margin-bottom: 6px;
+}
+.tile-icon ui-icon {
+  width: 22px;
+  height: 22px;
+}
+.card-label {
+  font-size: clamp(0.78rem, 0.94vw, 1rem);
+  font-weight: 680;
+  line-height: 1.35;
+}
+.card-value {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  margin-block: auto 0;
+  padding-block: 5px 4px;
+  font-size: clamp(1.7rem, 2.15vw, 2.3rem);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+.card-value small {
+  color: var(--muted);
+  font-size: 0.69rem;
+  letter-spacing: 0;
+  font-weight: 650;
+}
+.card-detail {
+  color: var(--muted);
+  font-size: clamp(0.71rem, 0.78vw, 0.83rem);
+  line-height: 1.4;
+}
+@media (max-width: 1180px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .tile-icon {
+    width: 34px;
+    height: 30px;
+    margin-bottom: 6px;
+  }
+  .tile-icon ui-icon {
+    width: 19px;
+    height: 19px;
+  }
+  .card-label {
+    font-size: 0.82rem;
+  }
+}

@@ -1,0 +1,50 @@
+<ui-dialog
+  [heading]="i18n.t(patient() ? 'Edit patient' : 'Register patient')"
+  (dismissed)="dismissed.emit()"
+  ><form [formGroup]="form" (ngSubmit)="save()">
+    <label
+      >{{ i18n.t('Full name')
+      }}<input dir="auto" formControlName="name" required maxlength="100" autocomplete="off"
+    /></label>
+    <div class="form-grid">
+      <label
+        >{{ i18n.t('Phone')
+        }}<input dir="ltr" type="tel" formControlName="phone" maxlength="35" required /></label
+      ><label>{{ i18n.t('Email') }}<input dir="ltr" type="email" formControlName="email" /></label>
+      <label
+        >{{ i18n.t('Date of birth')
+        }}<input type="date" formControlName="birthDate" [max]="store.today()"
+      /></label>
+      <label
+        >{{ i18n.t('Assigned dentist')
+        }}<select formControlName="dentistId">
+          @for (d of store.dentists(); track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select></label
+      >
+    </div>
+    @if (store.clinical()) {
+      <label
+        >{{ i18n.t('Allergies')
+        }}<input dir="auto" formControlName="allergies" maxlength="400" /></label
+      ><label
+        >{{ i18n.t('Current medications')
+        }}<input dir="auto" formControlName="medications" maxlength="500"
+      /></label>
+      <label
+        >{{ i18n.t('Medical history')
+        }}<textarea dir="auto" formControlName="history" maxlength="4000"></textarea>
+      </label>
+    }
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}</button><button class="btn primary" type="submit">
+        {{ i18n.t(patient() ? 'Save changes' : 'Register patient') }}
+      </button>
+    </div>
+  </form></ui-dialog
+>

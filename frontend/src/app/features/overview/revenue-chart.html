@@ -1,0 +1,98 @@
+<section class="dash-panel revenue-panel" aria-labelledby="revenue-heading">
+  <header>
+    <h2 id="revenue-heading">{{ i18n.t('Revenue overview') }}</h2>
+    <select
+      #range
+      [attr.aria-label]="i18n.t('Revenue period')"
+      [value]="period()"
+      (change)="setPeriod(range.value)"
+    >
+      <option value="day">{{ i18n.t('Daily receipts') }}</option>
+      <option value="month">{{ i18n.t('Month to date') }}</option>
+      <option value="week">{{ i18n.t('Week to date') }}</option>
+    </select>
+  </header>
+  <div class="revenue-value">
+    <bdi>{{ i18n.money(series().total) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+  </div>
+  <p class="legend">
+    <i aria-hidden="true"></i
+    >{{
+      i18n.t(
+        period() === 'day' ? 'Running total by receipt number' : 'Cumulative payments received'
+      )
+    }}
+  </p>
+  @if (series().total > 0) {
+    <div
+      class="figure"
+      dir="ltr"
+      role="img"
+      [attr.aria-label]="
+        i18n.t('{start} to {end}, {amount} JOD received', {
+          start: i18n.date(series().start),
+          end: i18n.date(date()),
+          amount: i18n.money(series().total),
+        })
+      "
+    >
+      <div class="axis" aria-hidden="true">
+        @for (tick of series().ticks; track tick) {
+          <span>{{ i18n.money(tick) }}</span>
+        }
+      </div>
+      <div class="plot" aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+          <defs>
+            <linearGradient id="revenue-shade" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stop-color="var(--plot-color)" stop-opacity=".32" />
+              <stop offset="100%" stop-color="var(--plot-color)" stop-opacity=".06" />
+            </linearGradient>
+          </defs>
+          @for (y of [0, 25, 50, 75, 100]; track y) {
+            <line
+              x1="0"
+              x2="100"
+              [attr.y1]="y"
+              [attr.y2]="y"
+              class="grid-line"
+              vector-effect="non-scaling-stroke"
+            />
+          }
+          @if (series().points.length > 1) {
+            <path [attr.d]="series().line + ' L100 100 L0 100 Z'" fill="url(#revenue-shade)" />
+            <path
+              [attr.d]="series().line"
+              fill="none"
+              stroke="var(--plot-color)"
+              stroke-width="2.5"
+              vector-effect="non-scaling-stroke"
+              stroke-linejoin="round"
+            />
+          }
+        </svg>
+        @for (point of series().points; track point.key) {
+          @if ($first || $last || point.received > 0) {
+            <i
+              class="point"
+              [style.left.%]="point.x"
+              [style.top.%]="point.y"
+              [title]="
+                pointLabel(point.key) + ' · ' + i18n.money(point.total) + ' ' + i18n.t('JOD')
+              "
+            ></i>
+          }
+        }
+      </div>
+      <div class="dates" aria-hidden="true">
+        @for (label of series().labels; track label.key) {
+          <span [class.start]="label.x === 0" [class.end]="label.x === 100" [style.left.%]="label.x"
+            ><bdi>{{ pointLabel(label.key) }}</bdi></span
+          >
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="empty-period">{{ i18n.t('No payments in this period.') }}</p>
+  }
+</section>

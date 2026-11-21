@@ -1,0 +1,53 @@
+<div class="stack">
+  <h3>{{ i18n.t('Procedures') }}</h3>
+  @for (item of items(); track $index; let index = $index) {
+    <div class="procedure-row">
+      <label
+        >{{ i18n.t('Procedure')
+        }}<input
+          [attr.aria-label]="i18n.t('Procedure name')"
+          [placeholder]="i18n.t('e.g. Composite filling')"
+          maxlength="100"
+          [ngModel]="item.label"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="change(index, { label: $event })"
+      /></label>
+      <label
+        >{{ i18n.t('Tooth') }}
+        <input
+          dir="ltr"
+          type="number"
+          placeholder="FDI"
+          [ngModel]="item.tooth"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="change(index, { tooth: $event })"
+      /></label>
+      <label
+        >{{ i18n.t('Fee (JOD)')
+        }}<input
+          [attr.aria-label]="i18n.t('Procedure fee in JOD')"
+          dir="ltr"
+          type="number"
+          min="0"
+          step=".001"
+          [ngModel]="item.fee / 1000"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="change(index, { fee: fils($event) })"
+      /></label>
+      <button
+        class="icon-button"
+        type="button"
+        [attr.aria-label]="i18n.t('Remove procedure')"
+        [disabled]="items().length === 1"
+        (click)="remove(index)"
+      >
+        <ui-icon name="trash" />
+      </button>
+    </div>
+  }
+  <div>
+    <button class="btn" type="button" (click)="add()">
+      <ui-icon name="plus" />{{ i18n.t('Add procedure') }}
+    </button>
+  </div>
+</div>

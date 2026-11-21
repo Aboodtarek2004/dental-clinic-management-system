@@ -1,0 +1,137 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LanguageService } from '../../core/i18n/language';
+import { ClinicStore } from '../../core/clinic-store';
+import { initials, monthStart } from '../../core/date';
+import { balances } from '../../core/finance';
+import { Icon } from '../../ui/icon';
+import { Badge } from '../../ui/badge';
+import { RevenueChart } from './revenue-chart';
+import { receiptsByDay } from './revenue-series';
+import { SummaryCards, SummaryCard } from './summary-cards';
+
+@Component({
+  selector: 'app-overview',
+  imports: [RouterLink, Icon, Badge, RevenueChart, SummaryCards],
+  templateUrl: './overview.html',
+  styleUrl: './overview.css',
+})
+export class Overview {
+  readonly i18n = inject(LanguageService);
+  readonly store = inject(ClinicStore);
+  private readonly pickedDate = signal('');
+  readonly date = computed(() => this.pickedDate() || this.store.today());
+  readonly isToday = computed(() => this.date() === this.store.today());
+  readonly day = computed(() =>
+    this.store
+      .visits()
+      .filter((v) => v.date === this.date())
+      .sort((a, b) => a.start.localeCompare(b.start)),
+  );
+  readonly visibleVisits = computed(() => this.day().slice(0, 5));
+  readonly receipts = computed(() => receiptsByDay(this.store.data().invoices));
+  private readonly openBalances = computed(() =>
+    this.store
+      .data()
+      .invoices.map((i) => balances(i).patientBalance)
+      .filter((amount) => amount > 0),
+  );
+  private readonly invoicePatients = computed(
+    () =>
+      new Map(this.store.data().invoices.map((i) => [i.id, this.store.patientName(i.patientId)])),
+  );
+  readonly claims = computed(() =>
+    this.store
+      .pendingClaims()
+      .slice(0, 3)
+      .map((c) => ({ ...c, patient: this.invoicePatients().get(c.invoiceId) ?? '' })),
+  );
+  readonly stock = computed(() => this.store.lowStock().slice(0, 3));
+  readonly initials = initials;
+  readonly quickActions = [
+    { label: 'Add patient', icon: 'user-plus', path: '/patients' },
+    { label: 'Book appointment', icon: 'calendar-plus', path: '/appointments' },
+    { label: 'Create invoice', icon: 'file-plus', path: '/billing' },
+    { label: 'New treatment plan', icon: 'plan', path: '/plans' },
+  ] as const;
+  readonly cards = computed((): SummaryCard[] => {
+    const i = this.i18n;
+    const date = this.date();
+    const patients = this.store.data().patients;
+    const month = monthStart(date);
+    const receipts = this.receipts().get(date);
+    const open = this.openBalances();
+    const claims = this.store.pendingClaims();
+    return [
+      {
+        tone: 'sky',
+        icon: 'calendar',
+        label: i.t(this.isToday() ? 'Appointments today' : 'Day appointments'),
+        value: i.number(this.day().length),
+        detail: i.t('{count} confirmed', {
+          count: i.number(this.day().filter((v) => v.status === 'Confirmed').length),
+        }),
+        path: '/appointments',
+        params: { date },
+      },
+      {
+        tone: 'violet',
+        icon: 'users',
+        label: i.t('Registered patients'),
+        value: i.number(patients.length),
+        detail: i.t('{count} registered this month', {
+          count: i.number(
+            patients.filter((p) => p.registered >= month && p.registered <= date).length,
+          ),
+        }),
+        path: '/patients',
+      },
+      {
+        tone: 'mint',
+        icon: 'coins',
+        label: i.t('Daily revenue'),
+        value: i.money(receipts?.amount ?? 0),
+        currency: true,
+        detail: i.t('Receipts recorded: {count}', {
+          count: i.number(receipts?.payments.length ?? 0),
+        }),
+        path: '/billing',
+        params: { received: date },
+      },
+      {
+        tone: 'rose',
+        icon: 'card',
+        label: i.t('Patient balances'),
+        value: i.money(open.reduce((sum, n) => sum + n, 0)),
+        currency: true,
+        detail: i.t('Open invoices: {count}', { count: i.number(open.length) }),
+        path: '/billing',
+        params: { balance: 'patient' },
+      },
+      {
+        tone: 'blue',
+        icon: 'shield',
+        label: i.t('Pending insurance claims'),
+        value: i.number(claims.length),
+        detail: i.t('{amount} JOD requested', {
+          amount: i.money(claims.reduce((sum, c) => sum + c.requested, 0)),
+        }),
+        path: '/insurance',
+        params: { filter: 'pending' },
+      },
+      {
+        tone: 'amber',
+        icon: 'box',
+        label: i.t('Low-stock items'),
+        value: i.number(this.store.lowStock().length),
+        detail: i.t('At or below reorder level'),
+        path: '/inventory',
+        params: { filter: 'low' },
+      },
+    ];
+  });
+  chooseDate(input: HTMLInputElement): void {
+    if (input.validity.valid) this.pickedDate.set(input.value);
+    input.value = this.date();
+  }
+}

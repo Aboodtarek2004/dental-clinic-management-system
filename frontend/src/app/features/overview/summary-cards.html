@@ -1,0 +1,20 @@
+<section class="cards" [attr.aria-label]="i18n.t('Clinic summary')">
+  @for (card of cards(); track card.tone) {
+    <a
+      class="summary-card"
+      [attr.data-tone]="card.tone"
+      [routerLink]="card.path"
+      [queryParams]="card.params"
+    >
+      <span class="tile-icon"><ui-icon [name]="card.icon" /></span>
+      <span class="card-label">{{ card.label }}</span>
+      <span class="card-value"
+        ><bdi>{{ card.value }}</bdi>
+        @if (card.currency) {
+          <small>{{ i18n.t('JOD') }}</small>
+        }
+      </span>
+      <small class="card-detail">{{ card.detail }}</small>
+    </a>
+  }
+</section>

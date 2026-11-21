@@ -1,0 +1,217 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ label() }}</p>
+    <h1>{{ i18n.t('Appointment calendar') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="newVisit()">
+    <ui-icon name="plus" />{{ i18n.t('New appointment') }}
+  </button>
+</header>
+<div class="toolbar">
+  <div class="inline">
+    <div class="seg" [attr.aria-label]="i18n.t('Calendar view')">
+      @for (v of views; track v) {
+        <button [attr.aria-pressed]="mode() === v" (click)="mode.set(v)">
+          {{ i18n.label(v) }}
+        </button>
+      }
+    </div>
+    <button class="icon-button" [attr.aria-label]="i18n.t('Previous period')" (click)="step(-1)">
+      <ui-icon name="chevron-left" />
+    </button>
+    <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button><button
+      class="icon-button"
+      [attr.aria-label]="i18n.t('Next period')"
+      (click)="step(1)"
+    >
+      <ui-icon name="chevron-right" />
+    </button>
+  </div>
+  <div class="inline">
+    <select
+      [attr.aria-label]="i18n.t('Filter by dentist')"
+      [ngModel]="dentistId()"
+      (ngModelChange)="dentistId.set($event)"
+    >
+      <option value="">{{ i18n.t('All dentists') }}</option>
+      @for (d of dentists(); track d.id) {
+        <option [value]="d.id">{{ d.name }}</option>
+      }
+    </select>
+    <button class="btn" (click)="waitOpen.set(true)">
+      <ui-icon name="list" />{{
+        i18n.t('Waiting list ({count})', { count: i18n.number(waiting().length) })
+      }}
+    </button>
+  </div>
+</div>
+@if (mode() === 'Day') {
+  <section class="panel day-panel" [attr.aria-label]="i18n.t('Day schedule')">
+    <div class="day-scroll">
+      <div class="day-grid" [style.--columns]="columns().length">
+        <div class="cal-head">{{ i18n.t('Time') }}</div>
+        @for (col of columns(); track col.dentist.id) {
+          <div class="cal-head">
+            {{ col.dentist.name
+            }}<small
+              ><bdi dir="ltr"
+                >{{ i18n.time(col.dentist.start) }} – {{ i18n.time(col.dentist.end) }}</bdi
+              ></small
+            >
+          </div>
+        }
+        <div class="time-column">
+          @for (hour of hours(); track hour) {
+            <div class="time-mark mono">
+              <bdi dir="ltr">{{ i18n.time(clock(hour * 60)) }}</bdi>
+            </div>
+          }
+        </div>
+        @for (col of columns(); track col.dentist.id) {
+          <div class="lane" [style.height.px]="hours().length * 78">
+            @for (visit of col.visits; track visit.id) {
+              <button
+                class="event"
+                [class.pending]="visit.status === 'Pending'"
+                [class.compact]="visit.minutes <= 15"
+                (click)="edit(visit)"
+                [style.top.px]="(minutesAt(visit.start) - startHour() * 60) * 1.3"
+                [style.height.px]="visit.minutes * 1.3 - 2"
+                [title]="i18n.label(visit.type) + ' · ' + i18n.label(visit.status)"
+              >
+                <strong
+                  ><bdi dir="ltr">{{ i18n.time(visit.start) }}</bdi> ·
+                  {{ store.patientName(visit.patientId) }}</strong
+                ><small>{{ i18n.label(visit.type) }} · {{ i18n.label(visit.status) }}</small>
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+  <section class="panel mobile-agenda">
+    <div class="panel-head">
+      <h2>{{ i18n.t('Day schedule') }}</h2>
+    </div>
+    @for (v of list(); track v.id) {
+      <button class="agenda-item" (click)="edit(v)">
+        <b class="mono"
+          ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></b
+        ><span
+          ><strong>{{ store.patientName(v.patientId) }}</strong
+          ><small>{{ i18n.label(v.type) }} · {{ store.staffName(v.dentistId) }}</small></span
+        ><ui-badge [value]="v.status" />
+      </button>
+    } @empty {
+      <p class="empty">{{ i18n.t('No appointments on this day.') }}</p>
+    }
+  </section>
+  @if (outside().length) {
+    <section class="panel pad outside">
+      <h2>{{ i18n.t('Cancelled and missed visits') }}</h2>
+      @for (v of outside(); track v.id) {
+        <button class="btn" (click)="edit(v)">
+          <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> · {{ store.patientName(v.patientId) }} ·
+          {{ i18n.label(v.status) }}
+        </button>
+      }
+    </section>
+  }
+} @else {
+  <section class="panel period" [class.week]="mode() === 'Week'">
+    @for (day of ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; track day) {
+      <b class="weekday">{{ i18n.label(day) }}</b>
+    }
+    @for (tile of tiles(); track tile.date) {
+      <button
+        class="day-tile"
+        [class.today]="tile.date === store.today()"
+        [class.dim]="mode() === 'Month' && tile.date.slice(0, 7) !== date().slice(0, 7)"
+        (click)="pickDay(tile.date)"
+        [attr.aria-label]="
+          i18n.t('{day}, {count} appointments', {
+            day: i18n.date(tile.date),
+            count: i18n.number(tile.visits.length),
+          })
+        "
+      >
+        <strong>{{ i18n.number(tile.day) }}</strong>
+        @if (tile.visits.length) {
+          <span>
+            <span class="visit-word">{{ i18n.visits(tile.visits.length) }}</span>
+            <span class="visit-count">{{ i18n.number(tile.visits.length) }}</span>
+          </span>
+        }
+        @if (mode() === 'Week') {
+          @for (v of tile.visits.slice(0, 3); track v.id) {
+            <small
+              ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi
+              ><br />{{ store.patientName(v.patientId) }}</small
+            >
+          }
+        }
+      </button>
+    }
+  </section>
+}
+@if (editing()) {
+  <appointment-editor
+    [date]="date()"
+    [visit]="selected()"
+    [waiting]="waitingEntry()"
+    [patientId]="patientPreset()"
+    (dismissed)="close()"
+    (saved)="booked($event)"
+  />
+}
+@if (waitOpen()) {
+  <ui-dialog
+    [heading]="i18n.t('Waiting list')"
+    (dismissed)="waitOpen.set(false); addingWait.set(false)"
+  >
+    @if (addingWait()) {
+      <div class="stack">
+        <ui-patient-picker [(value)]="waitPatient" /><label class="field"
+          >{{ i18n.t('Visit type')
+          }}<select [ngModel]="waitType()" (ngModelChange)="waitType.set($event)">
+            @for (type of types; track type) {
+              <option [value]="type">{{ i18n.label(type) }}</option>
+            }
+          </select></label
+        >
+        @if (waitError()) {
+          <p class="message error" role="alert">{{ i18n.label(waitError()) }}</p>
+        }
+        <div class="actions">
+          <button class="btn" (click)="addingWait.set(false)">{{ i18n.t('Back') }}</button><button
+            class="btn primary"
+            (click)="addWait()"
+          >
+            {{ i18n.t('Add to list') }}
+          </button>
+        </div>
+      </div>
+    } @else {
+      <ul class="note-list">
+        @for (w of waiting(); track w.id) {
+          <li class="inline">
+            <div>
+              <strong>{{ store.patientName(w.patientId) }}</strong><small
+                >{{ i18n.label(w.type) }} · {{ store.staffName(w.dentistId) }}</small
+              >
+            </div>
+            <button class="btn push" (click)="newVisit(w)">{{ i18n.t('Book visit') }}</button>
+          </li>
+        } @empty {
+          <li class="empty">{{ i18n.t('The waiting list is empty.') }}</li>
+        }
+      </ul>
+      <div class="form-actions">
+        <button class="btn primary" (click)="addingWait.set(true)">
+          {{ i18n.t('Add patient') }}
+        </button>
+      </div>
+    }
+  </ui-dialog>
+}

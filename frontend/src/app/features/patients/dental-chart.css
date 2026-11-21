@@ -1,0 +1,107 @@
+.odontogram {
+  background: #f8faff;
+  border: 1px solid #d8e3f1;
+  border-radius: 10px;
+  padding: 13px 10px;
+  overflow-x: auto;
+}
+.orientation {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.84rem;
+  min-width: calc(var(--count) * 25px);
+  padding-inline: 7px;
+  margin-bottom: 7px;
+}
+.arch {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(24px, 1fr));
+  min-width: calc(var(--count) * 25px);
+  gap: 2px;
+}
+.arch + .arch {
+  border-top: 1px dashed #bdcada;
+  margin-top: 5px;
+  padding-top: 5px;
+}
+.arch button {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: #57718d;
+  --tooth-fill: #fff;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  min-width: 0;
+}
+.arch svg {
+  width: 100%;
+  max-width: 51px;
+  height: clamp(43px, 5.5vw, 75px);
+}
+.arch b {
+  color: #2d435b;
+  font-size: 0.86rem;
+}
+.arch button:hover {
+  background: #e9f2ff;
+}
+.arch button.selected {
+  border-color: var(--blue);
+  background: #dcecff;
+}
+.arch button.selected b {
+  color: var(--blue);
+}
+.arch.lower button {
+  flex-direction: column-reverse;
+}
+.arch.lower svg {
+  transform: rotate(180deg);
+}
+[data-condition='Decay'] {
+  --tooth-fill: #ffdab2 !important;
+  --swatch: #d38937;
+}
+[data-condition='Filling'] {
+  --tooth-fill: #c6e2ff !important;
+  --swatch: #588ac7;
+}
+[data-condition='Crown'] {
+  --tooth-fill: #e6d5f8 !important;
+  --swatch: #9465b1;
+}
+[data-condition='Root canal'] {
+  --tooth-fill: #ffd4de !important;
+  --swatch: #c76d88;
+}
+[data-condition='Missing'] {
+  --swatch: #687587;
+}
+.legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+.legend span {
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+.legend i {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  border-radius: 3px;
+  background: var(--swatch, #dbe2eb);
+}
+.tooth-detail {
+  margin-top: 16px;
+}

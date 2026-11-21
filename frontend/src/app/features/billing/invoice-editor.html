@@ -1,0 +1,55 @@
+<ui-dialog [heading]="i18n.t('Create invoice')" [wide]="true" (dismissed)="dismissed.emit()"
+  ><form (ngSubmit)="save()">
+    <ui-patient-picker [value]="patient()" (valueChange)="choosePatient($event)" />
+    @if (patient()) {
+      <label
+        >{{ i18n.t('Treatment plan')
+        }}<select name="plan" [ngModel]="plan()" (ngModelChange)="choosePlan($event)">
+          <option value="">{{ i18n.t('Standalone invoice') }}</option>
+          @for (p of available(); track p.id) {
+            <option [value]="p.id">{{ p.title }} · {{ p.id }}</option>
+          }
+        </select></label
+      >
+    }
+    <procedure-editor [(items)]="items" />
+    <div class="form-grid">
+      <label
+        >{{ i18n.t('Discount (JOD)')
+        }}<input
+          dir="ltr"
+          type="number"
+          step=".001"
+          min="0"
+          name="discount"
+          [ngModel]="discount()"
+          (ngModelChange)="discount.set($event)"
+      /></label>
+      <label
+        >{{ i18n.t('Insurer share (JOD)')
+        }}<input
+          dir="ltr"
+          type="number"
+          step=".001"
+          min="0"
+          name="insurance"
+          [ngModel]="insurer()"
+          (ngModelChange)="insurer.set($event)"
+      /></label>
+    </div>
+    <div class="ledger-line">
+      <strong>{{ i18n.t('Invoice total') }}</strong><strong
+        >{{ i18n.money(total()) }} {{ i18n.t('JOD') }}</strong
+      >
+    </div>
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}</button><button class="btn primary">
+        {{ i18n.t('Issue invoice') }}
+      </button>
+    </div>
+  </form></ui-dialog
+>

@@ -1,0 +1,56 @@
+export function dateKey(date = new Date()): string {
+  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+}
+export function localDay(key: string): Date {
+  return new Date(key + 'T12:00:00');
+}
+export function shiftDay(key: string, offset: number): string {
+  const date = localDay(key);
+  date.setDate(date.getDate() + offset);
+  return dateKey(date);
+}
+export function startOfWeek(key: string): string {
+  return shiftDay(key, -localDay(key).getDay());
+}
+export function monthStart(key: string): string {
+  return key.slice(0, 7) + '-01';
+}
+export function shiftMonth(key: string, offset: number): string {
+  const date = localDay(monthStart(key));
+  date.setMonth(date.getMonth() + offset);
+  return dateKey(date);
+}
+export function timestampDate(stamp: string): string {
+  return stamp.length === 10 ? stamp : dateKey(new Date(stamp));
+}
+export function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+export function minutesAt(time: string): number {
+  const [hour, minute] = time.split(':').map(Number);
+  return hour * 60 + minute;
+}
+export function clockAt(minutes: number): string {
+  return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60);
+}
+export function initials(name: string): string {
+  return name
+    .replace(/^Dr\.\s*/i, '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}
+export function newId(): string {
+  return crypto.randomUUID();
+}
+export function nextId(prefix: string, values: readonly { id: string }[], minimum = 1): string {
+  const next =
+    values.reduce(
+      (max, item) => Math.max(max, Number(item.id.slice(prefix.length)) || 0),
+      minimum - 1,
+    ) + 1;
+  return prefix + String(next).padStart(4, '0');
+}

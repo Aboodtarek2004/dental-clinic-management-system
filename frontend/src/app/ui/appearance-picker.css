@@ -1,0 +1,106 @@
+.theme-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.theme-options label {
+  position: relative;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.theme-options label:has(:checked) {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.theme-options label:has(:focus-visible) {
+  outline: 3px solid #3687ec;
+  outline-offset: 3px;
+}
+.theme-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.miniature {
+  display: grid;
+  grid-template-columns: 24% 1fr;
+  height: 84px;
+  border: 1px solid #d9e3ee;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f6f8fc;
+}
+.miniature i {
+  background: #102e51;
+  padding: 11px 4px;
+}
+.miniature i::before {
+  content: '';
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: #cde5ff;
+}
+.miniature > span {
+  padding: 9px 7px;
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 1fr 1fr;
+}
+.miniature b {
+  border-radius: 4px;
+  background: #e0ebfb;
+}
+.miniature b:last-child {
+  grid-column: 1/-1;
+  background: white;
+  border: 1px solid #e1e8ef;
+}
+[data-option='ice'] .miniature i {
+  background: #e6f1fd;
+}
+[data-option='ice'] .miniature i::before {
+  background: #2866bf;
+}
+[data-option='ice'] .miniature b:nth-child(2) {
+  background: #dcf2e9;
+}
+.option-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 5px;
+  align-items: center;
+  font-weight: 650;
+}
+.choice-mark {
+  display: grid;
+  place-content: center;
+  border: 1px solid var(--line);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: transparent;
+}
+.choice-mark ui-icon {
+  width: 12px;
+  height: 12px;
+}
+:checked ~ .option-name .choice-mark {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}

@@ -1,0 +1,63 @@
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { ClinicStore } from '../core/clinic-store';
+import { initials } from '../core/date';
+import { LanguageService } from '../core/i18n/language';
+import { Dialog } from './dialog';
+import { Icon } from './icon';
+import { LanguageSwitch } from './language-switch';
+import { WorkspaceSearch } from './workspace-search';
+
+@Component({
+  selector: 'ui-workspace-header',
+  imports: [Dialog, Icon, LanguageSwitch, RouterLink, WorkspaceSearch],
+  templateUrl: './workspace-header.html',
+  styleUrl: './workspace-header.css',
+})
+export class WorkspaceHeader {
+  readonly i18n = inject(LanguageService);
+  readonly store = inject(ClinicStore);
+  readonly title = input.required<string>();
+  readonly menu = output<void>();
+  readonly profiles = output<void>();
+  readonly searching = signal(false);
+  readonly alertsOpen = signal(false);
+  readonly initials = initials;
+  readonly searchLabel = computed(() => {
+    if (this.store.role() === 'Clinic administrator')
+      return this.i18n.t('Search patients, appointments, invoices…');
+    return this.store.finance()
+      ? this.i18n.t('Search invoices')
+      : this.i18n.t('Search patients and appointments…');
+  });
+  readonly alerts = computed(() => {
+    const rows = [];
+    if (this.store.finance())
+      rows.push({
+        label: this.i18n.t('Pending insurance claims'),
+        count: this.store.pendingClaims().length,
+        icon: 'shield',
+        path: '/insurance',
+        params: { filter: 'pending' },
+      });
+    if (this.store.role() === 'Clinic administrator')
+      rows.push({
+        label: this.i18n.t('Low-stock items'),
+        count: this.store.lowStock().length,
+        icon: 'box',
+        path: '/inventory',
+        params: { filter: 'low' },
+      });
+    if (!this.store.finance())
+      rows.push({
+        label: this.i18n.t('Appointments awaiting confirmation today'),
+        count: this.store
+          .visits()
+          .filter((v) => v.date === this.store.today() && v.status === 'Pending').length,
+        icon: 'calendar',
+        path: '/appointments',
+        params: { date: this.store.today() },
+      });
+    return rows.filter((row) => row.count > 0);
+  });
+}

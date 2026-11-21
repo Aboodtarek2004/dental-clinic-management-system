@@ -1,0 +1,143 @@
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ i18n.t(view() === 'Policies' ? 'Patient policies' : 'Provider directory') }}</h2>
+    <button class="btn" (click)="view() === 'Policies' ? openPolicy() : openProvider()">
+      <ui-icon name="plus" />{{ i18n.t(view() === 'Policies' ? 'Add policy' : 'Add provider') }}
+    </button>
+  </div>
+  <div class="table-scroll">
+    @if (view() === 'Policies') {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('Membership') }}</th>
+            <th>{{ i18n.t('Patient') }}</th>
+            <th>{{ i18n.t('Provider') }}</th>
+            <th>{{ i18n.t('Coverage dates') }}</th>
+            <th class="amount">{{ i18n.t('Coverage / limit') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of store.data().policies; track p.id) {
+            <tr>
+              <td>
+                <button class="row-link" (click)="openPolicy(p)">{{ p.member }}</button>
+              </td>
+              <td>{{ store.patientName(p.patientId) }}</td>
+              <td>{{ providerMap().get(p.providerId) }}</td>
+              <td>{{ i18n.date(p.start) }} – {{ i18n.date(p.end) }}</td>
+              <td class="amount">
+                {{ i18n.percent(p.percent) }} · {{ i18n.money(p.limit) }} {{ i18n.t('JOD') }}
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty">{{ i18n.t('No patient policies yet.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    } @else {
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('Provider') }}</th>
+            <th>{{ i18n.t('Email') }}</th>
+            <th>{{ i18n.t('Phone') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of store.data().providers; track p.id) {
+            <tr>
+              <td>
+                <button class="row-link" (click)="openProvider(p)">{{ p.name }}</button>
+              </td>
+              <td>
+                <bdi>{{ p.email || '—' }}</bdi>
+              </td>
+              <td>
+                <bdi dir="ltr">{{ p.phone || '—' }}</bdi>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="empty">{{ i18n.t('No providers registered.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+</section>
+@if (editing()) {
+  <ui-dialog
+    [heading]="
+      i18n.t(
+        view() === 'Policies'
+          ? selected()
+            ? 'Edit patient policy'
+            : 'Add patient policy'
+          : selected()
+            ? 'Edit insurance provider'
+            : 'Add insurance provider'
+      )
+    "
+    (dismissed)="editing.set(false)"
+  >
+    @if (view() === 'Policies') {
+      <form [formGroup]="policyForm" (ngSubmit)="savePolicy()">
+        <ui-patient-picker
+          [value]="policyForm.controls.patientId.value"
+          (valueChange)="policyForm.controls.patientId.setValue($event)"
+        />
+        <label
+          >{{ i18n.t('Provider')
+          }}<select formControlName="providerId">
+            @for (p of store.data().providers; track p.id) {
+              <option [value]="p.id">{{ p.name }}</option>
+            }
+          </select></label
+        ><label
+          >{{ i18n.t('Membership ID') }}<input formControlName="member" maxlength="80"
+        /></label>
+        <div class="form-grid">
+          <label>{{ i18n.t('Coverage starts') }}<input type="date" formControlName="start" /></label
+          ><label>{{ i18n.t('Coverage ends') }}<input type="date" formControlName="end" /></label>
+          <label
+            >{{ i18n.t('Coverage percentage')
+            }}<input
+              dir="ltr"
+              type="number"
+              min="0"
+              max="100"
+              step=".01"
+              formControlName="percent" /></label
+          ><label
+            >{{ i18n.t('Coverage limit (JOD)')
+            }}<input dir="ltr" type="number" min="0" step=".001" formControlName="limit"
+          /></label>
+        </div>
+        @if (error()) {
+          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+        }
+        <div class="form-actions">
+          <button class="btn primary">{{ i18n.t('Save policy') }}</button>
+        </div>
+      </form>
+    } @else {
+      <form [formGroup]="providerForm" (ngSubmit)="saveProvider()">
+        <label
+          >{{ i18n.t('Provider name')
+          }}<input dir="auto" formControlName="name" required maxlength="100" /></label
+        ><label>{{ i18n.t('Email') }}<input dir="ltr" type="email" formControlName="email" /></label
+        ><label>{{ i18n.t('Phone') }}<input dir="ltr" type="tel" formControlName="phone" /></label>
+        @if (error()) {
+          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+        }
+        <div class="form-actions">
+          <button class="btn primary">{{ i18n.t('Save provider') }}</button>
+        </div>
+      </form>
+    }
+  </ui-dialog>
+}
