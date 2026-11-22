@@ -4,6 +4,8 @@ import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore } from '../../core/clinic-store';
 import { initials, monthStart } from '../../core/date';
 import { balances } from '../../core/finance';
+import { financialSummary } from '../../core/accounts';
+import { labDeadline } from '../../core/laboratory';
 import { Icon } from '../../ui/icon';
 import { Badge } from '../../ui/badge';
 import { RevenueChart } from './revenue-chart';
@@ -47,7 +49,47 @@ export class Overview {
       .map((c) => ({ ...c, patient: this.invoicePatients().get(c.invoiceId) ?? '' })),
   );
   readonly stock = computed(() => this.store.lowStock().slice(0, 3));
+  readonly deliveries = computed(() =>
+    this.store
+      .labOrders()
+      .filter((o) => labDeadline(o, this.store.today()) === 'Due within 7 days')
+      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+      .slice(0, 5),
+  );
   readonly initials = initials;
+  readonly obligations = computed((): SummaryCard[] => {
+    const s = financialSummary(this.store.data()),
+      i = this.i18n;
+    return [
+      {
+        tone: 'amber',
+        icon: 'box',
+        label: i.label('Supplier balances'),
+        value: i.money(s.suppliers),
+        currency: true,
+        detail: i.label('Purchase invoices outstanding'),
+        path: '/finance/supplier-balances',
+      },
+      {
+        tone: 'violet',
+        icon: 'staff',
+        label: i.label('Doctor balances'),
+        value: i.money(s.doctors),
+        currency: true,
+        detail: i.label('Earned compensation outstanding'),
+        path: '/finance/compensation',
+      },
+      {
+        tone: 'rose',
+        icon: 'card',
+        label: i.label('Unpaid clinic expenses'),
+        value: i.money(s.unpaidExpenses),
+        currency: true,
+        detail: i.label('Operating bills outstanding'),
+        path: '/finance/expenses',
+      },
+    ];
+  });
   readonly quickActions = [
     { label: 'Add patient', icon: 'user-plus', path: '/patients' },
     { label: 'Book appointment', icon: 'calendar-plus', path: '/appointments' },
@@ -89,7 +131,7 @@ export class Overview {
       {
         tone: 'mint',
         icon: 'coins',
-        label: i.t('Daily revenue'),
+        label: i.label('Daily collections'),
         value: i.money(receipts?.amount ?? 0),
         currency: true,
         detail: i.t('Receipts recorded: {count}', {

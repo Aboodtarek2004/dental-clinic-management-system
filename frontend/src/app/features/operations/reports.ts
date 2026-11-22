@@ -1,23 +1,45 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import type { MessageKey } from '../../core/i18n/arabic';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { monthStart, shiftDay, shiftMonth, startOfWeek } from '../../core/date';
 import { balances } from '../../core/finance';
+import { labExpenseActivity } from '../../core/laboratory';
 import { downloadBlob } from '../../core/download';
 import { Icon } from '../../ui/icon';
+import { AccountNav } from '../finance/account-ui';
+import { accountReports, accountReportNames, ReportSection } from '../../core/account-reports';
 type Period = 'Day' | 'Week' | 'Month';
-interface Section {
-  title: MessageKey;
-  columns: MessageKey[];
-  rows: (string | number)[][];
-}
-@Component({ selector: 'app-reports', imports: [FormsModule, Icon], templateUrl: './reports.html' })
+type Section = ReportSection;
+@Component({
+  selector: 'app-reports',
+  imports: [FormsModule, Icon, RouterLink, AccountNav],
+  templateUrl: './reports.html',
+})
 export class Reports {
   readonly i18n = inject(LanguageService);
   readonly store = inject(ClinicStore);
+  readonly report = input<string>();
+  readonly laboratory = input<string>();
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  readonly labOnly = computed(() => this.report() === 'laboratory');
+  readonly financePage = this.route.snapshot.data['area'] === 'Finance';
+  readonly kinds = Object.entries(accountReportNames);
+  readonly selectedKind = computed(
+    () =>
+      this.kinds.find(([key]) => key === this.report())?.[0] as
+        keyof typeof accountReportNames | undefined,
+  );
   readonly periods: Period[] = ['Day', 'Week', 'Month'];
+  chooseReport(report: string) {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { report: report || null },
+    });
+  }
   readonly period = signal<Period>('Week');
   readonly date = signal(this.store.today());
   readonly exporting = signal(false);
@@ -36,6 +58,36 @@ export class Reports {
     const s = this.store.data();
     const { start, end } = this.range();
     const inRange = (day: string) => day >= start && day <= end;
+    const labRows = s.labOrders
+      .filter((o) => !this.labOnly() || !this.laboratory() || o.laboratoryId === this.laboratory())
+      .map((o) => ({ order: o, ...labExpenseActivity(o, start, end) }))
+      .filter((r) => r.cost || r.paid || r.balance);
+    const ledgers = new Map<string, { cost: number; paid: number; balance: number }>();
+    const labSummary = { cost: 0, paid: 0, balance: 0 };
+    for (const row of labRows) {
+      const id = row.order.laboratoryId;
+      const ledger = ledgers.get(id) ?? { cost: 0, paid: 0, balance: 0 };
+      for (const key of ['cost', 'paid', 'balance'] as const) {
+        ledger[key] += row[key];
+        labSummary[key] += row[key];
+      }
+      ledgers.set(id, ledger);
+    }
+    const labColumns: MessageKey[] = [
+      'Costs in period (JOD)',
+      'Paid in period (JOD)',
+      'Closing balance (JOD)',
+    ];
+    const labSection: Section = {
+      title: 'Laboratory expenses',
+      columns: ['Laboratory', ...labColumns],
+      rows: [...ledgers].map(([id, r]) => [
+        this.store.laboratoryMap().get(id)?.name ?? id,
+        r.cost / 1000,
+        r.paid / 1000,
+        r.balance / 1000,
+      ]),
+    };
     const visits = s.appointments.filter((a) => inRange(a.date));
     const payments = s.invoices.flatMap((i) => i.payments).filter((p) => inRange(p.date));
     const revenue = payments.reduce((n, p) => n + p.amount, 0);
@@ -62,6 +114,7 @@ export class Reports {
       return i && inRange(i.date);
     });
     const sections: Section[] = [
+      labSection,
       {
         title: 'Dentist activity',
         columns: ['Dentist', 'Visits', 'Completed', 'Cancelled or missed'],
@@ -102,18 +155,6 @@ export class Reports {
         ]),
       },
       {
-        title: 'Material consumption',
-        columns: ['Material', 'Units used', 'Cost (JOD)'],
-        rows: s.inventory
-          .map((i) => {
-            const used = i.movements
-              .filter((m) => inRange(m.date) && m.delta < 0)
-              .reduce((n, m) => n - m.delta, 0);
-            return [i.name, used, (used * i.unitCost) / 1000] as [string, number, number];
-          })
-          .filter((row) => row[1] > 0),
-      },
-      {
         title: 'Expired stock at period end',
         columns: ['Material', 'Batch', 'Expiry date'],
         rows: s.inventory
@@ -121,10 +162,50 @@ export class Reports {
           .map((i) => [i.name, i.batch, this.i18n.date(i.expiry)]),
       },
     ];
-    return { revenue, visits: visits.length, registrations, balancesNow, sections };
+    const accounts = accountReports(
+      s,
+      start,
+      end,
+      (k) => this.i18n.label(k),
+      (d) => this.i18n.date(d),
+    );
+    const kind = this.selectedKind();
+    const orderSection: Section = {
+      title: 'Expenses by laboratory order',
+      columns: ['Laboratory order', 'Patient', 'Treatment plan', ...labColumns],
+      rows: labRows.map(({ order, cost, paid, balance }) => [
+        order.id,
+        this.store.patientName(order.patientId),
+        order.planId,
+        cost / 1000,
+        paid / 1000,
+        balance / 1000,
+      ]),
+    };
+    return {
+      revenue,
+      visits: visits.length,
+      registrations,
+      balancesNow,
+      labSummary,
+      sections: this.labOnly()
+        ? [labSection, orderSection]
+        : kind
+          ? [accounts[kind]]
+          : this.financePage
+            ? Object.values(accounts)
+            : [...sections, ...Object.values(accounts)],
+    };
   });
   print(): void {
     window.print();
+  }
+  chooseLaboratory(laboratory: string): void {
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { laboratory: laboratory || null },
+      queryParamsHandling: 'merge',
+    });
   }
   async export(): Promise<void> {
     this.exporting.set(true);
@@ -139,23 +220,56 @@ export class Reports {
           sheet: this.i18n.t('Summary'),
           rightToLeft,
           data: [
-            [this.i18n.t('Dental Clinic OS'), this.i18n.date(start), this.i18n.date(end)],
-            [this.i18n.t('Revenue (JOD)'), r.revenue / 1000],
-            [this.i18n.t('Appointments'), r.visits],
-            [this.i18n.t('New patients'), r.registrations],
-            [this.i18n.t('Current patient balances (JOD)'), r.balancesNow / 1000],
+            [
+              this.i18n.t(this.labOnly() ? 'Laboratory expense report' : 'Dental Clinic OS'),
+              this.i18n.date(start),
+              this.i18n.date(end),
+            ],
+            ...(this.labOnly() && this.laboratory()
+              ? [
+                  [
+                    this.i18n.t('Laboratory'),
+                    this.store.laboratoryMap().get(this.laboratory()!)?.name ?? '',
+                  ],
+                ]
+              : []),
+            ...(this.labOnly()
+              ? [
+                  [this.i18n.t('Costs in period (JOD)'), r.labSummary.cost / 1000],
+                  [this.i18n.t('Paid in period (JOD)'), r.labSummary.paid / 1000],
+                  [this.i18n.t('Closing balance (JOD)'), r.labSummary.balance / 1000],
+                ]
+              : [
+                  [this.i18n.label('Collections (JOD)'), r.revenue / 1000],
+                  [this.i18n.t('Appointments'), r.visits],
+                  [this.i18n.t('New patients'), r.registrations],
+                  [this.i18n.t('Current patient balances (JOD)'), r.balancesNow / 1000],
+                ]),
           ],
           columns: [{ width: 33 }, { width: 18 }, { width: 18 }],
         },
         ...r.sections.map((s) => ({
-          sheet: this.i18n.t(s.title).slice(0, 31),
+          sheet: this.i18n.label(s.title).slice(0, 31),
           rightToLeft,
-          data: [s.columns.map((c) => this.i18n.t(c)), ...s.rows],
+          data: [s.columns.map((c) => this.i18n.label(c)), ...s.rows],
           columns: s.columns.map((_, i) => ({ width: i === 0 ? 30 : 22 })),
         })),
       ];
-      const blob = await writeExcel(sheets).toBlob();
-      downloadBlob(blob, 'clinic-report-' + start + '-to-' + end + '.xlsx');
+      const selectedSheets =
+        (this.financePage || this.selectedKind()) && !this.labOnly() ? sheets.slice(1) : sheets;
+      const blob = await writeExcel(selectedSheets).toBlob();
+      downloadBlob(
+        blob,
+        (this.labOnly()
+          ? 'laboratory-expenses-'
+          : this.financePage || this.selectedKind()
+            ? 'financial-report-'
+            : 'clinic-report-') +
+          start +
+          '-to-' +
+          end +
+          '.xlsx',
+      );
     } catch (e) {
       this.error.set(errorText(e));
     } finally {

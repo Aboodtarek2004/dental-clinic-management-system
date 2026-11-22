@@ -1,0 +1,256 @@
+<a class="back" routerLink="/laboratories"
+  ><ui-icon name="arrow-left" />{{ i18n.t('Laboratory orders') }}</a
+>
+@if (order(); as o) {
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">
+        {{ i18n.t('Laboratory order') }} · <bdi dir="ltr">{{ o.id }}</bdi>
+      </p>
+      <div class="heading-title">
+        <h1>{{ i18n.label(o.workType) }}</h1>
+        <ui-badge [value]="o.status" />
+      </div>
+    </div>
+    <div class="actions">
+      @if (store.clinical() && open(o)) {
+        <a class="btn" [routerLink]="['/laboratories/orders', o.id, 'edit']"
+          ><ui-icon name="edit" />{{ i18n.t('Edit specifications') }}</a
+        >
+      }
+      @if (nextStatuses(o.status, store.role()).length) {
+        <button class="btn primary" (click)="action.set('status')">
+          <ui-icon name="activity" />{{ i18n.t('Update order status') }}
+        </button>
+      }
+    </div>
+  </header>
+  <div class="stack">
+    <div class="two-col">
+      <section class="panel pad">
+        <h2>{{ i18n.t('Order details') }}</h2>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Patient') }}</dt>
+            <dd>
+              @if (store.canOpenPatient(o.patientId)) {
+                <a
+                  [routerLink]="['/patients', o.patientId]"
+                  [queryParams]="store.clinical() ? { section: 'laboratories' } : {}"
+                  ><bdi>{{ store.patientName(o.patientId) }}</bdi></a
+                >
+              } @else {
+                <bdi>{{ store.patientName(o.patientId) }}</bdi>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Treatment plan') }}</dt>
+            <dd>
+              @if (store.clinical()) {
+                <a routerLink="/plans" [queryParams]="{ plan: o.planId }"
+                  ><bdi>{{ plan()?.title || o.planId }}</bdi></a
+                >
+              } @else {
+                <bdi>{{ o.planId }}</bdi>
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Laboratory') }}</dt>
+            <dd>
+              <a [routerLink]="['/laboratories/directory', o.laboratoryId]"
+                ><bdi>{{ store.laboratoryMap().get(o.laboratoryId)?.name }}</bdi></a
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Order date') }}</dt>
+            <dd>{{ i18n.date(o.createdDate) }}</dd>
+          </div>
+        </dl>
+        @if (store.clinical()) {
+          <div class="inline no-print">
+            <button class="btn" (click)="print()">
+              <ui-icon name="print" />{{ i18n.t('Print work order') }}
+            </button>
+            @if (emailDraft() && open(o)) {
+              <a class="btn" [href]="emailDraft()"
+                ><ui-icon name="mail" />{{ i18n.t('Prepare laboratory email') }}</a
+              >
+            }
+          </div>
+          @if (emailDraft() && open(o) && o.attachments.length) {
+            <small class="no-print">{{
+              i18n.t('Add the listed files to your email before sending.')
+            }}</small>
+          }
+        }
+      </section>
+      <section class="panel pad">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Delivery') }}</h2>
+          @if (store.role() !== 'Accountant' && open(o) && !o.deliveredDate) {
+            <button class="link no-print" (click)="action.set('due')">
+              {{ i18n.t('Reschedule delivery') }}
+            </button>
+          }
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Expected delivery') }}</dt>
+            <dd>{{ i18n.date(o.dueDate) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Actual delivery date') }}</dt>
+            <dd>{{ o.deliveredDate ? i18n.date(o.deliveredDate) : '—' }}</dd>
+          </div>
+        </dl>
+        @if (deadline(o, store.today()); as timing) {
+          <ui-badge [value]="timing" />
+        }
+      </section>
+    </div>
+    @if (store.clinical()) {
+      <section class="panel pad">
+        <h2>{{ i18n.t('Work specifications') }}</h2>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Teeth (FDI)') }}</dt>
+            <dd>
+              <bdi dir="ltr">{{ o.teeth.join(', ') || '—' }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Quantity') }}</dt>
+            <dd>{{ i18n.number(o.quantity) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Material') }}</dt>
+            <dd>
+              <bdi>{{ o.material || '—' }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Tooth shade') }}</dt>
+            <dd>
+              <bdi>{{ o.shade || '—' }}</bdi>
+            </dd>
+          </div>
+          @if (o.implant) {
+            <div>
+              <dt>{{ i18n.t('Implant specifications') }}</dt>
+              <dd>
+                <bdi>{{ o.implant }}</bdi>
+              </dd>
+            </div>
+          }
+        </dl>
+        @if (o.instructions) {
+          <h3>{{ i18n.t('Special instructions') }}</h3>
+          <p dir="auto" class="instructions">{{ o.instructions }}</p>
+        }
+      </section>
+      <section class="panel pad">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Attachments') }}</h2>
+          <button class="btn" (click)="action.set('note')">
+            <ui-icon name="paperclip" />{{ i18n.t('Add note or files') }}
+          </button>
+        </div>
+        <lab-files [files]="o.attachments" />
+      </section>
+    }
+    @if (store.finance()) {
+      <section class="panel pad no-print">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Laboratory payments') }}</h2>
+          <div class="actions">
+            <button class="btn" (click)="action.set('cost')">
+              {{ i18n.t('Edit laboratory cost') }}
+            </button>
+            <button
+              class="btn primary"
+              [disabled]="o.cost === paid(o)"
+              (click)="action.set('payment')"
+            >
+              {{ i18n.t('Record laboratory payment') }}
+            </button>
+          </div>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Order cost') }}</dt>
+            <dd>{{ i18n.money(o.cost) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Paid to laboratory') }}</dt>
+            <dd>{{ i18n.money(paid(o)) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Amount due') }}</dt>
+            <dd>{{ i18n.money(o.cost - paid(o)) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+        </dl>
+        <ul class="note-list">
+          @for (p of o.payments; track p.id) {
+            <li class="inline">
+              <ui-icon name="coins" />
+              <div>
+                <strong>{{ i18n.money(p.amount) }} {{ i18n.t('JOD') }}</strong>
+                <small
+                  >{{ i18n.date(p.date) }} · {{ i18n.label(p.method) }} ·
+                  <bdi>{{ p.author }}</bdi></small
+                >
+              </div>
+            </li>
+          } @empty {
+            <li class="muted">{{ i18n.t('No laboratory payments yet.') }}</li>
+          }
+        </ul>
+      </section>
+    }
+    <section class="panel pad no-print">
+      <h2>{{ i18n.t('Order history') }}</h2>
+      <ul class="note-list">
+        @for (event of history(); track event.id) {
+          <li class="lab-event">
+            <strong>{{ i18n.label(event.action) }}</strong>
+            <small
+              >{{ i18n.date(day(event.at)) }} · {{ time(event.at) }} ·
+              <bdi>{{ event.author }}</bdi></small
+            >
+            @if (
+              event.note &&
+              (store.clinical() ||
+                (store.role() === 'Receptionist' &&
+                  event.action !== 'Revision required' &&
+                  event.action !== 'Fitted / completed'))
+            ) {
+              <p dir="auto">{{ event.note }}</p>
+            }
+            @if (event.deliveryDate) {
+              <small
+                >{{ i18n.t('Actual delivery date') }} · {{ i18n.date(event.deliveryDate) }}</small
+              >
+            }
+            @if (event.dueDate) {
+              <small>{{ i18n.t('Expected delivery') }} · {{ i18n.date(event.dueDate) }}</small>
+            }
+            @if (event.costChange && store.finance()) {
+              <small
+                >{{ i18n.t('Cost adjustment') }} · {{ i18n.money(event.costChange) }}
+                {{ i18n.t('JOD') }}</small
+              >
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  </div>
+  @if (action(); as current) {
+    <lab-order-action [order]="o" [action]="current" (dismissed)="action.set(null)" />
+  }
+} @else {
+  <p class="panel empty">{{ i18n.t('Laboratory order unavailable.') }}</p>
+}

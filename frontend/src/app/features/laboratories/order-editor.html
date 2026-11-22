@@ -1,0 +1,171 @@
+<a class="back" [routerLink]="existing() ? ['/laboratories/orders', id()] : ['/laboratories']"
+  ><ui-icon name="arrow-left" />{{
+    i18n.t(existing() ? 'Laboratory order' : 'Laboratory orders')
+  }}</a
+>
+@if (available()) {
+  <header class="page-heading">
+    <h1>{{ i18n.t(id() ? 'Edit laboratory order' : 'New laboratory order') }}</h1>
+  </header>
+  <form class="editor" #editor="ngForm" (ngSubmit)="save()">
+    <section class="panel pad">
+      <h2>{{ i18n.t('Patient and treatment plan') }}</h2>
+      <div class="form-grid">
+        @if (previous(); as old) {
+          <div>
+            <strong>{{ i18n.t('Patient') }}</strong>
+            <p>
+              <bdi>{{ store.patientName(old.patientId) }}</bdi>
+            </p>
+          </div>
+        } @else {
+          <ui-patient-picker [value]="patientId()" (valueChange)="choosePatient($event)" />
+        }
+        <div class="stack">
+          <label
+            >{{ i18n.t('Treatment plan') }}
+            <select
+              name="plan"
+              required
+              [disabled]="!!id() || !patientId()"
+              [ngModel]="planId()"
+              (ngModelChange)="choosePlan($event)"
+            >
+              <option value="">{{ i18n.t('Select treatment plan') }}</option>
+              @for (p of plans(); track p.id) {
+                <option [value]="p.id">{{ p.title }} · {{ p.id }}</option>
+              }
+            </select></label
+          >
+          @if (patientId() && !plans().length) {
+            <a
+              class="row-link"
+              routerLink="/plans"
+              [queryParams]="{ new: 1, patient: patientId() }"
+              >{{ i18n.t('New treatment plan') }}</a
+            >
+          }
+        </div>
+      </div>
+    </section>
+    <section class="panel pad">
+      <h2>{{ i18n.t('Work specifications') }}</h2>
+      <div class="form-grid">
+        <label
+          >{{ i18n.t('Laboratory')
+          }}<select
+            name="lab"
+            required
+            [disabled]="!!previous() && !canReassign(previous()!)"
+            [ngModel]="labId()"
+            (ngModelChange)="chooseLab($event)"
+          >
+            <option value="">{{ i18n.t('Select laboratory') }}</option>
+            @for (l of store.data().laboratories; track l.id) {
+              <option [value]="l.id">{{ l.name }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ i18n.t('Work type')
+          }}<select
+            name="workType"
+            required
+            [disabled]="!labId()"
+            [ngModel]="work()"
+            (ngModelChange)="work.set($event)"
+          >
+            <option value="">{{ i18n.t('Select work type') }}</option>
+            @for (s of types(); track s) {
+              <option [value]="s">{{ i18n.label(s) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ i18n.t('Material')
+          }}<input name="material" [(ngModel)]="material" dir="auto" maxlength="180"
+        /></label>
+        <label
+          >{{ i18n.t('Tooth shade')
+          }}<input name="shade" [(ngModel)]="shade" dir="auto" maxlength="80"
+        /></label>
+        <label
+          >{{ i18n.t('Quantity')
+          }}<input name="quantity" type="number" required min="1" step="1" [(ngModel)]="quantity"
+        /></label>
+        <label
+          >{{ i18n.t('Expected delivery')
+          }}<input
+            name="dueDate"
+            type="date"
+            required
+            [min]="previous()?.createdDate || store.today()"
+            [(ngModel)]="dueDate"
+        /></label>
+        @if (!id() && store.finance()) {
+          <label
+            >{{ i18n.t('Laboratory cost (JOD)')
+            }}<input name="cost" type="number" min="0" step="0.001" [(ngModel)]="cost"
+          /></label>
+        }
+        <label class="full"
+          >{{ i18n.t('Implant specifications')
+          }}<input name="implant" [(ngModel)]="implant" dir="auto" maxlength="500"
+        /></label>
+      </div>
+    </section>
+    <section class="panel pad">
+      <div class="panel-head">
+        <h2>{{ i18n.t('Teeth (FDI)') }}</h2>
+        <div class="seg" [attr.aria-label]="i18n.t('Dentition')">
+          <button type="button" [attr.aria-pressed]="!primary()" (click)="primary.set(false)">
+            {{ i18n.t('Permanent') }}</button><button
+            type="button"
+            [attr.aria-pressed]="primary()"
+            (click)="primary.set(true)"
+          >
+            {{ i18n.t('Primary') }}
+          </button>
+        </div>
+      </div>
+      <ui-tooth-chart
+        [selected]="teeth()"
+        [primary]="primary()"
+        [conditions]="findings()"
+        (picked)="toggleTooth($event)"
+      />
+      <p class="muted teeth-label">
+        {{ i18n.t('Selected teeth') }} · <bdi dir="ltr">{{ teeth().join(', ') || '—' }}</bdi>
+      </p>
+    </section>
+    <section class="panel pad stack">
+      <label
+        >{{ i18n.t('Special instructions')
+        }}<textarea
+          dir="auto"
+          name="instructions"
+          [(ngModel)]="instructions"
+          maxlength="6000"
+        ></textarea>
+      </label>
+      <h3>{{ i18n.t('Attachments') }}</h3>
+      <lab-files [editable]="true" [files]="previous()?.attachments || []" [(pending)]="pending" />
+    </section>
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <a class="btn" [routerLink]="id() ? ['/laboratories/orders', id()] : ['/laboratories']">{{
+        i18n.t('Cancel')
+      }}</a>
+      <button
+        class="btn primary"
+        [disabled]="busy() || editor.invalid || !patientId() || !planId() || !work()"
+      >
+        {{ i18n.t(id() ? 'Save changes' : 'Create draft order') }}
+      </button>
+    </div>
+  </form>
+} @else {
+  <p class="panel empty">{{ i18n.t('Laboratory order unavailable.') }}</p>
+}

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../core/i18n/language';
 import { Procedure } from '../core/models';
 import { toFils } from '../core/finance';
+import { isFdiTooth } from '../core/dentition';
 import { Icon } from './icon';
 export const blankProcedure = (tooth: number | null = null): Procedure => ({
   label: '',
@@ -17,7 +18,7 @@ export function validRows(items: readonly Procedure[]): boolean {
         i.label.trim() &&
         Number.isSafeInteger(i.fee) &&
         i.fee >= 0 &&
-        (i.tooth === null || /^(?:[1-4][1-8]|[5-8][1-5])$/.test(String(i.tooth))),
+        (i.tooth === null || isFdiTooth(i.tooth)),
     )
   );
 }

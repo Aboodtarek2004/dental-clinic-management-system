@@ -12,9 +12,11 @@ import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
 import { PlanEditor } from './plan-editor';
+import { ProcedurePosting } from './procedure-posting';
+import { procedureStatus } from '../../core/doctor-accounting';
 @Component({
   selector: 'app-plans',
-  imports: [FormsModule, RouterLink, Icon, Badge, Dialog, PlanEditor],
+  imports: [FormsModule, RouterLink, Icon, Badge, Dialog, PlanEditor, ProcedurePosting],
   templateUrl: './plans.html',
 })
 export class Plans {
@@ -33,6 +35,8 @@ export class Plans {
   readonly note = signal('');
   readonly error = signal('');
   readonly statuses = planStatuses;
+  readonly procedureStatus = procedureStatus;
+  readonly posting = signal<{ index?: number; next?: PlanStatus } | null>(null);
   readonly total = subtotal;
   readonly list = computed(() =>
     this.store
@@ -46,6 +50,9 @@ export class Plans {
       ),
   );
   readonly plan = computed(() => this.store.plans().find((p) => p.id === this.selected()));
+  readonly labOrders = computed(() =>
+    this.store.labOrders().filter((o) => o.planId === this.selected()),
+  );
   readonly invoice = computed(() =>
     this.store.data().invoices.find((i) => i.planId === this.selected()),
   );
@@ -54,20 +61,8 @@ export class Plans {
     this.note.set('');
     this.error.set('');
   }
-  async changeStatus(status: PlanStatus): Promise<void> {
-    if (this.saving) return;
-    this.saving = true;
-    try {
-      await this.store.mutate((s) => ({
-        ...s,
-        plans: s.plans.map((p) => (p.id === this.selected() ? { ...p, status } : p)),
-      }));
-      this.feedback.show('Plan status updated.');
-    } catch (e) {
-      this.error.set(errorText(e));
-    } finally {
-      this.saving = false;
-    }
+  changeStatus(status: PlanStatus): void {
+    this.posting.set({ next: status });
   }
   async addSession(): Promise<void> {
     if (!this.note().trim()) {

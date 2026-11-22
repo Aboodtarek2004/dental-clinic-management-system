@@ -1,0 +1,121 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.label('Finance') }}</p>
+    <h1>{{ i18n.label('Expenses') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="dialog.set('new')">
+    <ui-icon name="plus" />{{ i18n.label('Add expense') }}
+  </button>
+</header>
+<account-nav />
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      [attr.aria-label]="i18n.label('Search expenses')"
+      [placeholder]="i18n.label('Search expenses')"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+  </div>
+  <select
+    [attr.aria-label]="i18n.label('Category')"
+    [ngModel]="category()"
+    (ngModelChange)="category.set($event)"
+  >
+    <option value="">{{ i18n.label('All categories') }}</option>
+    @for (c of categories; track c) {
+      <option [value]="c">{{ i18n.label(c) }}</option>
+    }</select
+  ><select
+    [attr.aria-label]="i18n.label('Payment status')"
+    [ngModel]="status()"
+    (ngModelChange)="status.set($event)"
+  >
+    <option value="">{{ i18n.label('All payment statuses') }}</option>
+    @for (c of ['Unpaid', 'Partially paid', 'Paid']; track c) {
+      <option [value]="c">{{ i18n.label(c) }}</option>
+    }
+  </select>
+</div>
+<section class="panel">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          @for (
+            c of [
+              'Expense',
+              'Category',
+              'Expense date',
+              'Due date',
+              'Amount (JOD)',
+              'Total paid',
+              'Remaining balance',
+              'Status',
+            ];
+            track c
+          ) {
+            <th>{{ i18n.label(c) }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (e of rows(); track e.id) {
+          <tr>
+            <td>
+              <button class="row-link" (click)="selected.set(e.id)">
+                {{ i18n.label(e.description) }}</button
+              ><small>{{ ref(e.id) }}</small>
+            </td>
+            <td>{{ i18n.label(e.category) }}</td>
+            <td>{{ i18n.date(e.date) }}</td>
+            <td>{{ i18n.date(e.due) }}</td>
+            <td>{{ money(e.total) }}</td>
+            <td>{{ money(e.paid) }}</td>
+            <td>{{ money(e.balance) }}</td>
+            <td><ui-badge [value]="e.status" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="empty">{{ i18n.label('No expenses match this view.') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (item(); as e) {
+  @if (!dialog()) {
+    <ui-dialog [heading]="i18n.label(e.description)" [wide]="true" (dismissed)="selected.set('')"
+      ><div class="stack">
+        <p>{{ ref(e.id) }} · {{ i18n.label(e.category) }} · {{ i18n.date(e.date) }}</p>
+        <ui-badge [value]="e.status" />
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.label('Total paid') }}</dt>
+            <dd>{{ money(e.paid) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.label('Remaining balance') }}</dt>
+            <dd>{{ money(e.balance) }}</dd>
+          </div>
+        </dl>
+        <h3>{{ i18n.label('Payment history') }}</h3>
+        <payment-history [rows]="payments()" />
+        @if (e.balance > 0) {
+          <div class="form-actions">
+            <button class="btn primary" (click)="dialog.set('pay')">
+              {{ i18n.label('Record expense payment') }}
+            </button>
+          </div>
+        }
+      </div></ui-dialog
+    >
+  }
+}
+@if (dialog() === 'new') {
+  <expense-editor (dismissed)="dialog.set('')" />
+}
+@if (dialog() === 'pay') {
+  <account-payment kind="expense" [owner]="selected()" (dismissed)="dialog.set('')" />
+}

@@ -1,0 +1,168 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.label('Clinic supplies') }}</p>
+    <h1>{{ i18n.label('Purchases') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="dialog.set('new')">
+    <ui-icon name="plus" />{{ i18n.label('New purchase') }}
+  </button>
+</header>
+<account-nav area="Inventory" />
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      [attr.aria-label]="i18n.label('Search invoices')"
+      [placeholder]="i18n.label('Invoice number or supplier')"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+  </div>
+  <select
+    [attr.aria-label]="i18n.label('Payment status')"
+    [ngModel]="status()"
+    (ngModelChange)="status.set($event)"
+  >
+    <option value="">{{ i18n.label('All payment statuses') }}</option>
+    @for (v of ['Unpaid', 'Partially paid', 'Paid']; track v) {
+      <option [value]="v">{{ i18n.label(v) }}</option>
+    }
+  </select>
+  <select
+    [attr.aria-label]="i18n.label('Receipt status')"
+    [ngModel]="receipt()"
+    (ngModelChange)="receipt.set($event)"
+  >
+    <option value="">{{ i18n.label('All receipt statuses') }}</option>
+    @for (v of ['Not received', 'Partially received', 'Received']; track v) {
+      <option [value]="v">{{ i18n.label(v) }}</option>
+    }
+  </select>
+</div>
+<section class="panel">
+  <div class="table-scroll">
+    <table class="data-table">
+      <thead>
+        <tr>
+          @for (
+            c of [
+              'Invoice',
+              'Supplier',
+              'Date',
+              'Invoice total',
+              'Paid amount',
+              'Outstanding balance',
+              'Payment status',
+              'Receipt status',
+            ];
+            track c
+          ) {
+            <th>{{ i18n.label(c) }}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (p of rows(); track p.id) {
+          <tr>
+            <td>
+              <button class="row-link" (click)="selected.set(p.id)">{{ p.number }}</button>
+            </td>
+            <td>{{ supplier(p.supplierId) }}</td>
+            <td>{{ i18n.date(p.date) }}</td>
+            <td>{{ money(p.total) }}</td>
+            <td>{{ money(p.paid) }}</td>
+            <td>{{ money(p.balance) }}</td>
+            <td><ui-badge [value]="p.status" /></td>
+            <td><ui-badge [value]="p.receiptStatus" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="8" class="empty">{{ i18n.label('No invoices match this view.') }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+@if (item(); as p) {
+  @if (!dialog()) {
+    <ui-dialog [heading]="p.number" [wide]="true" (dismissed)="selected.set('')"
+      ><div class="stack">
+        <p>{{ supplier(p.supplierId) }} · {{ i18n.date(p.date) }}</p>
+        <div class="pill-row">
+          <ui-badge [value]="p.status" /><ui-badge [value]="p.receiptStatus" />
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                @for (
+                  c of ['Material', 'Quantity', 'Unit cost', 'Line total', 'Received'];
+                  track c
+                ) {
+                  <th>{{ i18n.label(c) }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of p.lines; track l.materialId) {
+                <tr>
+                  <td>{{ material(l.materialId) }}</td>
+                  <td>{{ i18n.number(l.quantity) }}</td>
+                  <td>{{ money(l.unitCost) }}</td>
+                  <td>{{ money(lineTotal(l)) }}</td>
+                  <td>{{ i18n.number(received(store.data(), p.id, l.materialId)) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="ledger-line">
+          <span>{{ i18n.label('Outstanding balance') }}</span
+          ><strong>{{ money(p.balance) }}</strong>
+        </div>
+        <h3>{{ i18n.label('Goods receipts') }}</h3>
+        <ul class="note-list">
+          @for (r of receipts(); track r.id) {
+            <li>
+              <strong>{{ ref(r.id) }} · {{ i18n.date(r.date) }}</strong>
+              @for (l of r.lines; track l.materialId) {
+                <small
+                  >{{ material(l.materialId) }} · {{ i18n.number(l.quantity) }} · {{ l.batch }} ·
+                  {{ i18n.label('Expiry') }} {{ i18n.date(l.expiry) }}</small
+                >
+              }
+            </li>
+          } @empty {
+            <li>{{ i18n.label('No goods received.') }}</li>
+          }
+        </ul>
+        <div class="form-actions">
+          @if (p.balance > 0) {
+            <button class="btn" (click)="dialog.set('pay')">
+              {{ i18n.label('Record payment') }}
+            </button>
+          }
+          @if (p.receiptStatus !== 'Received') {
+            <button class="btn primary" (click)="dialog.set('receive')">
+              {{ i18n.label('Receive goods') }}
+            </button>
+          }
+        </div>
+      </div></ui-dialog
+    >
+  }
+  @if (dialog() === 'receive') {
+    <purchase-dialog [purchase]="p" (dismissed)="dialog.set('')" />
+  }
+  @if (dialog() === 'pay') {
+    <account-payment
+      kind="supplier"
+      [owner]="p.supplierId"
+      [invoice]="p.id"
+      (dismissed)="dialog.set('')"
+    />
+  }
+}
+@if (dialog() === 'new') {
+  <purchase-dialog (dismissed)="dialog.set('')" />
+}

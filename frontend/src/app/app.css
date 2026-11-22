@@ -90,6 +90,21 @@ nav a.active {
   color: var(--rail-active-text);
   font-weight: 700;
 }
+.branch-arrow {
+  margin-inline-start: auto;
+}
+.finance-branch[aria-expanded='true'] .branch-arrow {
+  transform: rotate(180deg);
+}
+.finance-links {
+  margin-inline-start: 21px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--rail-border);
+}
+.finance-links a {
+  min-height: 36px;
+  font-size: 0.85rem;
+}
 .preferences {
   margin-top: auto;
   padding-top: 14px;

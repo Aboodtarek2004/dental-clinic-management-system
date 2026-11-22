@@ -1,4 +1,12 @@
-import { Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  linkedSignal,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   PRIMARY_OUTLET,
@@ -11,7 +19,7 @@ import { AppearanceService } from './core/appearance';
 import { LanguageService } from './core/i18n/language';
 import { ClinicStore } from './core/clinic-store';
 import { initials } from './core/date';
-import { homeFor, navigation } from './core/navigation';
+import { activePage, financeLinks, homeFor, navigation } from './core/navigation';
 import { AppearancePicker } from './ui/appearance-picker';
 import { Dialog } from './ui/dialog';
 import { Icon } from './ui/icon';
@@ -46,6 +54,10 @@ export class App {
   readonly links = computed(() =>
     navigation.filter((item) => item.roles.includes(this.store.role())),
   );
+  readonly loading = computed(() => !!this.router.currentNavigation());
+  readonly financeLinks = financeLinks;
+  readonly activePage = activePage;
+  readonly financeExpanded = linkedSignal(() => this.title() === 'Finance');
   readonly title = computed(() => {
     const section =
       this.router.lastSuccessfulNavigation()?.finalUrl?.root.children[PRIMARY_OUTLET]?.segments[0]

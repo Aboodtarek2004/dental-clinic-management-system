@@ -1,0 +1,33 @@
+<div
+  class="odontogram"
+  dir="ltr"
+  [style.--count]="arches()[0].length"
+  [attr.aria-label]="i18n.t('Select a tooth by FDI number')"
+>
+  <div class="orientation">
+    <span>{{ i18n.t('Patient’s right') }}</span><span>{{ i18n.t('Patient’s left') }}</span>
+  </div>
+  @for (arch of arches(); track $index; let lower = $last) {
+    <div class="arch" [class.lower]="lower">
+      @for (t of arch; track t) {
+        <button
+          [class.selected]="selected().includes(t)"
+          [attr.data-condition]="conditions().get(t) ?? 'Sound'"
+          [attr.aria-pressed]="selected().includes(t)"
+          [attr.aria-label]="
+            i18n.t('Tooth {tooth}, {condition}', {
+              tooth: t,
+              condition: i18n.label(conditions().get(t) ?? 'Sound'),
+            })
+          "
+          type="button"
+          (click)="picked.emit(t)"
+        >
+          <svg viewBox="0 0 48 68" aria-hidden="true">
+            <use [attr.href]="'dentition.svg#' + glyph(t)" /></svg
+          ><b>{{ t }}</b>
+        </button>
+      }
+    </div>
+  }
+</div>

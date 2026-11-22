@@ -1,0 +1,128 @@
+<ui-dialog
+  [wide]="true"
+  [heading]="i18n.label(purchase() ? 'Receive goods' : 'New purchase')"
+  (dismissed)="!busy() && dismissed.emit()"
+>
+  <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
+    <fieldset class="posting-fields" [disabled]="reviewing()">
+      @if (purchase(); as p) {
+        <p>
+          <strong>{{ p.number }}</strong> · {{ supplier(p.supplierId) }}
+        </p>
+        <p class="muted">
+          {{ i18n.label('Enter only the quantities delivered in this shipment.') }}
+        </p>
+      } @else {
+        <div class="form-grid">
+          <label
+            >{{ i18n.label('Supplier')
+            }}<select formControlName="supplier" required>
+              <option value="">{{ i18n.label('Select supplier') }}</option>
+              @for (s of store.data().suppliers; track s.id) {
+                <option [value]="s.id">{{ s.name }}</option>
+              }
+            </select></label
+          ><label
+            >{{ i18n.label('Invoice number')
+            }}<input maxlength="80" required formControlName="number"
+          /></label>
+        </div>
+      }
+      <label
+        >{{ i18n.label(purchase() ? 'Receipt date' : 'Invoice date')
+        }}<input
+          type="date"
+          required
+          [min]="purchase()?.date || ''"
+          [max]="store.today()"
+          formControlName="date"
+      /></label>
+      <div formArrayName="lines" class="stack">
+        @for (row of lines.controls; track row; let n = $index) {
+          <div class="purchase-line" [formGroupName]="n">
+            @if (purchase()) {
+              <strong>{{ material(row.controls.material.value) }}</strong><small
+                >{{ i18n.label('Remaining quantity') }} ·
+                {{ i18n.number(row.controls.remaining.value) }}</small
+              >
+              <div class="form-grid">
+                <label
+                  >{{ i18n.label('Received quantity')
+                  }}<input
+                    type="number"
+                    min="0"
+                    step="1"
+                    [max]="row.controls.remaining.value"
+                    formControlName="quantity"
+                /></label>
+                <label
+                  >{{ i18n.label('Batch')
+                  }}<input
+                    formControlName="batch"
+                    maxlength="80"
+                    [required]="row.controls.quantity.value > 0" /></label
+                ><label
+                  >{{ i18n.label('Expiry date')
+                  }}<input
+                    type="date"
+                    formControlName="expiry"
+                    [required]="row.controls.quantity.value > 0"
+                /></label>
+              </div>
+            } @else {
+              <label
+                >{{ i18n.label('Material')
+                }}<select formControlName="material" (change)="chooseMaterial(n)" required>
+                  <option value="">{{ i18n.label('Select material') }}</option>
+                  @for (i of store.data().inventory; track i.id) {
+                    <option [value]="i.id">{{ i.name }}</option>
+                  }
+                </select></label
+              >
+              <div class="form-grid">
+                <label
+                  >{{ i18n.label('Quantity')
+                  }}<input
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    formControlName="quantity" /></label
+                ><label
+                  >{{ i18n.label('Unit cost (JOD)')
+                  }}<input type="number" min="0" step=".001" required formControlName="cost"
+                /></label>
+              </div>
+              <div class="toolbar">
+                <span
+                  >{{ i18n.label('Line total') }} ·
+                  <bdi>{{ money(lineTotal(items()[n])) }}</bdi></span
+                >
+                @if (lines.length > 1) {
+                  <button class="row-link" type="button" (click)="lines.removeAt(n)">
+                    {{ i18n.label('Remove line') }}
+                  </button>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+      @if (!purchase()) {
+        <button class="btn" type="button" (click)="lines.push(line())">
+          {{ i18n.label('Add material line') }}
+        </button>
+        <div class="ledger-line">
+          <strong>{{ i18n.label('Invoice total') }}</strong><strong>{{ money(total()) }}</strong>
+        </div>
+        <p class="muted">{{ i18n.label('Stock updates when you confirm a goods receipt.') }}</p>
+      }
+    </fieldset>
+    <posting-actions
+      [busy]="busy()"
+      [reviewing]="reviewing()"
+      [error]="error()"
+      [confirm]="purchase() ? 'Confirm receipt' : 'Create purchase invoice'"
+      (back)="reviewing() ? reviewing.set(false) : dismissed.emit()"
+    /></form
+></ui-dialog>

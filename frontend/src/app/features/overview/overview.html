@@ -201,3 +201,53 @@
     </div>
   </section>
 </div>
+<section class="dash-panel deliveries" aria-labelledby="deliveries-heading">
+  <header class="section-heading">
+    <h2 id="deliveries-heading">{{ i18n.t('Laboratory deliveries in the next 7 days') }}</h2>
+    <a routerLink="/laboratories" [queryParams]="{ filter: 'due' }"
+      >{{ i18n.t('View laboratory orders') }}<ui-icon name="chevron-right"
+    /></a>
+  </header>
+  <div class="table-wrap">
+    <table class="dash-table">
+      <thead>
+        <tr>
+          <th>{{ i18n.t('Laboratory order') }}</th>
+          <th>{{ i18n.t('Patient') }}</th>
+          <th>{{ i18n.t('Laboratory') }}</th>
+          <th>{{ i18n.t('Expected delivery') }}</th>
+          <th>{{ i18n.t('Status') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (o of deliveries(); track o.id) {
+          <tr>
+            <td>
+              <a [routerLink]="['/laboratories/orders', o.id]"
+                ><bdi>{{ o.id }}</bdi></a
+              ><small>{{ i18n.label(o.workType) }}</small>
+            </td>
+            <td>
+              <bdi>{{ store.patientName(o.patientId) }}</bdi>
+            </td>
+            <td>
+              <bdi>{{ store.laboratoryMap().get(o.laboratoryId)?.name }}</bdi>
+            </td>
+            <td>{{ i18n.date(o.dueDate) }}</td>
+            <td><ui-badge [value]="o.status" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty-row">
+              {{ i18n.t('No laboratory deliveries due in the next 7 days.') }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="account-block">
+  <h2 class="balance-heading">{{ i18n.label('Outstanding balances') }}</h2>
+  <app-summary-cards class="balance-cards" [cards]="obligations()" />
+</section>

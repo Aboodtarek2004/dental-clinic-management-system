@@ -1,0 +1,62 @@
+<div class="table-scroll">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>{{ i18n.t('Laboratory order') }}</th>
+        @if (showPatient()) {
+          <th>{{ i18n.t('Patient') }}</th>
+        }
+        @if (showLaboratory()) {
+          <th>{{ i18n.t('Laboratory') }}</th>
+        }
+        <th>{{ i18n.t('Status') }}</th>
+        <th>{{ i18n.t('Expected delivery') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (order of orders(); track order.id) {
+        <tr>
+          <td>
+            <a
+              class="row-link"
+              [attr.aria-label]="i18n.label(order.workType) + ' · ' + order.id"
+              [routerLink]="['/laboratories/orders', order.id]"
+              >{{ i18n.label(order.workType) }}</a><small
+              ><bdi dir="ltr">{{ order.id }}</bdi></small
+            >
+          </td>
+          @if (showPatient()) {
+            <td [attr.data-label]="i18n.t('Patient')">
+              <bdi>{{ store.patientName(order.patientId) }}</bdi>
+            </td>
+          }
+          @if (showLaboratory()) {
+            <td [attr.data-label]="i18n.t('Laboratory')">
+              <a class="row-link" [routerLink]="['/laboratories/directory', order.laboratoryId]"
+                ><bdi>{{ store.laboratoryMap().get(order.laboratoryId)?.name }}</bdi></a
+              >
+            </td>
+          }
+          <td [attr.data-label]="i18n.t('Status')"><ui-badge [value]="order.status" /></td>
+          <td [attr.data-label]="i18n.t('Expected delivery')">
+            <time [attr.datetime]="order.dueDate">{{ i18n.date(order.dueDate) }}</time>
+            @if (deadline(order, store.today()); as timing) {
+              <small [class.late]="timing === 'Overdue'" [class.soon]="timing !== 'Overdue'">{{
+                i18n.label(timing)
+              }}</small>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td
+            class="empty"
+            [attr.colspan]="3 + (showPatient() ? 1 : 0) + (showLaboratory() ? 1 : 0)"
+          >
+            {{ i18n.t('No matching laboratory orders.') }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

@@ -1,0 +1,105 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.label('Finance') }}</p>
+    <h1>{{ i18n.label(paymentsOnly ? 'Doctor payments' : 'Doctor compensation') }}</h1>
+  </div>
+  <button class="btn primary large" (click)="paying.set(true)" [disabled]="!canPay()">
+    {{ i18n.label('Record doctor payment') }}
+  </button>
+</header>
+<account-nav />
+<div class="filters">
+  <label class="field"
+    >{{ i18n.label('Dentist')
+    }}<select [ngModel]="selected()" (ngModelChange)="selected.set($event)">
+      <option value="">{{ i18n.label('All dentists') }}</option>
+      @for (d of doctors(); track d.id) {
+        <option [value]="d.id">{{ d.name }}</option>
+      }
+    </select></label
+  ><label class="field"
+    >{{ i18n.label('From date')
+    }}<input type="date" [ngModel]="start()" (ngModelChange)="start.set($event)" /></label
+  ><label class="field"
+    >{{ i18n.label('Through date')
+    }}<input type="date" [ngModel]="end()" (ngModelChange)="end.set($event)"
+  /></label>
+  @if (start() || end() || selected()) {
+    <button class="btn" (click)="start.set(''); end.set(''); selected.set('')">
+      {{ i18n.label('Clear filters') }}
+    </button>
+  }
+</div>
+@if (invalidRange()) {
+  <p class="message error" role="alert">{{ i18n.label('End date must follow the start date.') }}</p>
+} @else {
+  <section class="account-metrics">
+    @for (m of metrics(); track m.name) {
+      <div class="metric">
+        <span class="metric-label">{{ i18n.label(m.name) }}</span>
+        <div class="metric-value">
+          {{ i18n.money(m.value) }} <small>{{ i18n.t('JOD') }}</small>
+        </div>
+      </div>
+    }
+  </section>
+  @if (!paymentsOnly) {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ i18n.label('Treatment earnings') }}</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              @for (
+                c of [
+                  'Treatment reference',
+                  'Dentist',
+                  'Date',
+                  'Entry type',
+                  'Finalized value (JOD)',
+                  'Commission percentage',
+                  'Earning (JOD)',
+                ];
+                track c
+              ) {
+                <th>{{ i18n.label(c) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (e of earnings(); track e.id) {
+              <tr>
+                <td>
+                  {{ e.label }}<small>{{ e.procedureId }}</small>
+                </td>
+                <td>{{ store.staffName(e.doctorId) }}</td>
+                <td>{{ i18n.date(e.date) }}</td>
+                <td>
+                  {{ i18n.label(e.kind) }}<small>{{ e.reason }}</small>
+                </td>
+                <td>{{ money(e.value) }}</td>
+                <td>{{ i18n.percent(e.rate) }}</td>
+                <td>{{ money(e.amount) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td class="empty" colspan="7">{{ i18n.label('No earnings in this period.') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+  <section class="panel account-block">
+    <div class="panel-head">
+      <h2>{{ i18n.label('Payment history') }}</h2>
+    </div>
+    <payment-history [rows]="payments()" />
+  </section>
+}
+@if (paying()) {
+  <account-payment kind="doctor" [owner]="selected()" (dismissed)="paying.set(false)" />
+}

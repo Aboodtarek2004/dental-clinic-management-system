@@ -1,3 +1,6 @@
+import type { Laboratory, LabOrder } from './laboratory';
+import type { Accounts } from './accounts';
+
 export const roles = ['Clinic administrator', 'Dentist', 'Receptionist', 'Accountant'] as const;
 export type Role = (typeof roles)[number];
 export interface Staff {
@@ -68,12 +71,15 @@ export interface ClinicalNote {
 export const planStatuses = ['Planned', 'In Progress', 'Completed', 'Cancelled'] as const;
 export type PlanStatus = (typeof planStatuses)[number];
 export interface Procedure {
+  id?: string;
+  status?: 'Completed' | 'Cancelled' | 'Planned';
   label: string;
   tooth: number | null;
   fee: number;
 } // Monetary amounts use integer fils (1 JOD = 1,000 fils).
 export interface PlanSession {
   id: string;
+  labOrderId?: string;
   at: string;
   note: string;
   author: string;
@@ -142,12 +148,16 @@ export interface Policy {
   limit: number;
 }
 export interface StockMovement {
+  cost?: number;
+  receiptId?: string;
   id: string;
   date: string;
   delta: number;
   note: string;
 }
 export interface StockItem {
+  valueFils?: number;
+  lots?: { batch: string; expiry: string; quantity: number }[];
   id: string;
   name: string;
   category: string;
@@ -160,7 +170,9 @@ export interface StockItem {
   unitCost: number;
   movements: StockMovement[];
 }
-export interface ClinicData {
+export interface ClinicData extends Accounts {
+  laboratories: Laboratory[];
+  labOrders: LabOrder[];
   patients: Patient[];
   staff: Staff[];
   appointments: Appointment[];

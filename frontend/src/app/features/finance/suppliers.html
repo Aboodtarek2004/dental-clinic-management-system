@@ -1,0 +1,144 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.label(finance ? 'Finance' : 'Clinic supplies') }}</p>
+    <h1>
+      {{
+        i18n.label(finance ? 'Supplier balances' : paymentsOnly ? 'Supplier payments' : 'Suppliers')
+      }}
+    </h1>
+  </div>
+  <div class="actions">
+    @if (!paymentsOnly) {
+      <button class="btn" (click)="dialog.set('new')">
+        <ui-icon name="plus" />{{ i18n.label('Add supplier') }}
+      </button>
+    }
+    <button class="btn primary" [disabled]="!canPay()" (click)="dialog.set('pay')">
+      {{ i18n.label('Record supplier payment') }}
+    </button>
+  </div>
+</header>
+<account-nav [area]="finance ? 'Finance' : 'Inventory'" />
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      [placeholder]="i18n.label('Search suppliers')"
+      [attr.aria-label]="i18n.label('Search suppliers')"
+      [ngModel]="query()"
+      (ngModelChange)="query.set($event)"
+    />
+  </div>
+</div>
+<section class="panel">
+  @if (paymentsOnly) {
+    <payment-history [rows]="payments()" />
+  } @else {
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
+          <tr>
+            @for (
+              c of [
+                'Supplier',
+                'Contact person',
+                'Phone',
+                'Total invoiced',
+                'Total paid',
+                'Outstanding balance',
+              ];
+              track c
+            ) {
+              <th>{{ i18n.label(c) }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of rows(); track s.id) {
+            <tr>
+              <td>
+                <button class="row-link" (click)="selected.set(s.id)">{{ s.name }}</button
+                ><small>{{ s.email }}</small>
+              </td>
+              <td>{{ s.contact }}</td>
+              <td>
+                <bdi>{{ s.phone }}</bdi>
+              </td>
+              <td>{{ money(s.total) }}</td>
+              <td>{{ money(s.paid) }}</td>
+              <td>{{ money(s.balance) }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty">{{ i18n.label('No suppliers match this view.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+@if (item(); as s) {
+  @if (!dialog()) {
+    <ui-dialog [wide]="true" [heading]="s.name" (dismissed)="selected.set('')"
+      ><div class="stack">
+        <p>
+          {{ s.contact }} · <bdi>{{ s.phone }}</bdi> · {{ s.email }}<br />{{ s.address }}
+        </p>
+        <dl class="facts">
+          @for (
+            m of [
+              ['Total invoiced', money(account().total)],
+              ['Total paid', money(account().paid)],
+              ['Outstanding balance', money(account().balance)],
+            ];
+            track m[0]
+          ) {
+            <div>
+              <dt>{{ i18n.label(m[0]) }}</dt>
+              <dd>{{ m[1] }}</dd>
+            </div>
+          }
+        </dl>
+        <h3>{{ i18n.label('Purchase history') }}</h3>
+        <ul class="note-list">
+          @for (p of invoices(); track p.id) {
+            <li>
+              @if (store.role() === 'Clinic administrator') {
+                <a routerLink="/inventory/purchases" [queryParams]="{ invoice: p.id }">{{
+                  p.number
+                }}</a>
+              } @else {
+                <strong>{{ p.number }}</strong>
+              }
+              · {{ i18n.date(p.date) }} · {{ money(p.total)
+              }}<small
+                >{{ i18n.label(p.status) }} · {{ i18n.label('Outstanding balance') }}
+                {{ money(p.balance) }}</small
+              >
+            </li>
+          } @empty {
+            <li>{{ i18n.label('No purchase history.') }}</li>
+          }
+        </ul>
+        <h3>{{ i18n.label('Payment history') }}</h3>
+        <payment-history [rows]="payments()" />
+        <div class="form-actions">
+          <button class="btn" (click)="dialog.set('edit')">
+            {{ i18n.label('Edit supplier') }}
+          </button>
+          @if (account().balance > 0) {
+            <button class="btn primary" (click)="dialog.set('pay')">
+              {{ i18n.label('Record payment') }}
+            </button>
+          }
+        </div>
+      </div></ui-dialog
+    >
+  }
+}
+@if (dialog() === 'new' || dialog() === 'edit') {
+  <supplier-editor [row]="dialog() === 'edit' ? item() : undefined" (dismissed)="dialog.set('')" />
+}
+@if (dialog() === 'pay') {
+  <account-payment kind="supplier" [owner]="selected()" (dismissed)="dialog.set('')" />
+}

@@ -1,5 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AccountNav } from '../finance/account-ui';
+import { lineTotal, stockValue } from '../../core/accounts';
+import { applyMovement } from '../../core/inventory-accounting';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { searchText } from '../../core/i18n/search';
@@ -14,7 +17,7 @@ import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'app-inventory',
-  imports: [FormsModule, ReactiveFormsModule, Badge, Dialog, Icon],
+  imports: [FormsModule, ReactiveFormsModule, Badge, Dialog, Icon, AccountNav, RouterLink],
   templateUrl: './inventory.html',
 })
 export class Inventory {
@@ -29,6 +32,31 @@ export class Inventory {
   readonly filter = signal('');
   readonly selected = signal('');
   readonly editing = signal(false);
+  readonly detailTab = signal('Details');
+  readonly stockValue = stockValue;
+  readonly movesPage = inject(ActivatedRoute).snapshot.data['movements'] === true;
+  readonly movements = computed(() =>
+    this.rows()
+      .flatMap((i) =>
+        i.movements.map((m) => ({ ...m, material: i.name, unit: i.unit, itemId: i.id })),
+      )
+      .sort((a, b) => b.date.localeCompare(a.date)),
+  );
+  readonly history = computed(() =>
+    this.store
+      .data()
+      .purchases.flatMap((p) =>
+        p.lines
+          .filter((l) => l.materialId === this.selected())
+          .map((l) => ({
+            id: p.id,
+            number: p.number,
+            date: p.date,
+            quantity: l.quantity,
+            amount: lineTotal(l),
+          })),
+      ),
+  );
   readonly error = signal('');
   readonly kind = signal('Stock in');
   readonly quantity = signal<number | null>(1);
@@ -39,10 +67,13 @@ export class Inventory {
       .data()
       .inventory.filter(
         (i) =>
-          searchText(i.name + ' ' + i.supplier + ' ' + i.batch).includes(this.searchTerm()) &&
+          searchText(
+            [i.name, i.supplier, i.batch, ...(i.lots ?? []).map((l) => l.batch)].join(' '),
+          ).includes(this.searchTerm()) &&
           (!this.filter() ||
             (this.filter() === 'low' && i.onHand <= i.minimum) ||
             (this.filter() === 'expiry' &&
+              i.onHand > 0 &&
               i.expiry &&
               i.expiry <= shiftDay(this.store.today(), 30))),
       ),
@@ -78,6 +109,7 @@ export class Inventory {
     }
   }
   expiry(item: StockItem): string {
+    if (!item.onHand || !item.expiry) return '';
     return item.expiry < this.store.today()
       ? 'Expired'
       : item.expiry <= shiftDay(this.store.today(), 30)
@@ -86,6 +118,7 @@ export class Inventory {
   }
   open(id: string): void {
     this.selected.set(id);
+    this.detailTab.set('Details');
     this.note.set('');
     this.quantity.set(1);
     this.kind.set('Stock in');
@@ -151,14 +184,12 @@ export class Inventory {
         const delta = this.kind() === 'Stock in' ? qty : -qty;
         if (current.onHand + delta < 0)
           throw new Error('Stock out cannot exceed the available quantity.');
-        const item = {
-          ...current,
-          onHand: current.onHand + delta,
-          movements: [
-            { id: newId(), date: this.store.today(), delta, note: this.note().trim() },
-            ...current.movements,
-          ],
-        };
+        const item = applyMovement(current, {
+          id: newId(),
+          date: this.store.today(),
+          delta,
+          note: this.note().trim(),
+        });
         return { ...s, inventory: s.inventory.map((i) => (i.id === item.id ? item : i)) };
       });
       this.note.set('');

@@ -1,6 +1,6 @@
 # Contributing to Dental Clinic OS
 
-Start with the [setup guide](README.md) or the [Arabic quick start](README.ar.md). For the location of a route, business rule or translation, use the [frontend guide](frontend/README.md).
+Start with the [setup guide](README.md). To locate a screen, trace a transaction or extend a feature, use the [frontend developer guide](frontend/README.md).
 
 ## Start a change
 

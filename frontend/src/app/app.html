@@ -6,14 +6,40 @@
   </div>
   <nav [attr.aria-label]="i18n.t('Main navigation')">
     @for (item of links(); track item.path) {
-      <a
-        [routerLink]="['/', item.path]"
-        routerLinkActive="active"
-        ariaCurrentWhenActive="page"
-        (click)="closeDrawer()"
-      >
-        <ui-icon [name]="item.icon" /><span>{{ i18n.label(item.title) }}</span>
-      </a>
+      @if (item.path === 'finance') {
+        <button
+          type="button"
+          class="finance-branch"
+          [attr.aria-expanded]="financeExpanded()"
+          (click)="financeExpanded.set(!financeExpanded())"
+        >
+          <ui-icon name="coins" /><span>{{ i18n.label('Finance') }}</span
+          ><ui-icon class="branch-arrow" name="chevron-down" />
+        </button>
+        @if (financeExpanded()) {
+          <div class="finance-links">
+            @for (link of financeLinks; track link[1]) {
+              <a
+                [routerLink]="link[1]"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="activePage"
+                ariaCurrentWhenActive="page"
+                (click)="closeDrawer()"
+                >{{ i18n.label(link[0]) }}</a
+              >
+            }
+          </div>
+        }
+      } @else {
+        <a
+          [routerLink]="['/', item.path]"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          (click)="closeDrawer()"
+        >
+          <ui-icon [name]="item.icon" /><span>{{ i18n.label(item.title) }}</span>
+        </a>
+      }
       @if (item.path === 'patients' && store.clinical()) {
         <button type="button" (click)="openPanel('chart')">
           <ui-icon name="tooth" /><span>{{ i18n.t('Dental chart') }}</span>
@@ -62,6 +88,9 @@
     }
     @if (store.storageNotice()) {
       <p class="message error" role="status">{{ i18n.label(store.storageNotice()) }}</p>
+    }
+    @if (loading()) {
+      <p class="message" role="status">{{ i18n.label('Loading workspace…') }}</p>
     }
     <router-outlet />
   </main>

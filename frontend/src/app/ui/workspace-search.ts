@@ -102,6 +102,27 @@ export class WorkspaceSearch {
         ),
       });
     }
+    groups.push({
+      label: 'Laboratory orders',
+      icon: 'laboratory',
+      records: matching(
+        this.store.labOrders(),
+        q,
+        (o) =>
+          [
+            o.id,
+            o.planId,
+            this.store.patientName(o.patientId),
+            this.store.laboratoryMap().get(o.laboratoryId)?.name,
+            this.i18n.label(o.workType),
+          ].join(' '),
+        (o) => ({
+          title: o.id,
+          detail: [this.store.patientName(o.patientId), this.i18n.label(o.workType)].join(' · '),
+          path: ['/laboratories/orders', o.id],
+        }),
+      ),
+    });
     return groups.filter((group) => group.records.length);
   });
 }

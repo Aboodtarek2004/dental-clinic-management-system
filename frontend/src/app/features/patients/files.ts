@@ -1,3 +1,4 @@
+import { fileOperation } from '../../core/attachments';
 import { Component, inject, input, OnChanges, signal } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
@@ -13,34 +14,6 @@ interface AttachedFile {
   date: string;
   size: number;
   file: Blob;
-}
-let database: Promise<IDBDatabase> | undefined;
-function openFiles(): Promise<IDBDatabase> {
-  return (database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('dental-clinic-files', 1);
-    request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore('files', { keyPath: 'id' });
-      store.createIndex('patientId', 'patientId');
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      database = undefined;
-      reject(new Error('Attachment storage could not be opened.'));
-    };
-  }));
-}
-async function fileOperation<T>(
-  mode: IDBTransactionMode,
-  operation: (store: IDBObjectStore) => IDBRequest<T>,
-): Promise<T> {
-  const db = await openFiles();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('files', mode);
-    const request = operation(tx.objectStore('files'));
-    tx.oncomplete = () => resolve(request.result);
-    tx.onabort = tx.onerror = () =>
-      reject(new Error('The attachment could not be stored or read.'));
-  });
 }
 @Component({
   selector: 'patient-files',

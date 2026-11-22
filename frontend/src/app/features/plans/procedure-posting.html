@@ -1,0 +1,84 @@
+<ui-dialog
+  [wide]="true"
+  [heading]="i18n.label(isCompleted() ? 'Review completed procedure' : 'Review treatment earnings')"
+  (dismissed)="!busy() && dismissed.emit()"
+>
+  <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
+    <fieldset class="posting-fields" [disabled]="reviewing()">
+      <p>
+        {{ plan().id }} · {{ store.staffName(plan().dentistId) }} · {{ i18n.date(store.today()) }}
+      </p>
+      @if (next()) {
+        <div class="ledger-line">
+          {{ i18n.label('Change plan status') }}<strong>{{ i18n.label(next()!) }}</strong>
+        </div>
+      }
+      @if (index() !== undefined) {
+        <h3>{{ plan().procedures[index()!].label }}</h3>
+        <div class="form-grid">
+          <label
+            >{{ i18n.label('Finalized value (JOD)')
+            }}<input type="number" min="0" step=".001" required formControlName="value"
+          /></label>
+          @if (isCompleted()) {
+            <label
+              >{{ i18n.label('Procedure status')
+              }}<select formControlName="outcome">
+                <option value="Completed">{{ i18n.label('Completed') }}</option>
+                <option value="Cancelled">{{ i18n.label('Cancelled') }}</option>
+              </select></label
+            >
+          }
+        </div>
+      }
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              @for (
+                c of [
+                  'Procedure',
+                  'Finalized value (JOD)',
+                  'Commission percentage',
+                  'Previously earned',
+                  'Earning change',
+                ];
+                track c
+              ) {
+                <th>{{ i18n.label(c) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (q of preview().rows; track q.id) {
+              <tr>
+                <td>
+                  {{ q.label }}<small>{{ q.id }}</small>
+                </td>
+                <td>{{ money(q.value) }}</td>
+                <td>{{ i18n.percent(q.rate) }}</td>
+                <td>{{ money(q.prior) }}</td>
+                <td>{{ money(q.amount) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (adjustment()) {
+        <label
+          >{{ i18n.label('Adjustment reason')
+          }}<textarea required maxlength="500" formControlName="reason"></textarea>
+        </label>
+      }
+      @if (preview().error) {
+        <p class="message error" role="alert">{{ i18n.label(preview().error) }}</p>
+      }
+    </fieldset>
+    <posting-actions
+      [busy]="busy()"
+      [reviewing]="reviewing()"
+      [error]="error()"
+      confirm="Confirm treatment"
+      (back)="reviewing() ? reviewing.set(false) : dismissed.emit()"
+    /></form
+></ui-dialog>

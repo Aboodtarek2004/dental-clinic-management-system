@@ -16,15 +16,23 @@ export class Badge {
         'Pending',
         'Unpaid',
         'Partially paid',
+        'Partially received',
+        'Not received',
         'Low stock',
         'Expiring soon',
         'Under Review',
+        'Due within 7 days',
+        'Revision required',
         'Partially Approved',
         'Decay',
       ].includes(value)
     )
       return 'amber';
-    if (['Cancelled', 'No-Show', 'Rejected', 'Expired', 'Inactive', 'Missing'].includes(value))
+    if (
+      ['Overdue', 'Cancelled', 'No-Show', 'Rejected', 'Expired', 'Inactive', 'Missing'].includes(
+        value,
+      )
+    )
       return 'rose';
     if (['Planned', 'Draft', 'In Progress', 'Submitted', 'Crown', 'Root canal'].includes(value))
       return 'violet';

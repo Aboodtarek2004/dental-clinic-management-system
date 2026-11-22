@@ -1,0 +1,141 @@
+<a class="back" routerLink="/laboratories" [queryParams]="{ view: 'directory' }"
+  ><ui-icon name="arrow-left" />{{ i18n.t('Laboratory directory') }}</a
+>
+@if (lab(); as l) {
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">
+        <bdi>{{ l.id }}</bdi>
+      </p>
+      <h1>
+        <bdi>{{ l.name }}</bdi>
+      </h1>
+    </div>
+    <div class="actions">
+      @if (store.intake()) {
+        <button class="btn" (click)="editing.set(true)">
+          <ui-icon name="edit" />{{ i18n.t('Edit laboratory') }}
+        </button>
+      }
+      @if (store.clinical()) {
+        <a
+          class="btn primary"
+          routerLink="/laboratories/orders/new"
+          [queryParams]="{ laboratory: l.id }"
+          ><ui-icon name="plus" />{{ i18n.t('New laboratory order') }}</a
+        >
+      }
+    </div>
+  </header>
+  <div class="stack">
+    <div class="two-col">
+      <section class="panel pad">
+        <h2>{{ i18n.t('Contact details') }}</h2>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Contact person') }}</dt>
+            <dd>
+              <bdi>{{ l.contact || '—' }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Phone') }}</dt>
+            <dd>
+              <bdi dir="ltr">{{ l.phone || '—' }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Email') }}</dt>
+            <dd>
+              <bdi>{{ l.email || '—' }}</bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Address') }}</dt>
+            <dd>
+              <bdi>{{ l.address || '—' }}</bdi>
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <section class="panel pad">
+        <h2>{{ i18n.t('Laboratory services') }}</h2>
+        <div class="pill-row">
+          @for (s of l.services; track s) {
+            <span class="badge">{{ i18n.label(s) }}</span>
+          }
+        </div>
+        @if (l.notes) {
+          <div class="ledger-line">
+            <strong>{{ i18n.t('Laboratory notes') }}</strong>
+          </div>
+          <p dir="auto">{{ l.notes }}</p>
+        }
+      </section>
+    </div>
+    @if (store.finance()) {
+      <section class="panel pad">
+        <div class="panel-head">
+          <h2>{{ i18n.t('Laboratory account') }}</h2>
+          <a
+            class="row-link"
+            routerLink="/reports"
+            [queryParams]="{ report: 'laboratory', laboratory: l.id }"
+            >{{ i18n.t('Laboratory expense report') }}</a
+          >
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Total laboratory costs') }}</dt>
+            <dd>{{ i18n.money(totals().cost) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Paid to laboratory') }}</dt>
+            <dd>{{ i18n.money(totals().paid) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Amount due') }}</dt>
+            <dd>{{ i18n.money(totals().balance) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+        </dl>
+        @if (payments().length) {
+          <h3>{{ i18n.t('Laboratory payments') }}</h3>
+          <ul class="note-list">
+            @for (row of payments(); track row.payment.id) {
+              <li class="inline">
+                <a class="row-link" [routerLink]="['/laboratories/orders', row.order.id]"
+                  ><bdi>{{ row.order.id }}</bdi></a
+                >
+                <span>{{ i18n.date(row.payment.date) }} · {{ i18n.label(row.payment.method) }}</span
+                ><strong class="push"
+                  >{{ i18n.money(row.payment.amount) }} {{ i18n.t('JOD') }}</strong
+                >
+              </li>
+            }
+          </ul>
+        }
+      </section>
+    }
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ i18n.t('Order history') }}</h2>
+      </div>
+      <lab-order-table [orders]="orders()" [showLaboratory]="false" />
+    </section>
+    @if (l.attachments.length) {
+      <section class="panel pad">
+        <h2>{{ i18n.t('Attachments') }}</h2>
+        <lab-files [files]="l.attachments" />
+      </section>
+    }
+  </div>
+  @if (editing() && store.intake()) {
+    <lab-editor
+      [laboratory]="l"
+      (dismissed)="editing.set(false)"
+      (saved)="editing.set(false); feedback.show('Laboratory saved.')"
+    />
+  }
+} @else {
+  <p class="panel empty">{{ i18n.t('Laboratory unavailable.') }}</p>
+}

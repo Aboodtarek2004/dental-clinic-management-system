@@ -33,8 +33,35 @@
   </div>
   @if (tab() === 'Dental chart' && store.clinical()) {
     <dental-chart [patientId]="p.id" />
+  } @else if (tab() === 'Laboratory orders' && store.clinical()) {
+    <section class="panel">
+      <div class="panel-head">
+        <h2>{{ i18n.t('Laboratory orders') }}</h2>
+        <a
+          class="btn primary"
+          routerLink="/laboratories/orders/new"
+          [queryParams]="{ patient: p.id }"
+          ><ui-icon name="plus" />{{ i18n.t('New laboratory order') }}</a
+        >
+      </div>
+      <lab-order-table [orders]="labOrders()" [showPatient]="false" />
+    </section>
   } @else if (tab() === 'Files' && store.clinical()) {
-    <patient-files [patientId]="p.id" />
+    <div class="stack">
+      <patient-files [patientId]="p.id" />
+      @if (ordersWithFiles().length) {
+        <section class="panel pad stack">
+          <h2>{{ i18n.t('Laboratory attachments') }}</h2>
+          @for (o of ordersWithFiles(); track o.id) {
+            <div>
+              <a class="row-link" [routerLink]="['/laboratories/orders', o.id]"
+                >{{ i18n.label(o.workType) }} · <bdi>{{ o.id }}</bdi></a
+              ><lab-files [files]="o.attachments" />
+            </div>
+          }
+        </section>
+      }
+    </div>
   } @else if (tab() === 'Treatment plans' && store.clinical()) {
     <section class="panel pad">
       <div class="panel-head">

@@ -11,39 +11,12 @@
       </button>
     </div>
   </div>
-  <div
-    class="odontogram"
-    dir="ltr"
-    [style.--count]="arches()[0].length"
-    [attr.aria-label]="i18n.t('Select a tooth by FDI number')"
-  >
-    <div class="orientation">
-      <span>{{ i18n.t('Patient’s right') }}</span
-      ><span>{{ i18n.t('Patient’s left') }}</span>
-    </div>
-    @for (arch of arches(); track $index; let lower = $last) {
-      <div class="arch" [class.lower]="lower">
-        @for (t of arch; track t) {
-          <button
-            [class.selected]="t === tooth()"
-            [attr.data-condition]="current().get(t) ?? 'Sound'"
-            [attr.aria-pressed]="t === tooth()"
-            [attr.aria-label]="
-              i18n.t('Tooth {tooth}, {condition}', {
-                tooth: t,
-                condition: i18n.label(current().get(t) ?? 'Sound'),
-              })
-            "
-            (click)="tooth.set(t)"
-          >
-            <svg viewBox="0 0 48 68" aria-hidden="true">
-              <use [attr.href]="'dentition.svg#' + glyph(t)" /></svg
-            ><b>{{ t }}</b>
-          </button>
-        }
-      </div>
-    }
-  </div>
+  <ui-tooth-chart
+    [primary]="primary()"
+    [selected]="[tooth()]"
+    [conditions]="current()"
+    (picked)="tooth.set($event)"
+  />
   <div class="legend" [attr.aria-label]="i18n.t('Chart legend')">
     @for (c of conditions; track c) {
       <span [attr.data-condition]="c"><i></i>{{ i18n.label(c) }}</span>

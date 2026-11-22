@@ -1,0 +1,72 @@
+<ui-dialog
+  [wide]="true"
+  [heading]="i18n.t(laboratory() ? 'Edit laboratory' : 'Add laboratory')"
+  (dismissed)="!busy() && dismissed.emit()"
+>
+  <form #editor="ngForm" (ngSubmit)="save()">
+    <div class="form-grid">
+      <label
+        >{{ i18n.t('Laboratory name')
+        }}<input name="name" dir="auto" [(ngModel)]="draft.name" required maxlength="120"
+      /></label>
+      <label
+        >{{ i18n.t('Contact person')
+        }}<input name="contact" dir="auto" [(ngModel)]="draft.contact" maxlength="120"
+      /></label>
+      <label
+        >{{ i18n.t('Phone')
+        }}<input name="phone" dir="ltr" type="tel" [(ngModel)]="draft.phone" maxlength="40"
+      /></label>
+      <label
+        >{{ i18n.t('Email')
+        }}<input
+          name="email"
+          type="email"
+          email
+          dir="ltr"
+          [(ngModel)]="draft.email"
+          maxlength="180"
+      /></label>
+      <label class="full"
+        >{{ i18n.t('Address')
+        }}<input name="address" dir="auto" [(ngModel)]="draft.address" maxlength="240"
+      /></label>
+    </div>
+    <fieldset>
+      <legend>{{ i18n.t('Laboratory services') }}</legend>
+      <div class="form-grid services">
+        @for (s of types; track s) {
+          <label
+            ><input type="checkbox" [checked]="draft.services.includes(s)" (change)="toggle(s)" />{{
+              i18n.label(s)
+            }}</label
+          >
+        }
+      </div>
+    </fieldset>
+    <label
+      >{{ i18n.t('Laboratory notes')
+      }}<textarea name="notes" dir="auto" [(ngModel)]="draft.notes" maxlength="4000"></textarea>
+    </label>
+    <section>
+      <h3>{{ i18n.t('Attachments') }}</h3>
+      <lab-files
+        [editable]="true"
+        [directory]="true"
+        [files]="draft.attachments"
+        [(pending)]="pending"
+      />
+    </section>
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button type="button" class="btn" [disabled]="busy()" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}
+      </button>
+      <button class="btn primary" [disabled]="editor.invalid || busy()">
+        {{ i18n.t('Save laboratory') }}
+      </button>
+    </div>
+  </form>
+</ui-dialog>
