@@ -1,28 +1,24 @@
-import { commission, DoctorEarning, procedureRef, rateOn, sumAmount } from './accounts';
+import { commission, DoctorEarning, procedureRef, sumAmount } from './accounts';
+import { invoiceForProcedure, procedureStatus } from './invoice-commission';
+export { procedureStatus } from './invoice-commission';
 import { newId } from './date';
-import { ClinicData, Plan, PlanStatus, Procedure } from './models';
-
-export const procedureStatus = (p: Plan, row: Procedure) =>
-  row.status ?? (p.status === 'Completed' || p.status === 'Cancelled' ? p.status : 'Planned');
+import { ClinicData, Plan, PlanStatus } from './models';
 export interface ProcedureChange {
   index: number;
   status: 'Planned' | 'Completed' | 'Cancelled';
   value: number;
 }
-export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange, date: string) {
+export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange) {
   const row = p.procedures[change.index];
   if (!row || !Number.isSafeInteger(change.value) || change.value < 0)
     throw new Error('Enter a valid finalized value.');
   const id = row.id ?? procedureRef(p.id, change.index);
   const entries = s.earnings.filter((e) => e.procedureId === id);
   const prior = entries.find((e) => e.kind === 'Completion');
-  const rate =
-    prior?.rate ??
-    rateOn(s, p.dentistId, procedureStatus(p, row) === 'Completed' ? p.date : date)?.percent;
-  if (change.status === 'Completed' && rate === undefined)
-    throw new Error('Set a commission rate effective on the treatment date in Staff.');
+  const invoice = invoiceForProcedure(s, p, id);
+  const rate = invoice?.doctorCommission?.percent ?? entries[0]?.rate ?? null;
   const value = change.status === 'Completed' ? change.value : 0;
-  const amount = commission(value, rate ?? 0) - sumAmount(entries);
+  const amount = rate === null ? 0 : commission(value, rate) - sumAmount(entries);
   const valueChange = value - entries.reduce((n, e) => n + (e.valueChange ?? e.value), 0);
   const changed = procedureStatus(p, row) !== change.status || row.fee !== change.value;
   const post = prior
@@ -34,11 +30,12 @@ export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange, 
   return {
     id,
     label: row.label,
-    rate: rate ?? 0,
+    rate,
+    invoiceId: invoice?.id,
     amount,
     value,
     valueChange,
-    post,
+    post: post && rate !== null,
     adjust,
     prior: sumAmount(entries),
     doctorId: prior?.doctorId ?? p.dentistId,
@@ -57,7 +54,7 @@ export function postProcedures(
   if (!p) throw new Error('Treatment plan unavailable.');
   if (new Set(changes.map((c) => c.index)).size !== changes.length)
     throw new Error('The treatment changed. Reopen the preview.');
-  const quotes = changes.map((c) => quoteProcedure(s, p, c, date));
+  const quotes = changes.map((c) => quoteProcedure(s, p, c));
   if (expected !== JSON.stringify([p.status, p.procedures, quotes]))
     throw new Error('The treatment changed. Reopen the preview.');
   if (quotes.some((q) => q.adjust) && !reason.trim())
@@ -72,10 +69,11 @@ export function postProcedures(
       status: change.status,
       fee: change.value,
     };
-    if (q.post)
+    if (q.post && q.rate !== null)
       entries.push({
         id: newId(),
         procedureId: q.id,
+        invoiceId: q.invoiceId,
         planId,
         doctorId: q.doctorId,
         label: q.label,

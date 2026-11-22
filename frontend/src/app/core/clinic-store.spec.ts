@@ -112,6 +112,7 @@ describe('clinic workflows', () => {
       id: '',
       patientId: id,
       planId: plan,
+      doctorCommission: { doctorId: 'lina', percent: 32, standaloneCompleted: false },
       date: clinic.today(),
       items: saved.procedures,
       insurerShare: 0,

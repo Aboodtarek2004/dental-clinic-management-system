@@ -72,6 +72,29 @@
           </table>
         </div>
       </section>
+      <section class="panel pad no-print">
+        <div class="toolbar">
+          <h2>{{ i18n.t('Invoice commission') }}</h2>
+          <button class="btn" (click)="editingCommission.set(true)">
+            {{ i18n.t(i.doctorCommission ? 'Edit invoice commission' : 'Set doctor commission') }}
+          </button>
+        </div>
+        @if (i.doctorCommission; as terms) {
+          <p>
+            {{ store.staffName(terms.doctorId) }} ·
+            <strong>{{ i18n.percent(terms.percent) }}</strong>
+          </p>
+        } @else {
+          <p class="muted">{{ i18n.t('Invoice rate has not been set.') }}</p>
+        }
+      </section>
+      @if (editingCommission()) {
+        <invoice-commission-dialog
+          [invoice]="i"
+          (dismissed)="editingCommission.set(false)"
+          (saved)="editingCommission.set(false)"
+        />
+      }
       <div class="two-col">
         <section class="panel pad">
           <h2>{{ i18n.t('Patient') }}</h2>

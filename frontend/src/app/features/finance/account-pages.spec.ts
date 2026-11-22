@@ -6,6 +6,9 @@ import { ClinicStore } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
 import { Dialog } from '../../ui/dialog';
 import { expenseAccount, purchaseAccount } from '../../core/accounts';
+import { LaboratoryStore } from '../../core/laboratory-store';
+import { FinanceOverview } from './finance-overview';
+import { Reports } from '../operations/reports';
 
 describe('finance pages', () => {
   let harness: RouterTestingHarness, store: ClinicStore;
@@ -65,6 +68,63 @@ describe('finance pages', () => {
     store.switchProfile('dina');
     await harness.navigateByUrl('/finance/expenses');
     expect(page().querySelector('h1')?.textContent.trim()).toBe('Appointment calendar');
+  });
+  it('carries a lab cost and a partial payment through Finance without counting the payment as a second expense', async () => {
+    const overview = await harness.navigateByUrl('/finance', FinanceOverview);
+    const before = overview.summary();
+    const lab = store.data().laboratories[1];
+    const orderId = await TestBed.inject(LaboratoryStore).saveOrder(
+      {
+        patientId: 'P-1043',
+        planId: 'PL-0103',
+        laboratoryId: lab.id,
+        workType: 'Denture',
+        teeth: [],
+        material: 'Acrylic',
+        shade: '',
+        quantity: 1,
+        implant: '',
+        instructions: '',
+        dueDate: store.today(),
+      },
+      100000,
+      [],
+    );
+    expect(overview.summary()).toMatchObject({
+      result: before.result - 100000,
+      outflows: before.outflows,
+      lab: {
+        cost: before.lab.cost + 100000,
+        paid: before.lab.paid,
+        balance: before.lab.balance + 100000,
+      },
+    });
+    store.switchProfile('rana');
+    const balanceLink = page().querySelector<HTMLAnchorElement>('a[href*="report=laboratory"]')!;
+    expect(balanceLink.pathname).toBe('/finance/reports');
+    const report = await harness.navigateByUrl(balanceLink.getAttribute('href')!, Reports);
+    expect(report.labOnly()).toBe(true);
+    const orderLink = page().querySelector<HTMLAnchorElement>(
+      'a[href="/laboratories/orders/' + orderId + '"]',
+    )!;
+    await harness.navigateByUrl(orderLink.getAttribute('href')!);
+    await click('Record laboratory payment');
+    const amount = page().querySelector<HTMLInputElement>('input[name="amount"]')!;
+    amount.value = '30';
+    amount.dispatchEvent(new Event('input', { bubbles: true }));
+    await click('Save changes');
+    const updated = await harness.navigateByUrl('/finance', FinanceOverview);
+    expect(updated.summary()).toMatchObject({
+      result: before.result - 100000,
+      outflows: before.outflows + 30000,
+      suppliers: before.suppliers,
+      operating: before.operating,
+      lab: { balance: before.lab.balance + 70000 },
+    });
+    const all = await harness.navigateByUrl('/finance/reports', Reports);
+    expect(
+      all.result().sections.find((s) => s.title === 'Laboratory expenses')?.rows,
+    ).toContainEqual([lab.name, 100, 30, 70]);
   });
   it('posts a partial expense payment through review and updates its open detail view', async () => {
     await harness.navigateByUrl('/finance/expenses');
@@ -136,16 +196,38 @@ describe('finance pages', () => {
         .map((e) => e.rate),
     ).toEqual([40, 40]);
   });
+  it('allows Billing to change the invoice rate without changing the staff suggestion or payment receipts', async () => {
+    await harness.navigateByUrl('/billing/INV-0248');
+    await click('Set doctor commission');
+    set('percent', '25');
+    await click('Review');
+    await click('Confirm rate');
+    expect(page().textContent).toContain('25%');
+    await click('Edit invoice commission');
+    set('percent', '0');
+    set('reason', 'Agreed zero commission');
+    await click('Review');
+    await click('Confirm rate');
+    expect(page().textContent).toContain('0%');
+    expect(store.data().invoices.find((i) => i.id === 'INV-0248')?.payments[0].amount).toBe(30000);
+    expect(store.data().rates.find((r) => r.doctorId === 'lina')?.percent).toBe(40);
+  });
   it('previews an individual completed treatment before posting its earnings', async () => {
+    await harness.navigateByUrl('/billing?new=1&plan=PL-0103');
+    await click('Set doctor commission');
+    set('percent', '37.5');
+    await click('Review');
+    await click('Issue invoice');
+    expect(page().textContent).toContain('37.5%');
     await harness.navigateByUrl('/plans?plan=PL-0103');
     await click('Complete procedure');
     set('value', '150');
     await click('Review');
-    expect(page().textContent).toContain('45 JOD');
+    expect(page().textContent).toContain('56.25 JOD');
     await click('Confirm treatment');
     expect(store.data().earnings.find((e) => e.planId === 'PL-0103')).toMatchObject({
-      amount: 45000,
-      rate: 30,
+      amount: 56250,
+      rate: 37.5,
     });
   });
 });

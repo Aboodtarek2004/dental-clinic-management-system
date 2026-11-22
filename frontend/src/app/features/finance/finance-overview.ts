@@ -37,7 +37,7 @@ export class FinanceOverview extends AccountView {
       {
         label: 'Laboratory balances',
         amount: s.lab.balance,
-        path: '/reports',
+        path: '/finance/reports',
         report: 'laboratory',
       },
     ];

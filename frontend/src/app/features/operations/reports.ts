@@ -193,7 +193,7 @@ export class Reports {
         : kind
           ? [accounts[kind]]
           : this.financePage
-            ? Object.values(accounts)
+            ? [labSection, ...Object.values(accounts)]
             : [...sections, ...Object.values(accounts)],
     };
   });

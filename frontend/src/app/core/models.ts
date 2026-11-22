@@ -102,7 +102,14 @@ export interface Payment {
   method: string;
   date: string;
 }
+export interface InvoiceCommission {
+  doctorId: string;
+  percent: number;
+  standaloneCompleted: boolean;
+}
 export interface Invoice {
+  doctorCommission?: InvoiceCommission;
+  requestId?: string;
   id: string;
   patientId: string;
   planId: string | null;

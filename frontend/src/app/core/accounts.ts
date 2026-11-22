@@ -76,6 +76,7 @@ export interface DoctorCommissionSettings {
   effectiveFrom: string;
 }
 export interface DoctorEarning {
+  invoiceId?: string;
   id: string;
   procedureId: string;
   planId: string;

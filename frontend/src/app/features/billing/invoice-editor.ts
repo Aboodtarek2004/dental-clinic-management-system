@@ -1,26 +1,28 @@
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
-import { ClinicStore, errorText } from '../../core/clinic-store';
+import { ClinicStore } from '../../core/clinic-store';
+import { procedureRef } from '../../core/accounts';
+import { newId } from '../../core/date';
+import { InvoiceCommissionDialog } from './invoice-commission-dialog';
 import { subtotal, toFils } from '../../core/finance';
-import { Procedure } from '../../core/models';
+import { Invoice, Procedure } from '../../core/models';
 import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
 import { PatientPicker } from '../../ui/patient-picker';
 import { Dialog } from '../../ui/dialog';
-import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'invoice-editor',
-  imports: [FormsModule, Dialog, PatientPicker, ProcedureEditor],
+  imports: [FormsModule, Dialog, PatientPicker, ProcedureEditor, InvoiceCommissionDialog],
   templateUrl: './invoice-editor.html',
 })
 export class InvoiceEditor implements OnInit {
   readonly i18n = inject(LanguageService);
-  private saving = false;
+  readonly draft = signal<Invoice | null>(null);
+  private readonly requestId = newId();
   readonly initialPlan = input('');
   readonly dismissed = output<void>();
   readonly saved = output<string>();
   readonly store = inject(ClinicStore);
-  private readonly feedback = inject(Feedback);
   readonly patient = signal('');
   readonly plan = signal('');
   readonly discount = signal(0);
@@ -52,34 +54,37 @@ export class InvoiceEditor implements OnInit {
     this.plan.set(p?.id ?? '');
     this.items.set(
       p
-        ? p.procedures.filter((row) => row.status !== 'Cancelled').map((row) => ({ ...row }))
+        ? p.procedures
+            .map((row, index) => ({ ...row, id: row.id ?? procedureRef(p.id, index) }))
+            .filter((row) => row.status !== 'Cancelled')
         : [blankProcedure()],
     );
   }
-  async save(): Promise<void> {
+  save(): void {
     if (!this.patient() || !validRows(this.items())) {
       this.error.set('Select a patient and enter valid procedure details.');
       return;
     }
-    if (this.saving) return;
-    this.saving = true;
-    try {
-      const id = await this.store.issueInvoice({
-        id: '',
-        patientId: this.patient(),
-        planId: this.plan() || null,
-        date: this.store.today(),
-        items: this.items(),
-        discount: toFils(this.discount()),
-        insurerShare: toFils(this.insurer()),
-        payments: [],
-      });
-      this.feedback.show('Invoice issued.');
-      this.saved.emit(id);
-    } catch (e) {
-      this.error.set(errorText(e));
-    } finally {
-      this.saving = false;
+    if (
+      this.total() < 0 ||
+      this.discount() < 0 ||
+      this.insurer() < 0 ||
+      toFils(this.insurer()) > this.total()
+    ) {
+      this.error.set('Check the fees, discount and insurer share.');
+      return;
     }
+    this.error.set('');
+    this.draft.set({
+      requestId: this.requestId,
+      id: '',
+      patientId: this.patient(),
+      planId: this.plan() || null,
+      date: this.store.today(),
+      items: this.items(),
+      discount: toFils(this.discount()),
+      insurerShare: toFils(this.insurer()),
+      payments: [],
+    });
   }
 }

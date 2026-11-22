@@ -1,0 +1,103 @@
+<ui-dialog [heading]="i18n.t('Invoice commission')" (dismissed)="!busy() && dismissed.emit()">
+  <form ngNativeValidate [formGroup]="form" (ngSubmit)="submit()">
+    <p>
+      <strong>{{ store.patientName(invoice().patientId) }}</strong> ·
+      {{ invoice().id || i18n.t('Create invoice') }}
+    </p>
+    <fieldset class="posting-fields" [disabled]="reviewed() !== null">
+      <div class="form-grid">
+        <label
+          >{{ i18n.t('Treating doctor') }}
+          @if (lockedDoctor(); as doctor) {
+            <strong>{{ store.staffName(doctor) }}</strong>
+          } @else {
+            <select formControlName="doctorId" required (change)="selectDoctor()">
+              <option value="">{{ i18n.t('Select a doctor') }}</option>
+              @for (d of store.dentists(); track d.id) {
+                <option [value]="d.id">{{ d.name }}</option>
+              }
+            </select>
+          }
+        </label>
+        <label
+          >{{ i18n.t('Rate for this invoice (%)')
+          }}<input
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="100"
+            step=".01"
+            required
+            formControlName="percent"
+        /></label>
+      </div>
+      @if (suggestion(); as rate) {
+        <div>
+          <button
+            type="button"
+            class="row-link"
+            (click)="form.controls.percent.setValue(rate.percent)"
+          >
+            {{ i18n.t('Use suggested rate') }} · {{ i18n.percent(rate.percent) }}
+          </button>
+        </div>
+      }
+      @if (preview().hasStandalone) {
+        @if (invoice().doctorCommission?.standaloneCompleted) {
+          <p>{{ i18n.t('Standalone services confirmed complete') }}</p>
+        } @else {
+          <label class="completion-check"
+            ><input type="checkbox" formControlName="standaloneCompleted" />{{
+              i18n.t('Services billed outside a treatment plan are completed')
+            }}</label
+          >
+        }
+      }
+      @if (changedRate()) {
+        <label
+          >{{ i18n.label('Adjustment reason')
+          }}<textarea required maxlength="500" formControlName="reason"></textarea>
+        </label>
+      }
+    </fieldset>
+    @if (hasRate()) {
+      <dl class="facts">
+        <div>
+          <dt>{{ i18n.t('Estimated commission for billed services') }}</dt>
+          <dd>{{ money(preview().estimate) }}</dd>
+        </div>
+        <div>
+          <dt>{{ i18n.t('Change to doctor earnings on save') }}</dt>
+          <dd>{{ money(preview().delta) }}</dd>
+        </div>
+      </dl>
+      <p class="muted">
+        {{
+          i18n.t(
+            'Completed plan procedures use their finalized values. Standalone services use their invoice value after discount.'
+          )
+        }}
+      </p>
+    }
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" [disabled]="busy()" (click)="back()">
+        {{ i18n.label(reviewed() !== null || !invoice().id ? 'Back' : 'Cancel') }}</button
+      ><button class="btn primary" [disabled]="busy()">
+        {{
+          i18n.label(
+            busy()
+              ? 'Saving…'
+              : reviewed() === null
+                ? 'Review'
+                : invoice().id
+                  ? 'Confirm rate'
+                  : 'Issue invoice'
+          )
+        }}
+      </button>
+    </div>
+  </form></ui-dialog
+>

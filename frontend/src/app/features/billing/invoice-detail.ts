@@ -10,9 +10,10 @@ import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
+import { InvoiceCommissionDialog } from './invoice-commission-dialog';
 @Component({
   selector: 'app-invoice',
-  imports: [FormsModule, RouterLink, Badge, Icon, Dialog],
+  imports: [FormsModule, RouterLink, Badge, Icon, Dialog, InvoiceCommissionDialog],
   templateUrl: './invoice-detail.html',
 })
 export class InvoiceDetail {
@@ -26,6 +27,7 @@ export class InvoiceDetail {
   readonly claim = computed(() => this.store.data().claims.find((c) => c.invoiceId === this.id()));
   readonly balance = computed(() => (this.invoice() ? balances(this.invoice()!) : undefined));
   readonly paying = signal(false);
+  readonly editingCommission = signal(false);
   readonly receipt = signal<Payment | null>(null);
   readonly payer = signal<Payment['payer']>('Patient');
   readonly amount = signal<number | null>(null);

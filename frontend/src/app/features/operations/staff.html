@@ -14,7 +14,7 @@
         <tr>
           <th>{{ i18n.t('Staff member') }}</th>
           <th>{{ i18n.t('Role') }}</th>
-          <th>{{ i18n.label('Commission percentage') }}</th>
+          <th>{{ i18n.t('Suggested invoice rate') }}</th>
           <th>{{ i18n.t('Working hours') }}</th>
           <th>{{ i18n.t('Status') }}</th>
         </tr>
@@ -86,7 +86,7 @@
       @if (form.controls.role.value === 'Dentist') {
         <div class="form-grid">
           <label
-            >{{ i18n.label('Commission percentage')
+            >{{ i18n.t('Suggested invoice rate')
             }}<input
               type="number"
               min="0"
