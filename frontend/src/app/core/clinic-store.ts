@@ -7,6 +7,8 @@ import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
 import { visibleLabOrders } from './laboratory';
 import { procedureRef } from './accounts';
+import { applyInvoiceCommission } from './invoice-commission';
+import type { InvoiceCommission } from './models';
 
 const storageKey = 'dental-clinic-os.v1';
 interface Snapshot {
@@ -270,9 +272,14 @@ export class ClinicStore {
     });
     return id;
   }
-  async issueInvoice(draft: Invoice): Promise<string> {
+  async issueInvoice(draft: Invoice, expected?: string): Promise<string> {
     let id = '';
     await this.mutate((s) => {
+      const existing = draft.requestId && s.invoices.find((i) => i.requestId === draft.requestId);
+      if (existing) {
+        id = existing.id;
+        return s;
+      }
       if (!s.patients.some((patient) => patient.id === draft.patientId))
         throw new Error('Select a registered patient.');
       if (draft.planId && s.invoices.some((i) => i.planId === draft.planId))
@@ -300,9 +307,31 @@ export class ClinicStore {
         throw new Error('Check the fees, discount and insurer share.');
       }
       id = nextId('INV-', s.invoices, 248);
-      return { ...s, invoices: [{ ...draft, id }, ...s.invoices] };
+      const { doctorCommission, ...invoice } = draft;
+      if (!doctorCommission)
+        throw new Error('Choose the treating doctor and enter an invoice rate from 0 to 100%.');
+      return applyInvoiceCommission(
+        s,
+        { ...invoice, id },
+        doctorCommission,
+        this.today(),
+        '',
+        expected,
+      );
     });
     return id;
+  }
+  async updateInvoiceCommission(
+    invoiceId: string,
+    terms: InvoiceCommission,
+    reason: string,
+    expected: string,
+  ): Promise<void> {
+    await this.mutate((s) => {
+      const invoice = s.invoices.find((i) => i.id === invoiceId);
+      if (!invoice) throw new Error('Invoice could not be found.');
+      return applyInvoiceCommission(s, invoice, terms, this.today(), reason, expected);
+    });
   }
   async recordPayment(
     invoiceId: string,

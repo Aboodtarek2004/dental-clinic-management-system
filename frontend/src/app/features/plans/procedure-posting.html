@@ -56,9 +56,11 @@
                   {{ q.label }}<small>{{ q.id }}</small>
                 </td>
                 <td>{{ money(q.value) }}</td>
-                <td>{{ i18n.percent(q.rate) }}</td>
+                <td>
+                  {{ q.rate === null ? i18n.label('Awaiting invoice rate') : i18n.percent(q.rate) }}
+                </td>
                 <td>{{ money(q.prior) }}</td>
-                <td>{{ money(q.amount) }}</td>
+                <td>{{ q.rate === null ? '—' : money(q.amount) }}</td>
               </tr>
             }
           </tbody>

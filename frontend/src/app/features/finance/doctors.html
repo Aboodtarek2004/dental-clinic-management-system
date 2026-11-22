@@ -72,12 +72,15 @@
             @for (e of earnings(); track e.id) {
               <tr>
                 <td>
-                  {{ e.label }}<small>{{ e.procedureId }}</small>
+                  {{ i18n.label(e.label) }}<small>{{ e.procedureId }}</small>
+                  @if (e.invoiceId) {
+                    <small>{{ i18n.t('Invoice') }} {{ e.invoiceId }}</small>
+                  }
                 </td>
                 <td>{{ store.staffName(e.doctorId) }}</td>
                 <td>{{ i18n.date(e.date) }}</td>
                 <td>
-                  {{ i18n.label(e.kind) }}<small>{{ e.reason }}</small>
+                  {{ i18n.label(e.kind) }}<small>{{ i18n.label(e.reason) }}</small>
                 </td>
                 <td>{{ money(e.value) }}</td>
                 <td>{{ i18n.percent(e.rate) }}</td>

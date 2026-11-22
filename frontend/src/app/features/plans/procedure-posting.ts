@@ -63,7 +63,7 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
   readonly preview = computed(() => {
     try {
       return {
-        rows: this.changes().map((c) => quoteProcedure(this.snapshot, this.plan(), c, this.day)),
+        rows: this.changes().map((c) => quoteProcedure(this.snapshot, this.plan(), c)),
         error: '',
       };
     } catch (e) {
@@ -95,7 +95,9 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
             this.next(),
           ),
         ),
-      'Treatment and earnings saved.',
+      this.preview().rows.some((q) => q.rate === null && q.value > 0)
+        ? 'Treatment saved. Commission will post when the invoice rate is set.'
+        : 'Treatment and earnings saved.',
     );
   }
 }

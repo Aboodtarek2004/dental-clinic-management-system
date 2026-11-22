@@ -108,7 +108,7 @@
     <div class="panel-head">
       <h2>{{ i18n.t('Order register') }}</h2>
       @if (store.finance()) {
-        <a class="icon-link" routerLink="/reports" [queryParams]="{ report: 'laboratory' }"
+        <a class="icon-link" routerLink="/finance/reports" [queryParams]="{ report: 'laboratory' }"
           ><ui-icon name="chart" />{{ i18n.t('Laboratory expense report') }}</a
         >
       }

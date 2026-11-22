@@ -1,4 +1,32 @@
 export const accountArabic = {
+  'A billed procedure appears more than once.': 'أُدرج الإجراء نفسه أكثر من مرة في الفاتورة.',
+  'Standalone services confirmed complete': 'تم تأكيد اكتمال الخدمات المستقلة',
+  'Invoice commission': 'عمولة الفاتورة',
+  'Treating doctor': 'الطبيب المعالج',
+  'Select a doctor': 'اختر الطبيب',
+  'Rate for this invoice (%)': 'نسبة الطبيب لهذه الفاتورة (%)',
+  'Use suggested rate': 'استخدم النسبة المقترحة',
+  'Suggested invoice rate': 'نسبة الفاتورة المقترحة',
+  'Services billed outside a treatment plan are completed':
+    'أؤكد اكتمال الخدمات المفوترة خارج خطة العلاج',
+  'Estimated commission for billed services': 'العمولة المتوقعة للخدمات المفوترة',
+  'Change to doctor earnings on save': 'التغيّر في مستحقات الطبيب عند الحفظ',
+  'Completed plan procedures use their finalized values. Standalone services use their invoice value after discount.':
+    'تُحسب عمولة إجراءات الخطة المكتملة على قيمتها النهائية، وعمولة الخدمات المستقلة على قيمتها في الفاتورة بعد الخصم.',
+  'Choose the treating doctor and enter an invoice rate from 0 to 100%.':
+    'اختر الطبيب المعالج وأدخل نسبة لهذه الفاتورة بين ٠ و١٠٠٪.',
+  'The commission preview changed. Review the latest amounts.':
+    'تغيّرت المستحقات. راجع المبالغ المحدّثة قبل التأكيد.',
+  'Completed services cannot be reopened here.':
+    'لا يمكن إعادة فتح الخدمات المكتملة من هذه الشاشة.',
+  'Invoice commission confirmed': 'اعتماد نسبة الفاتورة',
+  'Invoice commission saved.': 'تم حفظ عمولة الفاتورة.',
+  'Set doctor commission': 'تحديد عمولة الطبيب',
+  'Edit invoice commission': 'تعديل عمولة الفاتورة',
+  'Invoice rate has not been set.': 'لم تُحدَّد نسبة الطبيب لهذه الفاتورة بعد.',
+  'Awaiting invoice rate': 'بانتظار نسبة الفاتورة',
+  'Treatment saved. Commission will post when the invoice rate is set.':
+    'تم حفظ العلاج. ستُسجّل العمولة عند تحديد نسبة الفاتورة.',
   Account: 'الحساب',
   'Add expense': 'إضافة مصروف',
   'Add material line': 'إضافة بند مواد',

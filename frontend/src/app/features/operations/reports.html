@@ -36,9 +36,20 @@
     }
     <option value="laboratory">{{ i18n.t('Laboratory expense report') }}</option>
   </select>
-  <a class="btn" routerLink="/reports" [queryParams]="labOnly() ? {} : { report: 'laboratory' }">{{
-    i18n.t(labOnly() ? 'Clinic reports' : 'Laboratory expense report')
-  }}</a>
+  <a
+    class="btn"
+    [routerLink]="financePage ? '/finance/reports' : '/reports'"
+    [queryParams]="labOnly() ? {} : { report: 'laboratory' }"
+    >{{
+      i18n.t(
+        labOnly()
+          ? financePage
+            ? 'Financial reports'
+            : 'Clinic reports'
+          : 'Laboratory expense report'
+      )
+    }}</a
+  >
   @if (labOnly()) {
     <select
       [attr.aria-label]="i18n.t('Laboratory')"
@@ -126,7 +137,15 @@
             @for (row of section.rows; track $index) {
               <tr>
                 @for (cell of row; track $index) {
-                  <td>{{ typeof cell === 'number' ? i18n.number(cell) : cell }}</td>
+                  <td>
+                    @if ($first && section.title === 'Expenses by laboratory order') {
+                      <a class="row-link" [routerLink]="['/laboratories/orders', cell]">{{
+                        cell
+                      }}</a>
+                    } @else {
+                      {{ typeof cell === 'number' ? i18n.number(cell) : cell }}
+                    }
+                  </td>
                 }
               </tr>
             } @empty {

@@ -12,6 +12,9 @@ import {
 } from './accounts';
 import { ProcedureChange, postProcedures, quoteProcedure } from './doctor-accounting';
 import { shiftDay } from './date';
+import { invoiceCommissionPreview } from './invoice-commission';
+import { procedureRef } from './accounts';
+import { Invoice, InvoiceCommission } from './models';
 import { applyMovement } from './inventory-accounting';
 import { accountReports } from './account-reports';
 
@@ -36,7 +39,7 @@ describe('inventory and finance postings', () => {
   function post(planId: string, changes: ProcedureChange[], reason = '') {
     return store.mutate((s) => {
       const plan = s.plans.find((p) => p.id === planId)!;
-      const preview = changes.map((c) => quoteProcedure(s, plan, c, day));
+      const preview = changes.map((c) => quoteProcedure(s, plan, c));
       return postProcedures(
         s,
         planId,
@@ -156,21 +159,35 @@ describe('inventory and finance postings', () => {
     const plan = 'PL-0103',
       doctor = 'omar';
     const c: ProcedureChange = { index: 0, status: 'Completed', value: 150000 };
-    const original = financialSummary(store.data()),
-      patientInvoices = store.data().invoices;
+    const original = financialSummary(store.data());
+    const patientInvoices = store.data().invoices;
+    const p = store.data().plans.find((p) => p.id === plan)!;
     await post(plan, [c]);
     await post(plan, [c]);
+    expect(store.data().earnings.filter((e) => e.planId === plan)).toHaveLength(0);
+    expect(store.data().invoices).toEqual(patientInvoices);
+    const invoiceId = await store.issueInvoice({
+      id: '',
+      planId: plan,
+      patientId: p.patientId,
+      date: day,
+      items: p.procedures.map((r, i) => ({ ...r, id: r.id ?? procedureRef(p.id, i) })),
+      discount: 0,
+      insurerShare: 0,
+      payments: [],
+      doctorCommission: { doctorId: doctor, percent: 30, standaloneCompleted: false },
+    });
+    const invoicedRevenue = p.procedures.reduce((n, r) => n + r.fee, 0);
     let rows = store.data().earnings.filter((e) => e.planId === plan);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ value: 150000, rate: 30, amount: 45000 });
-    expect(store.data().invoices).toEqual(patientInvoices);
-    expect(patientInvoices.some((i) => i.planId === plan)).toBe(false);
+    expect(store.data().invoices.find((i) => i.id === invoiceId)?.payments).toEqual([]);
     await store.mutate((s) => setRate(s, { doctorId: doctor, percent: 40, effectiveFrom: day }));
-    await post(plan, [{ ...c, index: 1, value: 112500 }]);
+    await post(plan, [{ ...c, index: 1, value: 150000 }]);
     expect(doctorAccount(store.data(), doctor).balance).toBe(90000);
     await accounts.pay({ kind: 'doctor', doctorId: doctor }, pay('DP1', 60000));
     expect(doctorAccount(store.data(), doctor).balance).toBe(30000);
-    expect(financialSummary(store.data()).result).toBe(original.result - 90000);
+    expect(financialSummary(store.data()).result).toBe(original.result + invoicedRevenue - 90000);
     await expect(
       accounts.pay({ kind: 'doctor', doctorId: doctor }, pay('DP2', 31000)),
     ).rejects.toThrow();
@@ -193,6 +210,84 @@ describe('inventory and finance postings', () => {
     });
     expect(financialSummary(store.data()).outflows).toBe(original.outflows + 60000);
     expect(financialSummary(store.data()).doctors).toBe(original.doctors);
+  });
+  it('keeps independent rates for two standalone invoices, including zero, and posts only confirmed services', async () => {
+    const make = (rate: number, done: boolean, requestId: string): Invoice => ({
+      id: '',
+      requestId,
+      planId: null,
+      patientId: 'P-1042',
+      date: day,
+      items: [{ label: 'Cleaning', fee: 150000, tooth: null }],
+      discount: 10000,
+      insurerShare: 50000,
+      payments: [],
+      doctorCommission: { doctorId: 'lina', percent: rate, standaloneCompleted: done },
+    });
+    const first = make(20, true, 'one');
+    const id = await store.issueInvoice(first);
+    expect(await store.issueInvoice(first)).toBe(id);
+    const second = await store.issueInvoice(make(35, false, 'two'));
+    expect(store.data().earnings.filter((e) => e.invoiceId === id)).toMatchObject([
+      { rate: 20, amount: 28000 },
+    ]);
+    expect(store.data().earnings.filter((e) => e.invoiceId === second)).toHaveLength(0);
+    const change = async (id: string, terms: InvoiceCommission, reason = '') => {
+      const i = store.data().invoices.find((i) => i.id === id)!;
+      await store.updateInvoiceCommission(
+        id,
+        terms,
+        reason,
+        invoiceCommissionPreview(store.data(), i, terms).snapshot,
+      );
+    };
+    const terms = { doctorId: 'lina', percent: 35, standaloneCompleted: true };
+    await change(second, terms);
+    await change(second, terms);
+    await store.recordPayment(second, {
+      amount: 20000,
+      date: day,
+      method: 'Cash',
+      payer: 'Patient',
+    });
+    expect(store.data().earnings.filter((e) => e.invoiceId === second)).toMatchObject([
+      { rate: 35, amount: 49000 },
+    ]);
+    await expect(change(id, { ...terms, percent: 0 })).rejects.toThrow('reason');
+    await change(id, { ...terms, percent: 0 }, 'Agreed fee waiver');
+    expect(store.data().earnings.filter((e) => e.invoiceId === id)).toMatchObject([
+      { rate: 0, amount: -28000, kind: 'Adjustment' },
+      { rate: 20, amount: 28000 },
+    ]);
+    expect(store.data().invoices.find((i) => i.id === second)?.doctorCommission?.percent).toBe(35);
+    for (const rate of [-1, 100.01, 1.234, NaN])
+      await expect(store.issueInvoice(make(rate, true, 'invalid'))).rejects.toThrow();
+    TestBed.resetTestingModule();
+    expect(
+      TestBed.inject(ClinicStore)
+        .data()
+        .invoices.find((i) => i.id === id)?.doctorCommission?.percent,
+    ).toBe(0);
+  });
+  it('reconciles old plan earnings when an invoice rate is set and rejects a stale edit', async () => {
+    const invoice = store.data().invoices.find((i) => i.planId === 'PL-0102')!;
+    const terms = { doctorId: 'lina', percent: 25, standaloneCompleted: false };
+    const preview = invoiceCommissionPreview(store.data(), invoice, terms);
+    expect(preview.delta).toBe(-15000);
+    await store.updateInvoiceCommission(invoice.id, terms, 'Agreed invoice rate', preview.snapshot);
+    const posted = store.data().earnings.filter((e) => e.invoiceId === invoice.id);
+    expect(posted.map((e) => e.kind)).toEqual(['Adjustment', 'Adjustment']);
+    await expect(
+      store.updateInvoiceCommission(invoice.id, terms, 'Retry', preview.snapshot),
+    ).rejects.toThrow('preview');
+    const current = store.data().invoices.find((i) => i.id === invoice.id)!;
+    await store.updateInvoiceCommission(
+      invoice.id,
+      terms,
+      '',
+      invoiceCommissionPreview(store.data(), current, terms).snapshot,
+    );
+    expect(store.data().earnings.filter((e) => e.invoiceId === invoice.id)).toHaveLength(2);
   });
   it('allows repeat saves of a legacy completed plan and requires review for changes', async () => {
     const plan = store.data().plans.find((p) => p.status === 'Completed')!;

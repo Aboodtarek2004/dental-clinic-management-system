@@ -97,6 +97,7 @@ export function accountReports(
       title: 'Doctor earnings',
       columns: [
         'Treatment reference',
+        'Invoice',
         'Dentist',
         'Date',
         'Entry type',
@@ -109,13 +110,14 @@ export function accountReports(
         .filter(within)
         .map((e) => [
           e.procedureId,
+          e.invoiceId ?? '',
           doctor(e.doctorId),
           formatDate(e.date),
           label(e.kind),
           e.value / 1000,
           e.rate,
           e.amount / 1000,
-          e.reason,
+          label(e.reason),
         ]),
     },
     payments: {
