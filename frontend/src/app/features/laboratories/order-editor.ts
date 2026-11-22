@@ -8,7 +8,7 @@ import { isFdiTooth } from '../../core/dentition';
 import { toFils } from '../../core/finance';
 import { LanguageService } from '../../core/i18n/language';
 import { LabOrder, LabOrderSpecs, LabWorkType, openLabOrder } from '../../core/laboratory';
-import { LaboratoryStore, canReassignLab } from '../../core/laboratory-store';
+import { LaboratoryStore, canReassignLab, canCorrectLabPatient } from '../../core/laboratory-store';
 import { Condition } from '../../core/models';
 import { Feedback } from '../../ui/feedback';
 import { Icon } from '../../ui/icon';
@@ -47,6 +47,9 @@ export class LabOrderEditor {
   readonly error = signal('');
   readonly busy = signal(false);
   readonly canReassign = canReassignLab;
+  readonly patientLocked = computed(
+    () => !!this.previous() && !canCorrectLabPatient(this.previous()!),
+  );
   readonly plans = computed(() =>
     this.store
       .plans()

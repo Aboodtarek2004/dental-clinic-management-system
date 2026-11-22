@@ -12,6 +12,12 @@
         </div>
       </div>
       <div class="actions">
+        @if (!lockedItems()) {
+          <button type="button" class="btn" (click)="editing.set(i)">
+            {{ i18n.t('Edit invoice') }}
+          </button>
+        }
+        <ui-delete-record kind="invoices" [record]="i" />
         <button class="btn" (click)="print()">
           <ui-icon name="print" />{{ i18n.t('Print / PDF') }}
         </button>
@@ -22,6 +28,19 @@
         }
       </div>
     </header>
+    @if (lockedItems()) {
+      <p class="message no-print">
+        {{ i18n.t('This invoice has posted doctor earnings.') }}
+        {{ i18n.t('Invoice items are locked. You can still adjust insurance coverage.') }}
+      </p>
+    }
+    @if (editing(); as original) {
+      <invoice-editor
+        [original]="original"
+        (dismissed)="editing.set(null)"
+        (saved)="editing.set(null)"
+      />
+    }
     <div class="stack">
       <div class="panel pad inline">
         <ui-icon name="users" /><strong>{{ store.patientName(i.patientId) }}</strong
@@ -83,6 +102,9 @@
           <p>
             {{ store.staffName(terms.doctorId) }} ·
             <strong>{{ i18n.percent(terms.percent) }}</strong>
+            @if (terms.fixed; as fixed) {
+              · {{ i18n.money(fixed.amount) }} {{ i18n.t('JOD') }}
+            }
           </p>
         } @else {
           <p class="muted">{{ i18n.t('Invoice rate has not been set.') }}</p>
@@ -114,7 +136,12 @@
           </dl>
         </section>
         <section class="panel pad">
-          <h2>{{ i18n.t('Insurance') }}</h2>
+          <div class="toolbar">
+            <h2>{{ i18n.t('Insurance') }}</h2>
+            <button type="button" class="btn no-print" (click)="openInsurance(i)">
+              {{ i18n.t(i.insurerShare ? 'Edit insurance share' : 'Add insurance') }}
+            </button>
+          </div>
           <dl class="facts">
             <div>
               <dt>{{ i18n.t('Allocated insurer share') }}</dt>
@@ -179,6 +206,53 @@
         </div>
       </section>
     </div>
+    @if (editingInsurance(); as original) {
+      <ui-dialog
+        [heading]="i18n.t('Edit insurance share')"
+        (dismissed)="!insuranceBusy() && editingInsurance.set(null)"
+      >
+        <form ngNativeValidate (ngSubmit)="saveInsurance(original)">
+          <p>
+            <bdi>{{ original.id }}</bdi> · <bdi>{{ store.patientName(original.patientId) }}</bdi>
+          </p>
+          <label
+            >{{ i18n.t('Insurer share (JOD)') }}
+            <input
+              name="insurance"
+              type="number"
+              required
+              min="0"
+              step=".001"
+              [ngModel]="insuranceAmount()"
+              (ngModelChange)="insuranceAmount.set($event)"
+            />
+          </label>
+          <div class="ledger-line">
+            <span>{{ i18n.t('Patient share') }}</span>
+            <strong
+              >{{ i18n.money(b.total - (insuranceAmount() ?? 0) * 1000) }}
+              {{ i18n.t('JOD') }}</strong
+            >
+          </div>
+          @if (error()) {
+            <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+          }
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn"
+              [disabled]="insuranceBusy()"
+              (click)="editingInsurance.set(null)"
+            >
+              {{ i18n.t('Cancel') }}
+            </button>
+            <button class="btn primary" [disabled]="insuranceBusy()">
+              {{ i18n.t('Save changes') }}
+            </button>
+          </div>
+        </form>
+      </ui-dialog>
+    }
     @if (paying()) {
       <ui-dialog [heading]="i18n.t('Record payment')" (dismissed)="paying.set(false)"
         ><form (ngSubmit)="save()">

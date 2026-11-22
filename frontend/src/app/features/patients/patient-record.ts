@@ -14,6 +14,7 @@ import { PatientFiles } from './files';
 import { PatientEditor } from './patient-editor';
 import { LabOrderTable } from '../laboratories/lab-order-table';
 import { LabFiles } from '../laboratories/lab-files';
+import { DeleteRecord } from '../../ui/delete-record';
 const recordSections: Record<string, string> = {
   overview: 'Overview',
   chart: 'Dental chart',
@@ -30,6 +31,7 @@ const recordSections: Record<string, string> = {
     Icon,
     Dialog,
     PatientEditor,
+    DeleteRecord,
     DentalChart,
     PatientFiles,
     LabOrderTable,

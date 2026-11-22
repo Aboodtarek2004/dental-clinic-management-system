@@ -7,9 +7,10 @@ import { ClinicStore } from '../../core/clinic-store';
 import { initials } from '../../core/date';
 import { Icon } from '../../ui/icon';
 import { PatientEditor } from './patient-editor';
+import { DeletedRecords } from '../../ui/deleted-records';
 @Component({
   selector: 'app-patients',
-  imports: [FormsModule, RouterLink, Icon, PatientEditor],
+  imports: [FormsModule, RouterLink, Icon, PatientEditor, DeletedRecords],
   templateUrl: './patients.html',
 })
 export class Patients {

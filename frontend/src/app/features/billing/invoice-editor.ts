@@ -20,6 +20,7 @@ export class InvoiceEditor implements OnInit {
   readonly draft = signal<Invoice | null>(null);
   private readonly requestId = newId();
   readonly initialPlan = input('');
+  readonly original = input<Invoice>();
   readonly dismissed = output<void>();
   readonly saved = output<string>();
   readonly store = inject(ClinicStore);
@@ -30,15 +31,40 @@ export class InvoiceEditor implements OnInit {
   readonly items = signal<Procedure[]>([blankProcedure()]);
   readonly error = signal('');
   readonly available = computed(() => {
-    const invoiced = new Set(this.store.data().invoices.map((i) => i.planId));
+    const invoiced = new Set(
+      this.store
+        .data()
+        .invoices.filter((i) => i.id !== this.original()?.id)
+        .map((i) => i.planId),
+    );
     return this.store
       .data()
       .plans.filter(
-        (p) => p.patientId === this.patient() && p.status !== 'Cancelled' && !invoiced.has(p.id),
+        (p) =>
+          p.patientId === this.patient() &&
+          (p.status !== 'Cancelled' || p.id === this.original()?.planId) &&
+          !invoiced.has(p.id),
       );
   });
   readonly total = computed(() => subtotal(this.items()) - toFils(this.discount()));
+  readonly lockedOwner = computed(() => {
+    const original = this.original();
+    return (
+      !!original &&
+      (original.payments.length > 0 ||
+        this.store.data().claims.some((c) => c.invoiceId === original.id))
+    );
+  });
   ngOnInit(): void {
+    const original = this.original();
+    if (original) {
+      this.patient.set(original.patientId);
+      this.plan.set(original.planId ?? '');
+      this.items.set(original.items.map((row) => ({ ...row })));
+      this.discount.set(original.discount / 1000);
+      this.insurer.set(original.insurerShare / 1000);
+      return;
+    }
     const p = this.store.data().plans.find((p) => p.id === this.initialPlan());
     if (p) {
       this.patient.set(p.patientId);
@@ -77,10 +103,10 @@ export class InvoiceEditor implements OnInit {
     this.error.set('');
     this.draft.set({
       requestId: this.requestId,
-      id: '',
+      id: this.original()?.id ?? '',
       patientId: this.patient(),
       planId: this.plan() || null,
-      date: this.store.today(),
+      date: this.original()?.date ?? this.store.today(),
       items: this.items(),
       discount: toFils(this.discount()),
       insurerShare: toFils(this.insurer()),

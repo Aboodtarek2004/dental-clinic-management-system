@@ -4,6 +4,11 @@
       <strong>{{ store.patientName(invoice().patientId) }}</strong> ·
       {{ invoice().id || i18n.t('Create invoice') }}
     </p>
+    <p class="muted">
+      {{
+        i18n.t('Enter either a percentage or a JOD amount. The other field updates automatically.')
+      }}
+    </p>
     <fieldset class="posting-fields" [disabled]="reviewed() !== null">
       <div class="form-grid">
         <label
@@ -29,14 +34,32 @@
             step=".01"
             required
             formControlName="percent"
+            (input)="byAmount.set(false)"
         /></label>
+        <label
+          >{{ i18n.t('Doctor share (JOD)') }}
+          <input
+            #share
+            type="number"
+            min="0"
+            step=".001"
+            inputmode="decimal"
+            [value]="byAmount() ? (amount() ?? '') : hasRate() ? preview().estimate / 1000 : ''"
+            (input)="enterAmount(share.value === '' ? null : share.valueAsNumber)"
+          />
+        </label>
       </div>
+      @if (byAmount() && amount() !== null && !allocation()) {
+        <p class="message error" role="alert">
+          {{ i18n.t('Enter a commission amount within the value of the billed services.') }}
+        </p>
+      }
       @if (suggestion(); as rate) {
         <div>
           <button
             type="button"
             class="row-link"
-            (click)="form.controls.percent.setValue(rate.percent)"
+            (click)="byAmount.set(false); form.controls.percent.setValue(rate.percent)"
           >
             {{ i18n.t('Use suggested rate') }} · {{ i18n.percent(rate.percent) }}
           </button>
@@ -74,7 +97,9 @@
       <p class="muted">
         {{
           i18n.t(
-            'Completed plan procedures use their finalized values. Standalone services use their invoice value after discount.'
+            byAmount()
+              ? 'The fixed amount is split across billed services. Each share is earned when the service is completed.'
+              : 'Completed plan procedures use their finalized values. Standalone services use their invoice value after discount.'
           )
         }}
       </p>
@@ -84,17 +109,20 @@
     }
     <div class="form-actions">
       <button class="btn" type="button" [disabled]="busy()" (click)="back()">
-        {{ i18n.label(reviewed() !== null || !invoice().id ? 'Back' : 'Cancel') }}</button
-      ><button class="btn primary" [disabled]="busy()">
+        {{
+          i18n.label(reviewed() !== null || !invoice().id || original() ? 'Back' : 'Cancel')
+        }}</button><button class="btn primary" [disabled]="busy()">
         {{
           i18n.label(
             busy()
               ? 'Saving…'
               : reviewed() === null
                 ? 'Review'
-                : invoice().id
-                  ? 'Confirm rate'
-                  : 'Issue invoice'
+                : original()
+                  ? 'Save changes'
+                  : invoice().id
+                    ? 'Confirm rate'
+                    : 'Issue invoice'
           )
         }}
       </button>

@@ -4,6 +4,7 @@
     <h1>{{ i18n.t('Dental laboratories') }}</h1>
   </div>
   <div class="actions">
+    @if (view() !== 'directory') { <ui-deleted-records kind="labOrders" /> }
     @if (view() === 'directory' && store.intake()) {
       <button class="btn primary large" (click)="adding.set(true)">
         <ui-icon name="plus" />{{ i18n.t('Add laboratory') }}

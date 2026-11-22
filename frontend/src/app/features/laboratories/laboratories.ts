@@ -16,10 +16,11 @@ import { Feedback } from '../../ui/feedback';
 import { Icon } from '../../ui/icon';
 import { LabOrderTable } from './lab-order-table';
 import { LaboratoryEditor } from './laboratory-editor';
+import { DeletedRecords } from '../../ui/deleted-records';
 
 @Component({
   selector: 'app-laboratories',
-  imports: [FormsModule, RouterLink, Icon, LabOrderTable, LaboratoryEditor],
+  imports: [FormsModule, RouterLink, Icon, LabOrderTable, LaboratoryEditor, DeletedRecords],
   templateUrl: './laboratories.html',
   styleUrl: './laboratories.css',
 })

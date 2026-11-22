@@ -9,6 +9,7 @@
       </div>
     </div>
     <div class="actions">
+      <ui-delete-record kind="patients" [record]="p" />
       @if (store.intake() || store.clinical()) {
         <button class="btn" (click)="editing.set(true)">
           <ui-icon name="edit" />{{ i18n.t('Edit patient') }}

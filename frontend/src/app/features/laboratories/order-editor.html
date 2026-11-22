@@ -11,11 +11,11 @@
     <section class="panel pad">
       <h2>{{ i18n.t('Patient and treatment plan') }}</h2>
       <div class="form-grid">
-        @if (previous(); as old) {
+        @if (patientLocked()) {
           <div>
             <strong>{{ i18n.t('Patient') }}</strong>
             <p>
-              <bdi>{{ store.patientName(old.patientId) }}</bdi>
+              <bdi>{{ store.patientName(patientId()) }}</bdi>
             </p>
           </div>
         } @else {
@@ -27,7 +27,7 @@
             <select
               name="plan"
               required
-              [disabled]="!!id() || !patientId()"
+              [disabled]="patientLocked() || !patientId()"
               [ngModel]="planId()"
               (ngModelChange)="choosePlan($event)"
             >

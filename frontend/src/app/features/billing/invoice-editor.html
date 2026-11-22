@@ -1,14 +1,27 @@
 @if (draft(); as invoice) {
   <invoice-commission-dialog
     [invoice]="invoice"
+    [original]="original()"
     (dismissed)="draft.set(null)"
     (saved)="saved.emit($event)"
   />
 } @else {
-  <ui-dialog [heading]="i18n.t('Create invoice')" [wide]="true" (dismissed)="dismissed.emit()"
+  <ui-dialog
+    [heading]="i18n.t(original() ? 'Edit invoice' : 'Create invoice')"
+    [wide]="true"
+    (dismissed)="dismissed.emit()"
     ><form (ngSubmit)="save()">
-      <ui-patient-picker [value]="patient()" (valueChange)="choosePatient($event)" />
-      @if (patient()) {
+      @if (lockedOwner()) {
+        <p>
+          <strong>{{ store.patientName(patient()) }}</strong> · <bdi>{{ patient() }}</bdi>
+          @if (plan()) {
+            · <bdi>{{ plan() }}</bdi>
+          }
+        </p>
+      } @else {
+        <ui-patient-picker [value]="patient()" (valueChange)="choosePatient($event)" />
+      }
+      @if (patient() && !lockedOwner()) {
         <label
           >{{ i18n.t('Treatment plan')
           }}<select name="plan" [ngModel]="plan()" (ngModelChange)="choosePlan($event)">

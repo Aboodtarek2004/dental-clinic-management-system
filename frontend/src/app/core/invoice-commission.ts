@@ -47,6 +47,29 @@ export function invoiceForProcedure(s: ClinicData, plan: Plan, id: string) {
   );
 }
 
+// Distribute whole fils using cumulative rounding so all shares sum to the entered amount.
+export function fixedCommission(
+  rows: readonly { id: string; standalone: boolean; cancelled: boolean; value: number }[],
+  amount: number,
+) {
+  const eligible = rows.filter((r) => !r.cancelled);
+  const basis = eligible.reduce((n, r) => n + r.value, 0);
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > basis) return null;
+  const shares: Record<string, number> = {};
+  let weight = 0,
+    assigned = 0;
+  for (const row of eligible) {
+    weight += row.value;
+    const cumulative = basis ? Math.round(amount * (weight / basis)) : 0;
+    shares[row.standalone ? 'direct' : row.id] = cumulative - assigned;
+    assigned = cumulative;
+  }
+  return {
+    percent: basis ? Math.round((amount / basis) * 10000) / 100 : 0,
+    fixed: { amount, shares },
+  };
+}
+
 export function invoiceCommissionPreview(
   s: ClinicData,
   invoice: Invoice,
@@ -90,7 +113,9 @@ export function invoiceCommissionPreview(
   const rows = treatmentLines.map((row) => {
     const history = entries.filter((e) => e.procedureId === row.id);
     const earnedPreviously = sumAmount(history);
-    const total = commission(row.value, terms.percent);
+    const total = terms.fixed
+      ? (terms.fixed.shares[row.standalone ? 'direct' : row.id] ?? 0)
+      : commission(row.value, terms.percent);
     const priorValue = history.reduce((n, e) => n + (e.valueChange ?? e.value), 0);
     const delta = row.completed ? total - earnedPreviously : 0;
     const needsPosting =
@@ -151,13 +176,24 @@ export function applyInvoiceCommission(
   if (invoice.doctorCommission?.standaloneCompleted && !terms.standaloneCompleted)
     throw new Error('Completed services cannot be reopened here.');
   const preview = invoiceCommissionPreview(s, invoice, terms);
+  const changedFixed =
+    JSON.stringify(terms.fixed) !== JSON.stringify(invoice.doctorCommission?.fixed);
+  if (terms.fixed && (changedFixed || terms.percent !== invoice.doctorCommission?.percent)) {
+    const calculated = fixedCommission(preview.rows, terms.fixed.amount);
+    if (
+      !calculated ||
+      terms.percent !== calculated.percent ||
+      JSON.stringify(terms.fixed.shares) !== JSON.stringify(calculated.fixed.shares)
+    )
+      throw new Error('The commission preview changed. Review the latest amounts.');
+  }
   if (new Set(preview.rows.map((row) => row.id)).size !== preview.rows.length)
     throw new Error('A billed procedure appears more than once.');
   if (expected !== undefined && preview.snapshot !== expected)
     throw new Error('The commission preview changed. Review the latest amounts.');
   if (
     invoice.doctorCommission &&
-    invoice.doctorCommission.percent !== terms.percent &&
+    (invoice.doctorCommission.percent !== terms.percent || changedFixed) &&
     !reason.trim()
   )
     throw new Error('Enter a reason for the adjustment.');

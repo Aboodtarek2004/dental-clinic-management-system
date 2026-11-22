@@ -106,6 +106,7 @@ export interface InvoiceCommission {
   doctorId: string;
   percent: number;
   standaloneCompleted: boolean;
+  fixed?: { amount: number; shares: Record<string, number> };
 }
 export interface Invoice {
   doctorCommission?: InvoiceCommission;
@@ -178,6 +179,7 @@ export interface StockItem {
   movements: StockMovement[];
 }
 export interface ClinicData extends Accounts {
+  removed?: { patients?: Patient[]; invoices?: Invoice[]; labOrders?: LabOrder[] };
   laboratories: Laboratory[];
   labOrders: LabOrder[];
   patients: Patient[];

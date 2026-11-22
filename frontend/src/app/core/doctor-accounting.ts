@@ -18,7 +18,13 @@ export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange) 
   const invoice = invoiceForProcedure(s, p, id);
   const rate = invoice?.doctorCommission?.percent ?? entries[0]?.rate ?? null;
   const value = change.status === 'Completed' ? change.value : 0;
-  const amount = rate === null ? 0 : commission(value, rate) - sumAmount(entries);
+  const fixed = invoice?.doctorCommission?.fixed;
+  const target = fixed
+    ? change.status === 'Completed'
+      ? (fixed.shares[id] ?? 0)
+      : 0
+    : commission(value, rate ?? 0);
+  const amount = rate === null ? 0 : target - sumAmount(entries);
   const valueChange = value - entries.reduce((n, e) => n + (e.valueChange ?? e.value), 0);
   const changed = procedureStatus(p, row) !== change.status || row.fee !== change.value;
   const post = prior

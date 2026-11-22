@@ -31,6 +31,8 @@ function lastSpecEdit(order: LabOrder): string | undefined {
 }
 export const canReassignLab = (o: LabOrder) =>
   o.status === 'Draft' && !o.history.some((event) => event.costChange);
+export const canCorrectLabPatient = (order: LabOrder) =>
+  order.status === 'Draft' && order.payments.length === 0;
 
 @Injectable({ providedIn: 'root' })
 export class LaboratoryStore {
@@ -101,15 +103,15 @@ export class LaboratoryStore {
         )
           throw new Error('This record changed. Reopen it before editing.');
         this.require(
-          specs.patientId === existing.patientId &&
-            specs.planId === existing.planId &&
+          (canCorrectLabPatient(existing) ||
+            (specs.patientId === existing.patientId && specs.planId === existing.planId)) &&
             (specs.laboratoryId === existing.laboratoryId || canReassignLab(existing)),
         );
       }
       const plan = data.plans.find((p) => p.id === specs.planId && p.patientId === specs.patientId);
       if (
         !plan ||
-        (!existing && plan.status === 'Cancelled') ||
+        (existing?.planId !== plan.id && plan.status === 'Cancelled') ||
         !data.patients.some((p) => p.id === specs.patientId) ||
         (this.clinic.role() === 'Dentist' && plan.dentistId !== this.clinic.profile().id)
       )
@@ -155,7 +157,7 @@ export class LaboratoryStore {
       if (!Number.isSafeInteger(initialCost) || initialCost < 0)
         throw new Error('Enter a valid laboratory cost.');
       this.require(initialCost === 0 || this.clinic.finance());
-      id = nextId('LO-', data.labOrders, 100);
+      id = nextId('LO-', [...data.labOrders, ...(data.removed?.labOrders ?? [])], 100);
       const order: LabOrder = {
         ...details,
         id,

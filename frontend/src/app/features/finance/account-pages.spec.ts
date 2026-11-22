@@ -43,6 +43,58 @@ describe('finance pages', () => {
     );
     harness.detectChanges();
   }
+  it('edits an issued invoice, converts commission both ways and opens a claim for late insurance', async () => {
+    const id = await store.issueInvoice({
+      id: '',
+      date: store.today(),
+      patientId: 'P-1042',
+      planId: null,
+      items: [{ label: 'Cleaning', tooth: null, fee: 300000 }],
+      discount: 0,
+      insurerShare: 0,
+      payments: [],
+      doctorCommission: { doctorId: 'lina', percent: 10, standaloneCompleted: false },
+    });
+    await harness.navigateByUrl('/billing/' + id);
+    await click('Edit invoice');
+    function enter(selector: string, value: string) {
+      const input = page().querySelector<HTMLInputElement>(selector)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      harness.detectChanges();
+    }
+    enter('[name="discount"]', '50');
+    await click('Set doctor commission');
+    const share = 'invoice-commission-dialog input[step=".001"]';
+    enter(share, '33.333');
+    expect(page().querySelector<HTMLInputElement>('[formControlName="percent"]')?.value).toBe(
+      '13.33',
+    );
+    set('percent', '20');
+    expect(page().querySelector<HTMLInputElement>(share)?.value).toBe('50');
+    enter(share, '33.333');
+    await click('Review');
+    await click('Save changes');
+    const invoice = () => store.data().invoices.find((i) => i.id === id)!;
+    expect(invoice().discount).toBe(50000);
+    expect(invoice().doctorCommission?.fixed?.amount).toBe(33333);
+    await click('Add insurance');
+    enter('input[name="insurance"]', '125');
+    await click('Save changes');
+    expect(invoice().insurerShare).toBe(125000);
+    const claimLink = page().querySelector<HTMLAnchorElement>('a[href^="/insurance?invoice="]')!;
+    await harness.navigateByUrl(claimLink.getAttribute('href')!);
+    expect(page().querySelector<HTMLInputElement>('[formControlName="requested"]')?.value).toBe(
+      '125',
+    );
+    await harness.navigateByUrl('/billing/' + id);
+    await click('Delete invoice');
+    await click('Delete record');
+    expect(store.data().invoices.some((i) => i.id === id)).toBe(false);
+    await click('Deleted records (1)');
+    await click('Restore');
+    expect(invoice().insurerShare).toBe(125000);
+  });
   it('opens every new route and switches the overview to Arabic', async () => {
     const pages: Record<string, string> = {
       '/finance': 'Finance overview',

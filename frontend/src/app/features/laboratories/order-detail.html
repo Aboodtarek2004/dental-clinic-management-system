@@ -13,6 +13,7 @@
       </div>
     </div>
     <div class="actions">
+      @if (o.status === 'Draft') { <ui-delete-record kind="labOrders" [record]="o" /> }
       @if (store.clinical() && open(o)) {
         <a class="btn" [routerLink]="['/laboratories/orders', o.id, 'edit']"
           ><ui-icon name="edit" />{{ i18n.t('Edit specifications') }}</a

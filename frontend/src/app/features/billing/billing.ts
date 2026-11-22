@@ -9,9 +9,10 @@ import { dateKey, localDay } from '../../core/date';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { InvoiceEditor } from './invoice-editor';
+import { DeletedRecords } from '../../ui/deleted-records';
 @Component({
   selector: 'app-billing',
-  imports: [FormsModule, RouterLink, Badge, Icon, InvoiceEditor],
+  imports: [FormsModule, RouterLink, Badge, Icon, InvoiceEditor, DeletedRecords],
   templateUrl: './billing.html',
 })
 export class Billing {

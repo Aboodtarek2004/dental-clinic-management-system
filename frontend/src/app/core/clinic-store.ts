@@ -2,7 +2,7 @@ import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core'
 import { Appointment, Claim, ClinicData, Invoice, Patient, Payment, Plan } from './models';
 import { dateKey, nextId, newId } from './date';
 import { createDemo } from './seed';
-import { balances, paymentLimit, subtotal } from './finance';
+import { balances, paymentLimit, validateInvoiceDraft } from './finance';
 import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
 import { visibleLabOrders } from './laboratory';
@@ -184,6 +184,25 @@ export class ClinicStore {
     if (latest.anchor !== this.snapshot.anchor) this.base = createDemo(latest.anchor);
     const current = { ...this.base, ...latest.changes };
     const next = update(current);
+    if (next.removed?.patients?.length) {
+      const deleted = new Set(next.removed.patients.map((p) => p.id));
+      const linked = [
+        'appointments',
+        'plans',
+        'invoices',
+        'labOrders',
+        'notes',
+        'findings',
+        'waiting',
+        'policies',
+      ] as const;
+      if (
+        linked.some(
+          (key) => next[key] !== current[key] && next[key].some((r) => deleted.has(r.patientId)),
+        )
+      )
+        throw new Error('Restore the patient first.');
+    }
     const changes: Partial<ClinicData> = { ...latest.changes };
     for (const key of Object.keys(next) as (keyof ClinicData)[]) {
       if (next[key] !== current[key]) Object.assign(changes, { [key]: next[key] });
@@ -204,7 +223,9 @@ export class ClinicStore {
   async savePatient(patient: Patient): Promise<string> {
     let id = patient.id;
     await this.mutate((s) => {
-      id ||= nextId('P-', s.patients, 1042);
+      if (id && !s.patients.some((p) => p.id === id))
+        throw new Error('This record changed. Reopen it before editing.');
+      id ||= nextId('P-', [...s.patients, ...(s.removed?.patients ?? [])], 1042);
       const saved = { ...patient, id };
       return {
         ...s,
@@ -276,37 +297,14 @@ export class ClinicStore {
     let id = '';
     await this.mutate((s) => {
       const existing = draft.requestId && s.invoices.find((i) => i.requestId === draft.requestId);
+      if (draft.requestId && s.removed?.invoices?.some((i) => i.requestId === draft.requestId))
+        throw new Error('This record changed. Reopen it before editing.');
       if (existing) {
         id = existing.id;
         return s;
       }
-      if (!s.patients.some((patient) => patient.id === draft.patientId))
-        throw new Error('Select a registered patient.');
-      if (draft.planId && s.invoices.some((i) => i.planId === draft.planId))
-        throw new Error('This treatment plan already has an invoice.');
-      if (
-        draft.planId &&
-        !s.plans.some(
-          (plan) =>
-            plan.id === draft.planId &&
-            plan.patientId === draft.patientId &&
-            plan.status !== 'Cancelled',
-        )
-      )
-        throw new Error('Select an active treatment plan belonging to this patient.');
-      if (
-        !draft.items.length ||
-        draft.items.some((i) => !Number.isSafeInteger(i.fee) || i.fee < 0) ||
-        !Number.isSafeInteger(draft.discount) ||
-        draft.discount < 0 ||
-        draft.discount > subtotal(draft.items) ||
-        !Number.isSafeInteger(draft.insurerShare) ||
-        draft.insurerShare < 0 ||
-        draft.insurerShare > balances(draft).total
-      ) {
-        throw new Error('Check the fees, discount and insurer share.');
-      }
-      id = nextId('INV-', s.invoices, 248);
+      validateInvoiceDraft(s, draft);
+      id = nextId('INV-', [...s.invoices, ...(s.removed?.invoices ?? [])], 248);
       const { doctorCommission, ...invoice } = draft;
       if (!doctorCommission)
         throw new Error('Choose the treating doctor and enter an invoice rate from 0 to 100%.');

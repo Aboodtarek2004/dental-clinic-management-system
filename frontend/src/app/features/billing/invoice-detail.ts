@@ -5,15 +5,27 @@ import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { balances, invoiceStatus, paymentLimit, toFils } from '../../core/finance';
 import { newId } from '../../core/date';
-import { Payment } from '../../core/models';
+import { Invoice, Payment } from '../../core/models';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
 import { InvoiceCommissionDialog } from './invoice-commission-dialog';
+import { InvoiceEditor } from './invoice-editor';
+import { DeleteRecord } from '../../ui/delete-record';
+import { hasPostedEarnings, RecordCorrections } from '../../core/record-corrections';
 @Component({
   selector: 'app-invoice',
-  imports: [FormsModule, RouterLink, Badge, Icon, Dialog, InvoiceCommissionDialog],
+  imports: [
+    FormsModule,
+    RouterLink,
+    Badge,
+    Icon,
+    Dialog,
+    InvoiceCommissionDialog,
+    InvoiceEditor,
+    DeleteRecord,
+  ],
   templateUrl: './invoice-detail.html',
 })
 export class InvoiceDetail {
@@ -28,12 +40,38 @@ export class InvoiceDetail {
   readonly balance = computed(() => (this.invoice() ? balances(this.invoice()!) : undefined));
   readonly paying = signal(false);
   readonly editingCommission = signal(false);
+  private readonly corrections = inject(RecordCorrections);
+  readonly editing = signal<Invoice | null>(null);
+  readonly editingInsurance = signal<Invoice | null>(null);
+  readonly insuranceAmount = signal<number | null>(null);
+  readonly insuranceBusy = signal(false);
+  readonly lockedItems = computed(
+    () => !!this.invoice() && hasPostedEarnings(this.store.data(), this.invoice()!),
+  );
   readonly receipt = signal<Payment | null>(null);
   readonly payer = signal<Payment['payer']>('Patient');
   readonly amount = signal<number | null>(null);
   readonly method = signal('Card');
   readonly error = signal('');
   readonly status = invoiceStatus;
+  openInsurance(invoice: Invoice) {
+    this.insuranceAmount.set(invoice.insurerShare / 1000);
+    this.error.set('');
+    this.editingInsurance.set(invoice);
+  }
+  async saveInsurance(original: Invoice) {
+    if (this.insuranceBusy() || this.insuranceAmount() === null) return;
+    this.insuranceBusy.set(true);
+    try {
+      await this.corrections.insurance(original, toFils(this.insuranceAmount()!));
+      this.editingInsurance.set(null);
+      this.feedback.show('Insurance allocation saved.');
+    } catch (e) {
+      this.error.set(errorText(e));
+    } finally {
+      this.insuranceBusy.set(false);
+    }
+  }
   readonly limit = computed(() =>
     this.invoice() ? paymentLimit(this.invoice()!, this.payer(), this.claim()) : 0,
   );

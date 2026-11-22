@@ -8,9 +8,10 @@ import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { LabFiles } from './lab-files';
 import { LabAction, LabOrderAction } from './order-action';
+import { DeleteRecord } from '../../ui/delete-record';
 @Component({
   selector: 'app-lab-order-detail',
-  imports: [RouterLink, Badge, Icon, LabFiles, LabOrderAction],
+  imports: [RouterLink, Badge, Icon, LabFiles, LabOrderAction, DeleteRecord],
   templateUrl: './order-detail.html',
   styles:
     '.facts dd,.note-list p{overflow-wrap:anywhere}.note-list p,.instructions{white-space:pre-line}.lab-event{border-inline-start:3px solid var(--blue-soft);padding-inline-start:14px}.lab-event:first-child{border-color:var(--blue)}',
