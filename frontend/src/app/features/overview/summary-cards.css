@@ -3,6 +3,9 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: clamp(8px, 0.85vw, 17px);
 }
+:host(.balance-cards) .cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+}
 .summary-card {
   --tint: #eaf5ff;
   --accent: #126aa3;

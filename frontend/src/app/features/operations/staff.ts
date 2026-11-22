@@ -4,6 +4,8 @@ import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { initials, minutesAt, newId } from '../../core/date';
 import { Role, roles, Staff } from '../../core/models';
+import { setRate } from '../../core/account-store';
+import { rateOn } from '../../core/accounts';
 import { occupiesSlot } from '../../core/scheduling';
 import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
@@ -20,6 +22,15 @@ export class StaffPage {
   readonly store = inject(ClinicStore);
   private readonly feedback = inject(Feedback);
   readonly roles = roles;
+  readonly rateOn = rateOn;
+  readonly confirming = signal(false);
+  private initialRate = '';
+  history() {
+    return this.store
+      .data()
+      .rates.filter((r) => r.doctorId === this.selected())
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+  }
   readonly initials = initials;
   readonly editing = signal(false);
   readonly selected = signal('');
@@ -29,6 +40,8 @@ export class StaffPage {
     email: ['', [Validators.required, Validators.email]],
     role: ['Dentist' as Role, Validators.required],
     active: [true],
+    percent: [0],
+    effectiveFrom: [this.store.today()],
     start: ['08:00', Validators.required],
     end: ['18:00', Validators.required],
   });
@@ -36,6 +49,13 @@ export class StaffPage {
     this.selected.set(s?.id ?? '');
     this.form.reset();
     if (s) this.form.patchValue(s);
+    const rate = rateOn(this.store.data(), s?.id ?? '', this.store.today());
+    this.form.patchValue({
+      percent: rate?.percent ?? 0,
+      effectiveFrom: rate?.effectiveFrom ?? this.store.today(),
+    });
+    this.initialRate = rate ? JSON.stringify([rate.percent, rate.effectiveFrom]) : '';
+    this.confirming.set(false);
     this.error.set('');
     this.editing.set(true);
   }
@@ -43,6 +63,12 @@ export class StaffPage {
     const v = this.form.getRawValue();
     if (this.form.invalid || !v.name.trim() || v.start >= v.end) {
       this.error.set('Enter a name, valid email and working hours ending after the start.');
+      return;
+    }
+    const rateChanged =
+      v.role === 'Dentist' && this.initialRate !== JSON.stringify([v.percent, v.effectiveFrom]);
+    if (rateChanged && !this.confirming()) {
+      this.confirming.set(true);
       return;
     }
     const id = this.selected() || newId();
@@ -77,17 +103,20 @@ export class StaffPage {
           throw new Error(
             'Reschedule this dentist’s affected appointments before changing availability.',
           );
-        const person = { ...v, id, name: v.name.trim(), email: v.email.trim() };
-        return {
+        const { percent, effectiveFrom, ...profile } = v;
+        const person = { ...profile, id, name: v.name.trim(), email: v.email.trim() };
+        const updated = {
           ...s,
           staff: this.selected()
             ? s.staff.map((p) => (p.id === id ? person : p))
             : [...s.staff, person],
         };
+        return rateChanged ? setRate(updated, { doctorId: id, percent, effectiveFrom }) : updated;
       });
       this.editing.set(false);
       this.feedback.show('Staff member saved.');
     } catch (e) {
+      this.confirming.set(false);
       this.error.set(errorText(e));
     } finally {
       this.saving = false;

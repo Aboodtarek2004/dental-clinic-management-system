@@ -10,13 +10,10 @@ import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 
-function quadrant(n: number, reverse: boolean): number[] {
-  const teeth = Array.from({ length: n < 5 ? 8 : 5 }, (_, i) => n * 10 + i + 1);
-  return reverse ? teeth.reverse() : teeth;
-}
+import { ToothChart } from '../../ui/tooth-chart';
 @Component({
   selector: 'dental-chart',
-  imports: [FormsModule, RouterLink, Badge, Dialog, Icon],
+  imports: [FormsModule, RouterLink, Badge, Dialog, Icon, ToothChart],
   templateUrl: './dental-chart.html',
   styleUrl: './dental-chart.css',
 })
@@ -34,13 +31,6 @@ export class DentalChart {
   readonly error = signal('');
   readonly conditions = conditions;
   readonly short = (stamp: string) => this.i18n.date(timestampDate(stamp));
-  readonly arches = computed(() => {
-    const q = this.primary() ? 5 : 1;
-    return [
-      [...quadrant(q, true), ...quadrant(q + 1, false)],
-      [...quadrant(q + 3, true), ...quadrant(q + 2, false)],
-    ];
-  });
   readonly history = computed(() =>
     this.store.data().findings.filter((f) => f.patientId === this.patientId()),
   );
@@ -75,13 +65,6 @@ export class DentalChart {
   dentition(primary: boolean): void {
     this.primary.set(primary);
     this.tooth.set(primary ? 55 : 16);
-  }
-  glyph(t: number): string {
-    const p = t % 10;
-    if (this.current().get(t) === 'Missing') return 'missing';
-    if (p < 3) return 'incisor';
-    if (p === 3) return 'canine';
-    return !this.primary() && p < 6 ? 'premolar' : 'molar';
   }
   edit(): void {
     this.condition.set(this.current().get(this.tooth()) ?? 'Sound');

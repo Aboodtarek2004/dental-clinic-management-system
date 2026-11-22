@@ -14,6 +14,7 @@
         <tr>
           <th>{{ i18n.t('Staff member') }}</th>
           <th>{{ i18n.t('Role') }}</th>
+          <th>{{ i18n.label('Commission percentage') }}</th>
           <th>{{ i18n.t('Working hours') }}</th>
           <th>{{ i18n.t('Status') }}</th>
         </tr>
@@ -32,6 +33,13 @@
               </div>
             </td>
             <td>{{ i18n.label(s.role) }}</td>
+            <td>
+              @if (s.role === 'Dentist' && rateOn(store.data(), s.id, store.today()); as r) {
+                {{ i18n.percent(r.percent) }}
+              } @else {
+                —
+              }
+            </td>
             <td class="nowrap mono">
               <bdi dir="ltr">{{ i18n.time(s.start) }} – {{ i18n.time(s.end) }}</bdi>
             </td>
@@ -46,7 +54,7 @@
   <ui-dialog
     [heading]="i18n.t(selected() ? 'Edit staff member' : 'Add staff member')"
     (dismissed)="editing.set(false)"
-    ><form [formGroup]="form" (ngSubmit)="save()">
+    ><form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
       <label
         >{{ i18n.t('Full name')
         }}<input dir="auto" formControlName="name" maxlength="100" required /></label
@@ -75,13 +83,51 @@
           >{{ i18n.t('Workday ends') }}<input formControlName="end" dir="ltr" type="time" required
         /></label>
       </div>
+      @if (form.controls.role.value === 'Dentist') {
+        <div class="form-grid">
+          <label
+            >{{ i18n.label('Commission percentage')
+            }}<input
+              type="number"
+              min="0"
+              max="100"
+              step=".01"
+              required
+              formControlName="percent"
+              (input)="confirming.set(false)"
+          /></label>
+          <label
+            >{{ i18n.label('Effective from')
+            }}<input
+              type="date"
+              required
+              formControlName="effectiveFrom"
+              (input)="confirming.set(false)"
+          /></label>
+        </div>
+        <h3>{{ i18n.label('Commission rate history') }}</h3>
+        <ul class="note-list">
+          @for (r of history(); track $index) {
+            <li>{{ i18n.percent(r.percent) }} · {{ i18n.date(r.effectiveFrom) }}</li>
+          } @empty {
+            <li>{{ i18n.label('No rates recorded.') }}</li>
+          }
+        </ul>
+      }
+      @if (confirming()) {
+        <p class="message" role="status">
+          {{ i18n.label('Confirm the commission rate and effective date.') }}
+          {{ i18n.percent(form.controls.percent.value) }} ·
+          {{ i18n.date(form.controls.effectiveFrom.value) }}
+        </p>
+      }
       @if (error()) {
         <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
       }
       <div class="form-actions">
         <button class="btn" type="button" (click)="editing.set(false)">
           {{ i18n.t('Cancel') }}</button><button class="btn primary">
-          {{ i18n.t('Save staff member') }}
+          {{ i18n.label(confirming() ? 'Confirm rate' : 'Save staff member') }}
         </button>
       </div>
     </form></ui-dialog

@@ -1,12 +1,13 @@
 <header class="page-heading">
   <div>
     <p class="eyebrow">{{ i18n.t('Clinic supplies') }}</p>
-    <h1>{{ i18n.t('Inventory') }}</h1>
+    <h1>{{ i18n.label(movesPage ? 'Stock movements' : 'Inventory') }}</h1>
   </div>
   <button class="btn primary large" (click)="add()">
     <ui-icon name="plus" />{{ i18n.t('Add material') }}
   </button>
 </header>
+<account-nav area="Inventory" />
 <div class="filters">
   <div class="searchbox">
     <ui-icon name="search" /><input
@@ -26,52 +27,99 @@
     <option value="expiry">{{ i18n.t('Expiring or expired') }}</option>
   </select>
 </div>
-<section class="panel">
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('Material') }}</th>
-          <th>{{ i18n.t('Supplier') }}</th>
-          <th>{{ i18n.t('On hand') }}</th>
-          <th>{{ i18n.t('Reorder level') }}</th>
-          <th>{{ i18n.t('Expiry') }}</th>
-          <th>{{ i18n.t('Status') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (i of rows(); track i.id) {
+@if (movesPage) {
+  <section class="panel">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
           <tr>
-            <td>
-              <button class="row-link" (click)="open(i.id)">{{ i.name }}</button><small
-                >{{ i.category }} · {{ i.batch }}</small
-              >
-            </td>
-            <td>{{ i.supplier }}</td>
-            <td>{{ i18n.number(i.onHand) }} {{ i.unit }}</td>
-            <td>{{ i18n.number(i.minimum) }}</td>
-            <td class="nowrap">{{ i18n.date(i.expiry) }}</td>
-            <td>
-              <div class="pill-row">
-                <ui-badge [value]="i.onHand <= i.minimum ? 'Low stock' : 'In stock'" />
-                @if (expiry(i); as s) {
-                  <ui-badge [value]="s" />
-                }
-              </div>
-            </td>
+            @for (
+              c of ['Date', 'Material', 'Movement', 'Quantity', 'Reason', 'Reference number'];
+              track c
+            ) {
+              <th>{{ i18n.label(c) }}</th>
+            }
           </tr>
-        } @empty {
+        </thead>
+        <tbody>
+          @for (m of movements(); track m.id) {
+            <tr>
+              <td>{{ i18n.date(m.date) }}</td>
+              <td>
+                <button class="row-link" (click)="open(m.itemId)">{{ m.material }}</button>
+              </td>
+              <td>
+                {{
+                  i18n.label(m.receiptId ? 'Goods receipt' : m.delta < 0 ? 'Stock out' : 'Stock in')
+                }}
+              </td>
+              <td>{{ i18n.number(m.delta) }} {{ m.unit }}</td>
+              <td>{{ i18n.label(m.note) }}</td>
+              <td>
+                <bdi>{{ (m.receiptId || m.id).slice(0, 8) }}</bdi>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td class="empty" colspan="6">{{ i18n.label('No movements match this view.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+} @else {
+  <section class="panel">
+    <div class="table-scroll">
+      <table class="data-table">
+        <thead>
           <tr>
-            <td colspan="6" class="empty">{{ i18n.t('No materials match this view.') }}</td>
+            <th>{{ i18n.t('Material') }}</th>
+            <th>{{ i18n.t('Supplier') }}</th>
+            <th>{{ i18n.t('On hand') }}</th>
+            <th>{{ i18n.t('Unit cost (JOD)') }}</th>
+            <th>{{ i18n.label('Stock value (JOD)') }}</th>
+            <th>{{ i18n.t('Reorder level') }}</th>
+            <th>{{ i18n.t('Expiry') }}</th>
+            <th>{{ i18n.t('Status') }}</th>
           </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
+        </thead>
+        <tbody>
+          @for (i of rows(); track i.id) {
+            <tr>
+              <td>
+                <button class="row-link" (click)="open(i.id)">{{ i.name }}</button><small
+                  >{{ i.category }} · {{ i.batch }}</small
+                >
+              </td>
+              <td>{{ i.supplier }}</td>
+              <td>{{ i18n.number(i.onHand) }} {{ i.unit }}</td>
+              <td>{{ i18n.money(i.unitCost) }}</td>
+              <td>{{ i18n.money(stockValue(i)) }}</td>
+              <td>{{ i18n.number(i.minimum) }}</td>
+              <td class="nowrap">{{ i18n.date(i.expiry) }}</td>
+              <td>
+                <div class="pill-row">
+                  <ui-badge [value]="i.onHand <= i.minimum ? 'Low stock' : 'In stock'" />
+                  @if (expiry(i); as s) {
+                    <ui-badge [value]="s" />
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty">{{ i18n.t('No materials match this view.') }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+}
 @if (editing()) {
   <ui-dialog [heading]="i18n.t('Add material')" (dismissed)="editing.set(false)"
-    ><form [formGroup]="form" (ngSubmit)="saveItem()">
+    ><form ngNativeValidate [formGroup]="form" (ngSubmit)="saveItem()">
       <label
         >{{ i18n.t('Material name')
         }}<input dir="auto" formControlName="name" required maxlength="100"
@@ -83,7 +131,12 @@
           >{{ i18n.t('Unit of measure')
           }}<input dir="auto" formControlName="unit" required /></label
         ><label
-          >{{ i18n.t('Supplier') }}<input dir="auto" formControlName="supplier" required /></label
+          >{{ i18n.t('Supplier')
+          }}<input dir="auto" list="material-suppliers" formControlName="supplier" required />
+          <datalist id="material-suppliers">
+            @for (s of store.data().suppliers; track s.id) {
+              <option [value]="s.name"></option>
+            }</datalist></label
         ><label>{{ i18n.t('Batch') }}<input formControlName="batch" required /></label
         ><label
           >{{ i18n.t('Expiry date') }}<input type="date" formControlName="expiry" required /></label
@@ -115,65 +168,104 @@
   <ui-dialog [heading]="i.name" (dismissed)="closeItem()"
     ><div class="stack">
       <p>{{ i.batch }} · {{ i.supplier }}</p>
-      <dl class="facts">
-        <div>
-          <dt>{{ i18n.t('Available') }}</dt>
-          <dd>{{ i18n.number(i.onHand) }} {{ i.unit }}</dd>
-        </div>
-        <div>
-          <dt>{{ i18n.t('Unit cost') }}</dt>
-          <dd>{{ i18n.money(i.unitCost) }} {{ i18n.t('JOD') }}</dd>
-        </div>
-      </dl>
-      <form (ngSubmit)="move()">
-        <div class="form-grid">
-          <label
-            >{{ i18n.t('Movement')
-            }}<select name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)">
-              <option value="Stock in">{{ i18n.t('Stock in') }}</option>
-              <option value="Stock out">{{ i18n.t('Stock out') }}</option>
-            </select></label
-          ><label
-            >{{ i18n.t('Quantity')
-            }}<input
-              name="quantity"
-              dir="ltr"
-              type="number"
-              min="1"
-              step="1"
-              required
-              [ngModel]="quantity()"
-              (ngModelChange)="quantity.set($event)"
-          /></label>
-        </div>
-        <label
-          >{{ i18n.t('Reason')
-          }}<input
-            name="note"
-            required
-            maxlength="200"
-            [ngModel]="note()"
-            (ngModelChange)="note.set($event)"
-        /></label>
-        @if (error()) {
-          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      <div class="seg">
+        @for (t of ['Details', 'Movements', 'Purchase history']; track t) {
+          <button [attr.aria-pressed]="detailTab() === t" (click)="detailTab.set(t)">
+            {{ i18n.label(t) }}
+          </button>
         }
-        <div class="actions">
-          <button class="btn primary">{{ i18n.t('Record movement') }}</button>
+      </div>
+      @if (detailTab() === 'Details') {
+        <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Available') }}</dt>
+            <dd>{{ i18n.number(i.onHand) }} {{ i.unit }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Unit cost') }}</dt>
+            <dd>{{ i18n.money(i.unitCost) }} {{ i18n.t('JOD') }}</dd>
+          </div>
+        </dl>
+        @if (i.lots?.length) {
+          <ul class="note-list">
+            @for (lot of i.lots; track $index) {
+              <li>
+                {{ lot.batch }} · {{ i18n.date(lot.expiry) }} · {{ i18n.number(lot.quantity) }}
+                {{ i.unit }}
+              </li>
+            }
+          </ul>
+        }
+        <form (ngSubmit)="move()">
+          <div class="form-grid">
+            <label
+              >{{ i18n.t('Movement')
+              }}<select name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+                <option value="Stock in">{{ i18n.t('Stock in') }}</option>
+                <option value="Stock out">{{ i18n.t('Stock out') }}</option>
+              </select></label
+            ><label
+              >{{ i18n.t('Quantity')
+              }}<input
+                name="quantity"
+                dir="ltr"
+                type="number"
+                min="1"
+                step="1"
+                required
+                [ngModel]="quantity()"
+                (ngModelChange)="quantity.set($event)"
+            /></label>
+          </div>
+          <label
+            >{{ i18n.t('Reason')
+            }}<input
+              name="note"
+              required
+              maxlength="200"
+              [ngModel]="note()"
+              (ngModelChange)="note.set($event)"
+          /></label>
+          @if (error()) {
+            <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+          }
+          <div class="actions">
+            <button class="btn primary">{{ i18n.t('Record movement') }}</button>
+          </div>
+        </form>
+      }
+      @if (detailTab() === 'Movements') {
+        <div>
+          <h3>{{ i18n.t('Stock movements') }}</h3>
+          <ul class="note-list">
+            @for (m of i.movements; track m.id) {
+              <li>
+                <strong>{{ m.delta > 0 ? '+' : '' }}{{ i18n.number(m.delta) }} {{ i.unit }}</strong>
+                · {{ $last && m.note === 'Opening stock' ? i18n.t('Opening stock') : m.note
+                }}<small>{{ i18n.date(m.date) }}</small>
+              </li>
+            }
+          </ul>
         </div>
-      </form>
-      <div>
-        <h3>{{ i18n.t('Stock movements') }}</h3>
+      }
+      @if (detailTab() === 'Purchase history') {
         <ul class="note-list">
-          @for (m of i.movements; track m.id) {
+          @for (p of history(); track p.id) {
             <li>
-              <strong>{{ m.delta > 0 ? '+' : '' }}{{ i18n.number(m.delta) }} {{ i.unit }}</strong> ·
-              {{ $last && m.note === 'Opening stock' ? i18n.t('Opening stock') : m.note
-              }}<small>{{ i18n.date(m.date) }}</small>
+              <a routerLink="/inventory/purchases" [queryParams]="{ invoice: p.id }">{{
+                p.number
+              }}</a>
+              · {{ i18n.date(p.date)
+              }}<small
+                >{{ i18n.number(p.quantity) }} {{ i.unit }} · {{ i18n.money(p.amount) }}
+                {{ i18n.t('JOD') }}</small
+              >
             </li>
+          } @empty {
+            <li>{{ i18n.label('No purchase history.') }}</li>
           }
         </ul>
-      </div>
+      }
     </div></ui-dialog
   >
 }

@@ -1,0 +1,162 @@
+<header class="page-heading">
+  <div>
+    <p class="eyebrow">{{ i18n.t('Clinical workspace') }}</p>
+    <h1>{{ i18n.t('Dental laboratories') }}</h1>
+  </div>
+  <div class="actions">
+    @if (view() === 'directory' && store.intake()) {
+      <button class="btn primary large" (click)="adding.set(true)">
+        <ui-icon name="plus" />{{ i18n.t('Add laboratory') }}
+      </button>
+    } @else if (store.clinical()) {
+      <a class="btn primary large" routerLink="/laboratories/orders/new"
+        ><ui-icon name="plus" />{{ i18n.t('New laboratory order') }}</a
+      >
+    }
+  </div>
+</header>
+<nav class="tabs" [attr.aria-label]="i18n.t('Dental laboratories')">
+  <a
+    class="tab-button"
+    routerLink="/laboratories"
+    [attr.aria-current]="view() !== 'directory' ? 'page' : null"
+    >{{ i18n.t('Laboratory orders') }}</a
+  >
+  <a
+    class="tab-button"
+    routerLink="/laboratories"
+    [queryParams]="{ view: 'directory' }"
+    [attr.aria-current]="view() === 'directory' ? 'page' : null"
+    >{{ i18n.t('Laboratory directory') }}</a
+  >
+</nav>
+@if (view() === 'directory') {
+  <div class="filters">
+    <div class="searchbox">
+      <ui-icon name="search" />
+      <input
+        [attr.aria-label]="i18n.t('Search laboratories')"
+        [placeholder]="i18n.t('Search laboratories')"
+        [ngModel]="directoryQuery()"
+        (ngModelChange)="directoryQuery.set($event)"
+      />
+    </div>
+  </div>
+  <div class="two-col">
+    @for (item of directory(); track item.lab.id) {
+      <article class="panel pad lab-card">
+        <div class="lab-card-title">
+          <span class="lab-icon"><ui-icon name="laboratory" /></span>
+          <div>
+            <h2>
+              <a class="row-link" [routerLink]="['/laboratories/directory', item.lab.id]"
+                ><bdi>{{ item.lab.name }}</bdi></a
+              >
+            </h2>
+            <small
+              ><bdi>{{ item.lab.contact || item.lab.id }}</bdi></small
+            >
+          </div>
+        </div>
+        <ul class="services">
+          @for (s of item.lab.services; track s) {
+            <li>{{ i18n.label(s) }}</li>
+          }
+        </ul>
+        @if (item.lab.phone) {
+          <p class="inline">
+            <ui-icon name="phone" /><bdi dir="ltr">{{ item.lab.phone }}</bdi>
+          </p>
+        }
+        @if (item.lab.email) {
+          <p class="inline">
+            <ui-icon name="mail" /><bdi>{{ item.lab.email }}</bdi>
+          </p>
+        }
+        <div class="ledger-line">
+          <span>{{ i18n.t('Laboratory orders') }}</span><strong>{{
+            i18n.number(item.count)
+          }}</strong>
+        </div>
+        @if (store.finance()) {
+          <div class="ledger-line">
+            <span>{{ i18n.t('Amount due') }}</span><strong
+              >{{ i18n.money(item.balance) }} {{ i18n.t('JOD') }}</strong
+            >
+          </div>
+        }
+      </article>
+    } @empty {
+      <p class="panel empty">{{ i18n.t('No matching laboratories.') }}</p>
+    }
+  </div>
+} @else {
+  <section class="metrics" [attr.aria-label]="i18n.t('Laboratory orders')">
+    @for (metric of metrics(); track metric.key) {
+      <button
+        type="button"
+        class="metric"
+        [attr.aria-pressed]="filter() === metric.key"
+        (click)="setFilter(filter() === metric.key ? '' : metric.key)"
+      >
+        <span class="metric-label"><ui-icon [name]="metric.icon" />{{ i18n.t(metric.label) }}</span>
+        <span class="metric-value">{{ i18n.number(metric.count) }}</span>
+      </button>
+    }
+  </section>
+  <section class="panel">
+    <div class="panel-head">
+      <h2>{{ i18n.t('Order register') }}</h2>
+      @if (store.finance()) {
+        <a class="icon-link" routerLink="/reports" [queryParams]="{ report: 'laboratory' }"
+          ><ui-icon name="chart" />{{ i18n.t('Laboratory expense report') }}</a
+        >
+      }
+    </div>
+    <div class="filters register-filters">
+      <div class="searchbox">
+        <ui-icon name="search" /><input
+          [attr.aria-label]="i18n.t('Search laboratory orders')"
+          [placeholder]="i18n.t('Order, patient or laboratory')"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+        />
+      </div>
+      <select
+        [attr.aria-label]="i18n.t('Laboratory')"
+        [ngModel]="laboratory()"
+        (ngModelChange)="laboratory.set($event)"
+      >
+        <option value="">{{ i18n.t('All laboratories') }}</option>
+        @for (l of store.data().laboratories; track l.id) {
+          <option [value]="l.id">{{ l.name }}</option>
+        }
+      </select>
+      <select
+        [attr.aria-label]="i18n.t('Order status')"
+        [ngModel]="status()"
+        (ngModelChange)="status.set($event)"
+      >
+        <option value="">{{ i18n.t('All statuses') }}</option>
+        @for (s of statuses; track s) {
+          <option [value]="s">{{ i18n.label(s) }}</option>
+        }
+      </select>
+      <select
+        [attr.aria-label]="i18n.t('Order follow-up')"
+        [ngModel]="filter() || ''"
+        (ngModelChange)="setFilter($event)"
+      >
+        <option value="">{{ i18n.t('All orders') }}</option>
+        <option value="follow-up">{{ i18n.t('Needs follow-up') }}</option>
+        @for (m of counters; track m.key) {
+          <option [value]="m.key">{{ i18n.t(m.label) }}</option>
+        }
+      </select>
+    </div>
+    <lab-order-table [orders]="list()" />
+  </section>
+}
+@if (adding() && store.intake()) {
+  <lab-editor (dismissed)="adding.set(false)" (saved)="saved($event)" />
+}

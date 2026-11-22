@@ -1,0 +1,80 @@
+.tabs .tab-button {
+  text-decoration: none;
+}
+.tabs [aria-current='page'] {
+  color: var(--blue);
+  border-color: var(--blue);
+}
+.metrics .metric {
+  background: transparent;
+  border: 0;
+  text-align: start;
+}
+.metrics .metric + .metric {
+  border-inline-start: 1px solid var(--line);
+}
+.metrics .metric:hover,
+.metrics .metric[aria-pressed='true'] {
+  background: var(--blue-wash);
+}
+.metric-value {
+  display: block;
+}
+.register-filters {
+  padding-inline: clamp(17px, 1.7vw, 26px);
+}
+.register-filters .searchbox {
+  flex: 1 1 185px;
+}
+.lab-card {
+  overflow-wrap: anywhere;
+}
+.lab-card-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.lab-card-title h2 {
+  font-size: 1.32rem;
+}
+.lab-icon {
+  display: grid;
+  place-items: center;
+  background: var(--blue-wash);
+  color: var(--blue);
+  border-radius: 10px;
+  width: 45px;
+  height: 45px;
+  flex: none;
+}
+.lab-card .services {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.services li {
+  background: var(--canvas);
+  color: var(--navy);
+  border: 1px solid var(--soft-line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.84rem;
+}
+.lab-card .inline {
+  margin-block: 6px;
+  color: var(--muted);
+}
+@media (max-width: 650px) {
+  .register-filters select {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .metrics .metric:nth-child(3) {
+    border-inline-start: 0;
+  }
+  .metrics .metric:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+}

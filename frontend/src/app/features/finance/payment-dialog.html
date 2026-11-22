@@ -1,0 +1,81 @@
+<ui-dialog [heading]="i18n.label(title())" (dismissed)="!busy() && dismissed.emit()">
+  <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
+    <fieldset class="posting-fields" [disabled]="reviewing()">
+      <label
+        >{{
+          i18n.label(
+            kind() === 'supplier' ? 'Supplier' : kind() === 'doctor' ? 'Dentist' : 'Expense'
+          )
+        }}<select formControlName="owner" (change)="form.controls.invoice.setValue('')" required>
+          <option value="">{{ i18n.label('Select an account') }}</option>
+          @if (kind() === 'supplier') {
+            @for (s of suppliers(); track s.id) {
+              <option [value]="s.id">{{ s.name }}</option>
+            }
+          }
+          @if (kind() === 'doctor') {
+            @for (d of doctors(); track d.id) {
+              <option [value]="d.id">{{ d.name }}</option>
+            }
+          }
+          @if (kind() === 'expense') {
+            @for (e of expenses(); track e.id) {
+              <option [value]="e.id">{{ i18n.label(e.description) }} · {{ ref(e.id) }}</option>
+            }
+          }
+        </select></label
+      >
+      @if (kind() === 'supplier') {
+        <label
+          >{{ i18n.label('Related invoice')
+          }}<select required formControlName="invoice">
+            <option value="">{{ i18n.label('Select invoice') }}</option>
+            @for (p of invoices(); track p.id) {
+              <option [value]="p.id">{{ p.number }}</option>
+            }
+          </select></label
+        >
+      }
+      <div class="ledger-line">
+        <strong>{{ i18n.label('Outstanding balance') }}</strong><bdi>{{ money(balance()) }}</bdi>
+      </div>
+      <div class="form-grid">
+        <label
+          >{{ i18n.label('Amount (JOD)')
+          }}<input
+            type="number"
+            min=".001"
+            step=".001"
+            [max]="balance() / 1000"
+            formControlName="amount"
+            required
+        /></label>
+        <label
+          >{{ i18n.label('Payment date')
+          }}<input type="date" [max]="store.today()" formControlName="date" required
+        /></label>
+        <label
+          >{{ i18n.label('Payment method')
+          }}<select formControlName="method">
+            @for (m of methods; track m) {
+              <option [value]="m">{{ i18n.label(m) }}</option>
+            }
+          </select></label
+        >
+        <label
+          >{{ i18n.label('Reference number') }}<input formControlName="reference" maxlength="80"
+        /></label>
+      </div>
+      <label
+        >{{ i18n.label('Notes')
+        }}<textarea dir="auto" formControlName="notes" maxlength="1000"></textarea>
+      </label>
+    </fieldset>
+    <posting-actions
+      [busy]="busy()"
+      [reviewing]="reviewing()"
+      [error]="error()"
+      confirm="Confirm payment"
+      (back)="reviewing() ? reviewing.set(false) : dismissed.emit()"
+    /></form
+></ui-dialog>

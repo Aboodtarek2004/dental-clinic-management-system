@@ -9,6 +9,9 @@
   gap: 12px;
   margin-bottom: clamp(16px, 1.1vw, 21px);
 }
+.deliveries {
+  margin-top: clamp(14px, 1.25vw, 23px);
+}
 .welcome h1 {
   font-size: clamp(1.48rem, 1.95vw, 2.15rem);
   letter-spacing: -0.045em;

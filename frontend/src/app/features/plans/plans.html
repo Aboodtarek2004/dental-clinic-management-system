@@ -74,93 +74,146 @@
   />
 }
 @if (plan(); as p) {
-  <ui-dialog [heading]="p.title" [wide]="true" (dismissed)="selected.set('')"
-    ><div class="stack">
-      <p>
-        {{ p.id }} · <strong>{{ store.patientName(p.patientId) }}</strong> ·
-        {{ store.staffName(p.dentistId) }} · {{ i18n.date(p.date) }}
-      </p>
-      <div class="inline">
-        <ui-badge [value]="p.status" /><select
-          class="no-print"
-          [attr.aria-label]="i18n.t('Change plan status')"
-          [ngModel]="p.status"
-          (ngModelChange)="changeStatus($event)"
-        >
-          @for (s of statuses; track s) {
-            <option [value]="s">{{ i18n.label(s) }}</option>
-          }
-        </select>
-      </div>
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ i18n.t('Procedure') }}</th>
-            <th>{{ i18n.t('Tooth') }}</th>
-            <th class="amount">{{ i18n.t('Estimate') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of p.procedures; track $index) {
-            <tr>
-              <td>{{ row.label }}</td>
-              <td>{{ row.tooth ?? '—' }}</td>
-              <td class="amount">{{ i18n.money(row.fee) }} {{ i18n.t('JOD') }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-      <div class="ledger-line">
-        <strong>{{ i18n.t('Estimated total') }}</strong><strong
-          >{{ i18n.money(total(p.procedures)) }} {{ i18n.t('JOD') }}</strong
-        >
-      </div>
-      <div>
-        <h3>{{ i18n.t('Treatment sessions') }}</h3>
-        <ul class="note-list">
-          @for (s of p.sessions; track s.id) {
-            <li>
-              <p dir="auto">{{ s.note }}</p>
-              <small>{{ i18n.date(s.at.slice(0, 10)) }} · {{ s.author }}</small>
-            </li>
-          } @empty {
-            <li class="muted">{{ i18n.t('No sessions recorded.') }}</li>
-          }
-        </ul>
-      </div>
-      <div class="no-print stack">
-        <label class="field"
-          >{{ i18n.t('Session note')
-          }}<textarea
-            dir="auto"
-            maxlength="4000"
-            [ngModel]="note()"
-            (ngModelChange)="note.set($event)"
-          ></textarea>
-        </label>
-        <div>
-          <button class="btn" (click)="addSession()">{{ i18n.t('Add session') }}</button>
+  @if (posting(); as action) {
+    <procedure-posting
+      [plan]="p"
+      [index]="action.index"
+      [next]="action.next"
+      (dismissed)="posting.set(null)"
+    />
+  } @else {
+    <ui-dialog [heading]="p.title" [wide]="true" (dismissed)="selected.set('')"
+      ><div class="stack">
+        <p>
+          {{ p.id }} · <strong>{{ store.patientName(p.patientId) }}</strong> ·
+          {{ store.staffName(p.dentistId) }} · {{ i18n.date(p.date) }}
+        </p>
+        <div class="inline">
+          <ui-badge [value]="p.status" /><select
+            class="no-print"
+            [attr.aria-label]="i18n.t('Change plan status')"
+            [ngModel]="p.status"
+            (ngModelChange)="changeStatus($event)"
+          >
+            @for (s of statuses; track s) {
+              <option [value]="s">{{ i18n.label(s) }}</option>
+            }
+          </select>
         </div>
-      </div>
-      @if (error()) {
-        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
-      }
-      <div class="form-actions">
-        <button class="btn" (click)="print()">
-          <ui-icon name="print" />{{ i18n.t('Print plan / PDF') }}
-        </button>
-        @if (store.finance()) {
-          @if (invoice(); as i) {
-            <a class="btn primary" [routerLink]="['/billing', i.id]">{{
-              i18n.t('View invoice')
-            }}</a>
-          } @else if (p.status !== 'Cancelled') {
-            <a class="btn primary" routerLink="/billing" [queryParams]="{ new: 1, plan: p.id }">{{
-              i18n.t('Create invoice')
-            }}</a>
-          }
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>{{ i18n.t('Procedure') }}</th>
+              <th>{{ i18n.t('Tooth') }}</th>
+              <th>{{ i18n.t('Status') }}</th>
+              <th class="amount">{{ i18n.t('Estimate') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of p.procedures; track $index) {
+              <tr>
+                <td>{{ row.label }}</td>
+                <td>{{ row.tooth ?? '—' }}</td>
+                <td>
+                  <ui-badge [value]="procedureStatus(p, row)" />
+                  @if (p.status !== 'Cancelled' && procedureStatus(p, row) !== 'Cancelled') {
+                    <button class="row-link no-print" (click)="posting.set({ index: $index })">
+                      {{
+                        i18n.label(
+                          procedureStatus(p, row) === 'Completed'
+                            ? 'Review / adjust'
+                            : 'Complete procedure'
+                        )
+                      }}
+                    </button>
+                  }
+                </td>
+                <td class="amount">{{ i18n.money(row.fee) }} {{ i18n.t('JOD') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <div class="ledger-line">
+          <strong>{{ i18n.t('Estimated total') }}</strong><strong
+            >{{ i18n.money(total(p.procedures)) }} {{ i18n.t('JOD') }}</strong
+          >
+        </div>
+        <div>
+          <div class="toolbar">
+            <h3>{{ i18n.t('Laboratory orders') }}</h3>
+            @if (p.status !== 'Cancelled') {
+              <a
+                class="btn"
+                routerLink="/laboratories/orders/new"
+                [queryParams]="{ patient: p.patientId, plan: p.id }"
+                ><ui-icon name="plus" />{{ i18n.t('New laboratory order') }}</a
+              >
+            }
+          </div>
+          <ul class="note-list">
+            @for (o of labOrders(); track o.id) {
+              <li class="inline">
+                <a class="row-link" [routerLink]="['/laboratories/orders', o.id]"
+                  >{{ i18n.label(o.workType) }} · <bdi>{{ o.id }}</bdi></a
+                ><ui-badge class="push" [value]="o.status" />
+              </li>
+            } @empty {
+              <li class="muted">{{ i18n.t('No laboratory orders for this plan.') }}</li>
+            }
+          </ul>
+        </div>
+        <div>
+          <h3>{{ i18n.t('Treatment sessions') }}</h3>
+          <ul class="note-list">
+            @for (s of p.sessions; track s.id) {
+              <li>
+                @if (s.labOrderId) {
+                  <a class="row-link" [routerLink]="['/laboratories/orders', s.labOrderId]"
+                    >{{ i18n.t('Fitted / completed') }} · <bdi>{{ s.labOrderId }}</bdi></a
+                  >
+                }
+                <p dir="auto">{{ s.note }}</p>
+                <small>{{ i18n.date(s.at.slice(0, 10)) }} · {{ s.author }}</small>
+              </li>
+            } @empty {
+              <li class="muted">{{ i18n.t('No sessions recorded.') }}</li>
+            }
+          </ul>
+        </div>
+        <div class="no-print stack">
+          <label class="field"
+            >{{ i18n.t('Session note')
+            }}<textarea
+              dir="auto"
+              maxlength="4000"
+              [ngModel]="note()"
+              (ngModelChange)="note.set($event)"
+            ></textarea>
+          </label>
+          <div>
+            <button class="btn" (click)="addSession()">{{ i18n.t('Add session') }}</button>
+          </div>
+        </div>
+        @if (error()) {
+          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
         }
-      </div>
-    </div></ui-dialog
-  >
+        <div class="form-actions">
+          <button class="btn" (click)="print()">
+            <ui-icon name="print" />{{ i18n.t('Print plan / PDF') }}
+          </button>
+          @if (store.finance()) {
+            @if (invoice(); as i) {
+              <a class="btn primary" [routerLink]="['/billing', i.id]">{{
+                i18n.t('View invoice')
+              }}</a>
+            } @else if (p.status !== 'Cancelled') {
+              <a class="btn primary" routerLink="/billing" [queryParams]="{ new: 1, plan: p.id }">{{
+                i18n.t('Create invoice')
+              }}</a>
+            }
+          }
+        </div>
+      </div></ui-dialog
+    >
+  }
 }

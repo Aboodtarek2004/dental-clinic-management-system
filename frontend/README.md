@@ -1,56 +1,88 @@
 # Frontend developer guide
 
-The app in this directory uses Angular 22 standalone components, Angular Router, TypeScript and signals. For cloning instructions, screenshots and a first-use walkthrough, see the [project README](../README.md) or [الدليل العربي](../README.ar.md).
+Dental Clinic OS is a browser-based Angular 22 application. Start with the [project README](../README.md) to run it. To understand the code, follow a URL to its page component, then follow a user action from the form into the shared clinic state.
 
-## Local commands
+## From a URL to a screen
 
-Run these from `frontend/`. The verified toolchain is Node.js 26.13.0 with npm 11.6.2.
+1. [main.ts](src/main.ts) bootstraps the standalone `App` component. [app.config.ts](src/app/app.config.ts) initializes the language service and provides the router, route input binding and translated page titles.
+2. [app.html](src/app/app.html) renders the desktop sidebar, mobile drawer, header, feedback region and `router-outlet`. [app.ts](src/app/app.ts) uses the active staff profile to build the menu. The shell stays mounted as the user navigates.
+3. [app.routes.ts](src/app/app.routes.ts) maps URLs to standalone pages loaded with `loadComponent()`. Its `permitted` guard checks the first URL segment against the role list in [navigation.ts](src/app/core/navigation.ts). Laboratory order creation and editing have an additional clinical-role guard.
+4. The routed component injects a store and reads Angular signals. A component's `.ts` file handles selection, form state and actions. Its `.html` template binds those values to controls, tables and dialogs. For example, `/inventory/purchases` loads [Purchases](src/app/features/finance/purchases.ts) and its [template](src/app/features/finance/purchases.html).
 
-| Command | Result |
+## Where the code lives
+
+Paths below are relative to `frontend/`.
+
+| Directory | Responsibility | Example |
+| --- | --- | --- |
+| [src/app/features](src/app/features) | Screens grouped by clinic workflow. The route table gives the exact component for each URL. | `operations/inventory.ts` renders materials and stock movements. `finance/purchases.ts` renders purchase invoices under the same Inventory menu. |
+| [src/app/ui](src/app/ui) | Controls used across features, including modal dialogs, badges, patient pickers, the tooth chart and workspace search. | Purchase and treatment forms both use `ui/dialog.ts`. |
+| [src/app/core](src/app/core) | TypeScript models, shared state, domain operations and calculations. | `models.ts` defines `ClinicData`, `accounts.ts` defines the finance records, and `clinic-store.ts` owns the state signal. |
+| [src/app/core/i18n](src/app/core/i18n) | Language selection, message catalogs, layout direction, dates, numbers and currency formatting. | Templates call `i18n.t()` or `i18n.label()`. Stored status values stay stable across language changes. |
+| [src/styles.css](src/styles.css) and [public](public) | Shared typography, appearance variables, tables, form layouts and modal styles. Static assets are served from `public/`. | The shared icon component references symbols in `public/interface.svg`. Feature-specific layouts can have a colocated `.css` file. |
+
+## How shared state works
+
+[ClinicStore](src/app/core/clinic-store.ts) is a root-provided Angular service. It builds fictional records using [seed.ts](src/app/core/seed.ts) and [account-seed.ts](src/app/core/account-seed.ts), then overlays the collections saved in this browser. Pages read the store's read-only `data` signal or derived signals such as `plans`, `lowStock` and `pendingClaims`. A page can keep its search query or open dialog in a local signal.
+
+A write goes through `ClinicStore.mutate(current => next)`. The callback checks the latest records and returns new versions of the affected collections. The store persists those collections together and publishes the new state. Angular `computed()` values then refresh dependent views. Where available, the Web Locks API serializes commits across tabs. A storage event reloads changes made in another tab on the same origin.
+
+```mermaid
+flowchart TD
+    Form["Feature form"] --> Action["AccountStore or LaboratoryStore"]
+    Form --> Clinic["ClinicStore"]
+    Action --> Clinic
+    Clinic --> Snapshot["Browser snapshot"]
+    Clinic --> State["ClinicData signal"]
+    State --> Page["Feature tables"]
+    State --> Totals["Dashboard and report totals"]
+```
+
+## Follow a purchase from form to dashboard
+
+Consider an invoice for ten units at 18 JOD each. The UI exposes three actions because each changes a different part of the clinic's records.
+
+| User action | Code path | Observable result |
+| --- | --- | --- |
+| Create the 180 JOD invoice | [PurchaseDialog](src/app/features/finance/purchase-dialog.ts) collects the supplier and line items with Reactive Forms. [AccountStore.purchase()](src/app/core/account-store.ts) validates and saves the invoice. | The clinic owes 180 JOD, stock stays at its opening quantity, and the receipt status is **Not received**. |
+| Confirm delivery of four units | `AccountStore.receive()` checks the remaining quantity, batch and expiry. [applyMovement()](src/app/core/inventory-accounting.ts) recalculates the quantity and stock value. One commit saves both the receipt and the inventory changes. | On-hand stock increases by four, six units remain to receive, and the payable stays at 180 JOD. |
+| Pay the supplier 100 JOD | [PaymentDialog](src/app/features/finance/payment-dialog.ts) sends a supplier payment target and invoice reference to `AccountStore.pay()`. | The outstanding amount becomes 80 JOD and cash outflows increase by 100 JOD. |
+
+[accounts.ts](src/app/core/accounts.ts) derives receipt status, payment status and balances from the records. [Finance Overview](src/app/features/finance/finance-overview.ts) reads `financialSummary(store.data())`. [Account reports](src/app/core/account-reports.ts) use the same underlying records for the selected period. Monetary fields use integer fils. A form converts 18 JOD to `18000` fils before saving, and the language service formats the display.
+
+## Other workflows and their owners
+
+| Workflow | Start at the screen | Follow the business rule |
+| --- | --- | --- |
+| Appointments and waiting list | [Booking editor](src/app/features/appointments/appointment-editor.ts) | `ClinicStore.saveAppointment()` calls [scheduleError()](src/app/core/scheduling.ts) to check dentist hours and overlaps. A successful booking also removes the linked waiting-list entry. |
+| Dental chart and treatment plans | [Dental chart](src/app/features/patients/dental-chart.ts) and [plan editor](src/app/features/plans/plan-editor.ts) | The chart passes the patient ID and FDI tooth number to the plan editor. [dentition.ts](src/app/core/dentition.ts) contains tooth definitions and FDI validation. |
+| Patient billing and insurance | [Billing](src/app/features/billing/billing.ts) and [insurance](src/app/features/operations/insurance.ts) | [finance.ts](src/app/core/finance.ts) calculates invoice totals, payer balances and payment limits. `ClinicStore.recordPayment()` records patient and insurer receipts. |
+| Doctor compensation | [Staff](src/app/features/operations/staff.ts), [procedure completion](src/app/features/plans/procedure-posting.ts) and [doctor accounts](src/app/features/finance/doctors.ts) | [doctor-accounting.ts](src/app/core/doctor-accounting.ts) previews the commission, saves the rate used at completion and appends adjustments. A 150 JOD procedure at 30% earns 45 JOD even before the first patient payment. A doctor payout has its own record. |
+| Clinic expenses | [Expenses](src/app/features/finance/expenses.ts) | `AccountStore.expense()` records a bill. `AccountStore.pay()` records each partial or full payment against it. |
+| Dental laboratories | [Laboratory screens](src/app/features/laboratories) | [LaboratoryStore](src/app/core/laboratory-store.ts) handles order transitions, cost changes and lab payments. [laboratory.ts](src/app/core/laboratory.ts) derives deadlines and period activity. |
+
+## Browser storage and future API integration
+
+| Storage | Contents |
 | --- | --- |
-| `npm ci` | Installs the dependency versions in `package-lock.json` |
-| `npm start` | Starts the local app at `http://127.0.0.1:4201` with live reload |
-| `npm start -- --port 4202` | Starts a second instance if port 4201 is occupied |
-| `npm test` | Runs the Angular unit-test builder with Vitest for local development |
-| `npm test -- --watch=false` | Runs the suite once and returns an exit code |
-| `npm run build` | Compiles the production app to `dist/dental-clinic/browser/` |
+| Local storage, `dental-clinic-os.v1` | Versioned snapshot containing the seed date and changed clinic collections. |
+| Session storage, `dental-profile` | Selected demo employee for the current tab. |
+| Local storage, `dental-clinic.language` and `dental-clinic.appearance.<staff-id>` | Browser language preference and each profile's appearance. |
+| IndexedDB, `dental-clinic-files`, object store `files` | Patient files and laboratory attachment blobs. [attachments.ts](src/app/core/attachments.ts) manages the database. Laboratory records hold attachment IDs. |
 
-## Find the right code
+For an ASP.NET Core API integration, start at the write operations in `ClinicStore`, `AccountStore` and `LaboratoryStore`. A few feature components also call `ClinicStore.mutate()` directly, including stock movements, staff edits and procedure posting. Those callbacks identify the other operations a future API will need. The API would validate access and perform each multi-record write transactionally. Components could continue reading the same signal-based view of the returned records.
 
-| Work area | Start here |
-| --- | --- |
-| App shell, navigation and profile switching | [App component](src/app/app.ts), [routes and guards](src/app/app.routes.ts), [navigation by role](src/app/core/navigation.ts) |
-| Dashboard and revenue charts | [Overview](src/app/features/overview/overview.ts), [payment series](src/app/features/overview/revenue-series.ts) |
-| Calendar, waiting list and booking | [Appointment screens](src/app/features/appointments), [scheduling rules](src/app/core/scheduling.ts) |
-| Patient records and files | [Patient record](src/app/features/patients/patient-record.ts), [dental chart](src/app/features/patients/dental-chart.ts), [file storage](src/app/features/patients/files.ts) |
-| Treatment, invoicing and clinic operations | [Plans](src/app/features/plans), [billing](src/app/features/billing), [insurance, inventory, reports and staff](src/app/features/operations) |
-| State, demo records and ledger calculations | [Models](src/app/core/models.ts), [ClinicStore](src/app/core/clinic-store.ts), [seed data](src/app/core/seed.ts), [financial calculations](src/app/core/finance.ts) |
-| Shared controls, language and appearance | [UI components](src/app/ui), [language service](src/app/core/i18n/language.ts), [Arabic messages](src/app/core/i18n/arabic.ts), [appearance service](src/app/core/appearance.ts), [styles](src/styles.css) |
+## Making and checking a change
 
-## Trace a change through the app
+For a new report, start with the period calculations in [account-reports.ts](src/app/core/account-reports.ts), then wire the result into the [reports screen](src/app/features/operations/reports.ts). For a new page, register its lazy route in `app.routes.ts`, update the appropriate navigation entries, and reuse shared controls and language keys.
 
-**Appointments.** The calendar is at `/appointments`. The booking editor submits through `ClinicStore.saveAppointment()`. The store validates dentist working hours and overlaps for both dentist and patient before committing. A waiting-list entry is removed as part of a successful booking. Use local calendar dates in `YYYY-MM-DD` format and 24-hour start times. The [store tests](src/app/core/clinic-store.spec.ts) cover conflicts, adjoining slots and waiting-list behavior.
+Tests live next to the code they exercise. [Account store tests](src/app/core/account-store.spec.ts) cover posting rules, retry behavior and balances. [Finance page tests](src/app/features/finance/account-pages.spec.ts) exercise routed components, real forms and confirmation actions. [Language tests](src/app/core/i18n/language.spec.ts) cover locale changes and chart orientation.
 
-**Dental chart and plans.** The sidebar patient picker opens `/patients/:id?section=chart`. In the interactive two-dimensional chart, each finding belongs to a patient and an FDI tooth number. **Plan procedure** passes the same identifiers into the plan editor. The chart keeps its anatomical orientation in both languages. See the [dental-chart tests](src/app/features/patients/dental-chart.spec.ts) and [language tests](src/app/core/i18n/language.spec.ts).
+Run the checks from `frontend/`.
 
-**Billing.** Monetary values in the model are integer fils, with 1,000 fils per Jordanian dinar. Convert at form and display boundaries. Use `balances()` to calculate patient and insurer balances. `ClinicStore.recordPayment()` accepts a request ID so retries can preserve a single receipt. Dashboard revenue and reports read recorded payments. Insurer approval affects the payable claim amount, and recording the insurer’s payment contributes to receipts. The [dashboard series tests](src/app/features/overview/revenue-series.spec.ts) cover receipt order and date-range totals.
+```sh
+npm test -- --watch=false
+npm run build
+```
 
-## Browser data and integration points
-
-| Location | Contents and lifetime |
-| --- | --- |
-| Local storage, `dental-clinic-os.v1` | Saved seed date and changed record collections for this web origin. Other open tabs on the same origin can receive record updates. |
-| Session storage, `dental-profile` | Selected demo employee for the tab’s session |
-| Local storage, `dental-clinic.language` | Language preference across staff profiles in this browser |
-| Local storage, `dental-clinic.appearance.<staff-id>` | Classic blue or Ice blue for one staff profile on this browser |
-| IndexedDB, `dental-clinic-files`, store `files` | Attachment blobs and metadata indexed by patient ID |
-
-A fresh browser profile gives a teammate a separate set of fictional records. The dashboard date can be changed to inspect earlier payments or appointments. Patient balances and stock alerts represent the current saved state.
-
-For a shared clinic deployment, an API would own authentication, per-record authorization, durable storage and payment transactions. The main integration points are the store’s read/write methods and the attachment functions in `files.ts`. Booking conflicts, idempotent payment retries and claim updates also need server-side enforcement across staff sessions.
-
-## Extend the interface
-
-- Add a lazily loaded screen in [app.routes.ts](src/app/app.routes.ts). Add its permitted roles to [navigation.ts](src/app/core/navigation.ts). The route guard reads that same list.
-- Add the English message key and its Arabic translation in [arabic.ts](src/app/core/i18n/arabic.ts). Render fixed labels with `i18n.t()` and use the language service to format numbers, dates and currency. Keep identifiers, saved enum values and user-entered notes stable when switching languages.
-- Use CSS logical properties for spacing and alignment. Define reusable appearance colors in [styles.css](src/styles.css). Large features load on navigation, the Arabic catalog loads on demand, and the Excel writer loads on export. The production size budgets are in [angular.json](angular.json).
+The build checks TypeScript and Angular templates and writes the browser bundle to `dist/dental-clinic/browser/`. Build and serve settings live in [angular.json](angular.json).

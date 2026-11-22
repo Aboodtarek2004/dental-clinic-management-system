@@ -1,0 +1,117 @@
+<ui-dialog [heading]="i18n.t(labels[action()])" (dismissed)="!busy() && dismissed.emit()">
+  <form #editor="ngForm" (ngSubmit)="save()">
+    <p class="muted">
+      <bdi>{{ initial.id }}</bdi> · <bdi>{{ store.patientName(initial.patientId) }}</bdi>
+    </p>
+    @switch (action()) {
+      @case ('status') {
+        <p>
+          {{ i18n.t('Current status') }} · <strong>{{ i18n.label(initial.status) }}</strong>
+        </p>
+        <label
+          >{{ i18n.t('New status')
+          }}<select name="status" required [(ngModel)]="status">
+            @for (s of statuses; track s) {
+              <option [value]="s">{{ i18n.label(s) }}</option>
+            }
+          </select></label
+        >
+        @if (status === 'Delivered to clinic') {
+          <label
+            >{{ i18n.t('Actual delivery date')
+            }}<input
+              name="delivery"
+              type="date"
+              required
+              [min]="initial.createdDate"
+              [max]="store.today()"
+              [(ngModel)]="date"
+          /></label>
+        }
+        <label
+          >{{
+            i18n.t(status === 'Revision required' ? 'Revision or remake details' : 'Status note')
+          }}
+          <textarea
+            name="note"
+            dir="auto"
+            maxlength="4000"
+            [required]="status === 'Revision required'"
+            [(ngModel)]="note"
+          ></textarea>
+        </label>
+      }
+      @case ('due') {
+        <label
+          >{{ i18n.t('Expected delivery')
+          }}<input name="due" type="date" [min]="initial.createdDate" required [(ngModel)]="date"
+        /></label>
+      }
+      @case ('cost') {
+        <label
+          >{{ i18n.t('Laboratory cost (JOD)')
+          }}<input name="cost" type="number" required min="0" step="0.001" [(ngModel)]="amount"
+        /></label>
+      }
+      @case ('payment') {
+        <p class="ledger-line">
+          <strong>{{ i18n.t('Amount due') }}</strong><strong
+            >{{ i18n.number(balance) }} {{ i18n.t('JOD') }}</strong
+          >
+        </p>
+        <label
+          >{{ i18n.t('Payment amount (JOD)')
+          }}<input
+            name="amount"
+            type="number"
+            required
+            min="0.001"
+            step="0.001"
+            [max]="balance"
+            [(ngModel)]="amount"
+        /></label>
+        <label
+          >{{ i18n.t('Payment date')
+          }}<input
+            name="date"
+            type="date"
+            required
+            [min]="initial.createdDate"
+            [max]="store.today()"
+            [(ngModel)]="date"
+        /></label>
+        <label
+          >{{ i18n.t('Payment method')
+          }}<select name="method" [(ngModel)]="method">
+            @for (m of ['Bank transfer', 'Cash', 'Card']; track m) {
+              <option [value]="m">{{ i18n.label(m) }}</option>
+            }
+          </select></label
+        >
+      }
+      @case ('note') {
+        <label
+          >{{ i18n.t('Order note')
+          }}<textarea name="note" dir="auto" maxlength="4000" [(ngModel)]="note"></textarea>
+        </label>
+        <lab-files [editable]="true" [(pending)]="pending" />
+      }
+    }
+    @if (error()) {
+      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" [disabled]="busy()" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}
+      </button>
+      <button
+        class="btn primary"
+        [disabled]="
+          editor.invalid || busy() || (action() === 'note' && !note.trim() && !pending().length)
+        "
+      >
+        {{ i18n.t('Save changes') }}
+      </button>
+    </div>
+  </form>
+</ui-dialog>

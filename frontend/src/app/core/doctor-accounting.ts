@@ -1,0 +1,107 @@
+import { commission, DoctorEarning, procedureRef, rateOn, sumAmount } from './accounts';
+import { newId } from './date';
+import { ClinicData, Plan, PlanStatus, Procedure } from './models';
+
+export const procedureStatus = (p: Plan, row: Procedure) =>
+  row.status ?? (p.status === 'Completed' || p.status === 'Cancelled' ? p.status : 'Planned');
+export interface ProcedureChange {
+  index: number;
+  status: 'Planned' | 'Completed' | 'Cancelled';
+  value: number;
+}
+export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange, date: string) {
+  const row = p.procedures[change.index];
+  if (!row || !Number.isSafeInteger(change.value) || change.value < 0)
+    throw new Error('Enter a valid finalized value.');
+  const id = row.id ?? procedureRef(p.id, change.index);
+  const entries = s.earnings.filter((e) => e.procedureId === id);
+  const prior = entries.find((e) => e.kind === 'Completion');
+  const rate =
+    prior?.rate ??
+    rateOn(s, p.dentistId, procedureStatus(p, row) === 'Completed' ? p.date : date)?.percent;
+  if (change.status === 'Completed' && rate === undefined)
+    throw new Error('Set a commission rate effective on the treatment date in Staff.');
+  const value = change.status === 'Completed' ? change.value : 0;
+  const amount = commission(value, rate ?? 0) - sumAmount(entries);
+  const valueChange = value - entries.reduce((n, e) => n + (e.valueChange ?? e.value), 0);
+  const changed = procedureStatus(p, row) !== change.status || row.fee !== change.value;
+  const post = prior
+    ? changed && (valueChange !== 0 || amount !== 0 || change.status !== procedureStatus(p, row))
+    : change.status === 'Completed' || (procedureStatus(p, row) === 'Completed' && changed);
+  const adjust = Boolean(
+    (prior && changed) || (procedureStatus(p, row) === 'Completed' && changed),
+  );
+  return {
+    id,
+    label: row.label,
+    rate: rate ?? 0,
+    amount,
+    value,
+    valueChange,
+    post,
+    adjust,
+    prior: sumAmount(entries),
+    doctorId: prior?.doctorId ?? p.dentistId,
+  };
+}
+export function postProcedures(
+  s: ClinicData,
+  planId: string,
+  changes: ProcedureChange[],
+  date: string,
+  reason: string,
+  expected: string,
+  planStatus?: PlanStatus,
+): ClinicData {
+  const p = s.plans.find((x) => x.id === planId);
+  if (!p) throw new Error('Treatment plan unavailable.');
+  if (new Set(changes.map((c) => c.index)).size !== changes.length)
+    throw new Error('The treatment changed. Reopen the preview.');
+  const quotes = changes.map((c) => quoteProcedure(s, p, c, date));
+  if (expected !== JSON.stringify([p.status, p.procedures, quotes]))
+    throw new Error('The treatment changed. Reopen the preview.');
+  if (quotes.some((q) => q.adjust) && !reason.trim())
+    throw new Error('Enter a reason for the adjustment.');
+  const procedures = p.procedures.map((row) => ({ ...row, status: procedureStatus(p, row) }));
+  const entries: DoctorEarning[] = [];
+  changes.forEach((change, i) => {
+    const q = quotes[i];
+    procedures[change.index] = {
+      ...procedures[change.index],
+      id: q.id,
+      status: change.status,
+      fee: change.value,
+    };
+    if (q.post)
+      entries.push({
+        id: newId(),
+        procedureId: q.id,
+        planId,
+        doctorId: q.doctorId,
+        label: q.label,
+        date,
+        rate: q.rate,
+        value: q.value,
+        valueChange: q.valueChange,
+        amount: q.amount,
+        kind:
+          (q.adjust && change.status !== 'Completed') ||
+          s.earnings.some((e) => e.procedureId === q.id && e.kind === 'Completion')
+            ? 'Adjustment'
+            : 'Completion',
+        reason: reason.trim(),
+      });
+  });
+  const status =
+    planStatus ??
+    (procedures.every((r) => r.status === 'Cancelled')
+      ? 'Cancelled'
+      : procedures.every((r) => r.status !== 'Planned')
+        ? 'Completed'
+        : 'In Progress');
+  return {
+    ...s,
+    earnings: [...entries, ...s.earnings],
+    plans: s.plans.map((row) => (row.id === p.id ? { ...p, procedures, status } : row)),
+  };
+}

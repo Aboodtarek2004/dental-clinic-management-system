@@ -1,0 +1,52 @@
+@if (editable()) {
+  <div class="file-options">
+    @if (!directory()) {
+      <label class="field"
+        >{{ i18n.t('Attachment type') }}
+        <select
+          [ngModelOptions]="{ standalone: true }"
+          [ngModel]="category()"
+          (ngModelChange)="category.set($event)"
+        >
+          @for (kind of types; track kind) {
+            <option [value]="kind">{{ i18n.label(kind) }}</option>
+          }
+        </select>
+      </label>
+    }
+    <label class="btn"
+      ><ui-icon name="paperclip" />{{ i18n.t('Attach files') }}
+      <input type="file" multiple #picker (change)="pick(picker)" />
+    </label>
+  </div>
+}
+<ul class="note-list">
+  @for (f of files(); track f.id) {
+    <li class="inline">
+      <ui-icon name="file" />
+      <div class="min-zero">
+        <bdi>{{ f.name }}</bdi><small>{{ i18n.label(f.category) }} · {{ i18n.date(f.date) }}</small>
+      </div>
+      <button class="link push no-print" type="button" (click)="download(f)">
+        {{ i18n.t('Download') }}
+      </button>
+    </li>
+  }
+  @for (item of pending(); track item; let index = $index) {
+    <li class="inline">
+      <ui-icon name="paperclip" />
+      <div class="min-zero">
+        <bdi>{{ item.file.name }}</bdi><small>{{ i18n.label(item.category) }}</small>
+      </div>
+      <button class="link push" type="button" (click)="remove(index)">
+        {{ i18n.t('Remove') }}
+      </button>
+    </li>
+  }
+</ul>
+@if (!editable() && !files().length) {
+  <p class="muted">{{ i18n.t('No attachments yet.') }}</p>
+}
+@if (error()) {
+  <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+}

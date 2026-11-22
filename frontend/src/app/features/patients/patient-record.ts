@@ -12,15 +12,29 @@ import { Dialog } from '../../ui/dialog';
 import { DentalChart } from './dental-chart';
 import { PatientFiles } from './files';
 import { PatientEditor } from './patient-editor';
+import { LabOrderTable } from '../laboratories/lab-order-table';
+import { LabFiles } from '../laboratories/lab-files';
 const recordSections: Record<string, string> = {
   overview: 'Overview',
   chart: 'Dental chart',
   plans: 'Treatment plans',
+  laboratories: 'Laboratory orders',
   files: 'Files',
 };
 @Component({
   selector: 'app-patient-record',
-  imports: [FormsModule, RouterLink, Badge, Icon, Dialog, PatientEditor, DentalChart, PatientFiles],
+  imports: [
+    FormsModule,
+    RouterLink,
+    Badge,
+    Icon,
+    Dialog,
+    PatientEditor,
+    DentalChart,
+    PatientFiles,
+    LabOrderTable,
+    LabFiles,
+  ],
   templateUrl: './patient-record.html',
 })
 export class PatientRecord {
@@ -45,7 +59,7 @@ export class PatientRecord {
   readonly note = signal('');
   readonly error = signal('');
   readonly tabs = computed(() =>
-    this.store.clinical() ? ['Overview', 'Dental chart', 'Treatment plans', 'Files'] : ['Overview'],
+    this.store.clinical() ? Object.values(recordSections) : ['Overview'],
   );
   readonly visits = computed(() =>
     this.store
@@ -54,6 +68,10 @@ export class PatientRecord {
       .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start)),
   );
   readonly plans = computed(() => this.store.plans().filter((p) => p.patientId === this.id()));
+  readonly labOrders = computed(() =>
+    this.store.labOrders().filter((o) => o.patientId === this.id()),
+  );
+  readonly ordersWithFiles = computed(() => this.labOrders().filter((o) => o.attachments.length));
   readonly invoices = computed(() =>
     this.store.data().invoices.filter((i) => i.patientId === this.id()),
   );
@@ -65,6 +83,18 @@ export class PatientRecord {
       note: this.store.staffName(v.dentistId),
     }));
     if (this.store.clinical()) {
+      for (const order of this.labOrders()) {
+        for (const event of order.history.filter((item) => item.action === 'Fitted / completed')) {
+          result.push({
+            id: event.id,
+            at: event.at,
+            title: this.i18n.label(order.workType) + ' · ' + this.i18n.label(event.action),
+            note: [order.id, order.planId, order.teeth.join(', '), event.author, event.note]
+              .filter(Boolean)
+              .join(' · '),
+          });
+        }
+      }
       for (const n of this.store.data().notes.filter((n) => n.patientId === this.id()))
         result.push({
           id: n.id,

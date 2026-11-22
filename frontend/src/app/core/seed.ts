@@ -1,5 +1,6 @@
 import { Appointment, Claim, ClinicData, Invoice, Patient, Staff, StockItem } from './models';
 import { shiftDay } from './date';
+import { demoAccounts } from './account-seed';
 
 const given =
   'Maya Sami Noor Rami Hala Yara Adam Dana Zaid Tala Leen Omar Dina Farah Karim Lara Lina Ruba Nadia Samir Hasan Hani Mariam Jana Sara Rawan Yasmin Nour Layla Nabil Rania Jude Tareq Amir Aya Mira Fadi Dalia'.split(
@@ -182,12 +183,77 @@ export function createDemo(today: string): ClinicData {
     }),
   );
   return {
+    ...demoAccounts(today),
     patients,
     staff,
     appointments,
     inventory,
     invoices,
     claims,
+    laboratories: [
+      {
+        id: 'LAB-0001',
+        name: 'Petra Dental Studio',
+        contact: 'Rana Khalil',
+        phone: '+962 6 000 0201',
+        email: 'cases@petra.example',
+        address: 'Amman',
+        services: ['Dental crown', 'Dental bridge', 'Implant crown', 'Custom abutment', 'Veneer'],
+        notes: '',
+        attachments: [],
+      },
+      {
+        id: 'LAB-0002',
+        name: 'Atlas Digital Dental Lab',
+        contact: 'Tariq Ali',
+        phone: '+962 6 000 0202',
+        email: 'orders@atlas.example',
+        address: 'Amman',
+        services: ['Denture', 'Orthodontic appliance', 'Surgical guide', 'Implant crown'],
+        notes: '',
+        attachments: [],
+      },
+    ],
+    labOrders: [
+      {
+        id: 'LO-0100',
+        laboratoryId: 'LAB-0001',
+        patientId: patients[1].id,
+        planId: 'PL-0103',
+        workType: 'Dental crown',
+        teeth: [26],
+        material: 'Zirconia',
+        shade: 'A2',
+        quantity: 1,
+        implant: '',
+        instructions: '',
+        createdDate: shiftDay(today, -3),
+        dueDate: shiftDay(today, 1),
+        deliveredDate: '',
+        status: 'In Progress',
+        cost: 65000,
+        attachments: [],
+        history: (['Draft', 'Sent to laboratory', 'Accepted', 'In Progress'] as const).map(
+          (action, i) => ({
+            id: 'LH-demo-' + i,
+            action,
+            at: new Date(shiftDay(today, -3 + i) + 'T08:00:00').toISOString(),
+            author: staff[2].name,
+            note: '',
+            ...(i === 0 ? { costChange: 65000 } : {}),
+          }),
+        ),
+        payments: [
+          {
+            id: 'LP-demo-1',
+            date: shiftDay(today, -1),
+            amount: 20000,
+            method: 'Bank transfer',
+            author: staff[0].name,
+          },
+        ],
+      },
+    ],
     providers: [
       {
         id: 'horizon',

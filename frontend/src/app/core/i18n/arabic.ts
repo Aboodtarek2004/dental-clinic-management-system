@@ -1,4 +1,9 @@
+import { laboratoryArabic } from './laboratory-ar';
+import { accountArabic } from './accounts-ar';
+
 export const arabic = {
+  ...accountArabic,
+  ...laboratoryArabic,
   Dashboard: 'لوحة العيادة',
   Appearance: 'المظهر',
   'Workspace appearance': 'مظهر التطبيق',

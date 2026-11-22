@@ -5,9 +5,12 @@ import { createDemo } from './seed';
 import { balances, paymentLimit, subtotal } from './finance';
 import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
+import { visibleLabOrders } from './laboratory';
+import { procedureRef } from './accounts';
 
 const storageKey = 'dental-clinic-os.v1';
 interface Snapshot {
+  version?: number;
   anchor: string;
   changes: Partial<ClinicData>;
 }
@@ -21,6 +24,21 @@ function readSnapshot(raw: string | null): Snapshot {
     typeof value.changes !== 'object'
   )
     throw new Error('Invalid workspace data.');
+  // Existing workspaces start with an empty supplier ledger. Only a fresh demo includes a sample order.
+  if (!value.version && !value.changes.labOrders) value.changes.labOrders = [];
+  if ((value.version ?? 1) < 3) {
+    // Historical workspaces have no evidence of these demo purchases, payouts or commissions.
+    value.changes = {
+      purchases: [],
+      supplierPayments: [],
+      expenses: [],
+      expensePayments: [],
+      earnings: [],
+      doctorPayments: [],
+      receipts: [],
+      ...value.changes,
+    };
+  }
   return value;
 }
 
@@ -74,6 +92,12 @@ export class ClinicStore {
     this.role() === 'Dentist'
       ? this.data().plans.filter((p) => p.dentistId === this.profile().id)
       : this.data().plans,
+  );
+  readonly labOrders = computed(() =>
+    visibleLabOrders(this.data().labOrders, this.data().plans, this.role(), this.profile().id),
+  );
+  readonly laboratoryMap = computed(
+    () => new Map(this.data().laboratories.map((lab) => [lab.id, lab])),
   );
   readonly patients = computed(() => {
     if (this.role() !== 'Dentist') return this.data().patients;
@@ -162,7 +186,7 @@ export class ClinicStore {
     for (const key of Object.keys(next) as (keyof ClinicData)[]) {
       if (next[key] !== current[key]) Object.assign(changes, { [key]: next[key] });
     }
-    const snapshot = { anchor: latest.anchor, changes };
+    const snapshot = { version: 3, anchor: latest.anchor, changes };
     try {
       const serialized = JSON.stringify(snapshot);
       localStorage.setItem(storageKey, serialized);
@@ -216,7 +240,33 @@ export class ClinicStore {
     let id = plan.id;
     await this.mutate((s) => {
       id ||= nextId('PL-', s.plans, 100);
-      return { ...s, plans: [{ ...plan, id }, ...s.plans.filter((p) => p.id !== id)] };
+      const previous = s.plans.find((p) => p.id === id);
+      const identify = (rows: Plan['procedures']) =>
+        rows.map((row, index) => ({ ...row, id: row.id ?? procedureRef(id, index) }));
+      const procedures = identify(plan.procedures);
+      const previousRows = identify(previous?.procedures ?? []);
+      const introducingCompletion = procedures.some(
+        (row) =>
+          row.status === 'Completed' &&
+          !previousRows.some(
+            (old) =>
+              old.id === row.id && (old.status === 'Completed' || previous?.status === 'Completed'),
+          ),
+      );
+      const protectedPlan =
+        previous && (previous.status === 'Completed' || s.earnings.some((e) => e.planId === id));
+      if (
+        introducingCompletion ||
+        (plan.status === 'Completed' && previous?.status !== 'Completed') ||
+        (protectedPlan &&
+          (plan.status !== previous.status ||
+            plan.dentistId !== previous.dentistId ||
+            plan.patientId !== previous.patientId ||
+            JSON.stringify(procedures) !== JSON.stringify(previousRows)))
+      ) {
+        throw new Error('Review the treatment earnings before changing this plan.');
+      }
+      return { ...s, plans: [{ ...plan, procedures, id }, ...s.plans.filter((p) => p.id !== id)] };
     });
     return id;
   }

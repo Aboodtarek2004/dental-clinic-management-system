@@ -50,7 +50,11 @@ export class InvoiceEditor implements OnInit {
   choosePlan(id: string): void {
     const p = this.available().find((row) => row.id === id);
     this.plan.set(p?.id ?? '');
-    this.items.set(p ? p.procedures.map((row) => ({ ...row })) : [blankProcedure()]);
+    this.items.set(
+      p
+        ? p.procedures.filter((row) => row.status !== 'Cancelled').map((row) => ({ ...row }))
+        : [blankProcedure()],
+    );
   }
   async save(): Promise<void> {
     if (!this.patient() || !validRows(this.items())) {

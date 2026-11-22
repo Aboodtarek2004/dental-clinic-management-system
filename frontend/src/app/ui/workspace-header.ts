@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../core/clinic-store';
+import { labNeedsAttention } from '../core/laboratory';
 import { initials } from '../core/date';
 import { LanguageService } from '../core/i18n/language';
 import { Dialog } from './dialog';
@@ -32,6 +33,16 @@ export class WorkspaceHeader {
   });
   readonly alerts = computed(() => {
     const rows = [];
+    if (this.store.role() !== 'Accountant')
+      rows.push({
+        label: this.i18n.t('Laboratory orders needing follow-up'),
+        count: this.store
+          .labOrders()
+          .filter((o) => labNeedsAttention(o, this.store.today(), this.store.role())).length,
+        icon: 'laboratory',
+        path: '/laboratories',
+        params: { filter: 'follow-up' },
+      });
     if (this.store.finance())
       rows.push({
         label: this.i18n.t('Pending insurance claims'),

@@ -1,14 +1,18 @@
 # Dental Clinic OS
 
-[دليل التشغيل بالعربية](README.ar.md) · [Frontend architecture](frontend/README.md) · [Contributing](CONTRIBUTING.md)
+[Frontend architecture](frontend/README.md) · [Contributing](CONTRIBUTING.md)
 
 Dental Clinic OS is an Angular 22 frontend for a single dental practice. A team member can follow a visit from booking to a tooth finding, treatment plan, invoice and payment. The dashboard brings the day’s appointments, receipts, pending insurance claims and low-stock alerts into one view.
 
 The application runs locally with fictional records. Each browser keeps its own working copy of the data, so teammates can test workflows independently. Use fictional patient information and attachments when demonstrating the app.
 
-![Arabic clinic dashboard in the Ice blue appearance](design-previews/blue/dashboard-ice-ar.jpg)
+![Dental Clinic OS dashboard](design-previews/blue/clinic-overview-live.jpg)
 
-The sidebar also offers the [Classic blue appearance](design-previews/blue/dashboard-classic-ar.jpg).
+## How the frontend fits together
+
+The application lives in `frontend/`. The Angular shell owns the sidebar and top bar. The router loads each screen from `src/app/features/`. Feature components handle user input and display data. Shared controls live in `src/app/ui/`, and `src/app/core/` contains the typed records, business rules and browser storage.
+
+For example, confirming a goods receipt updates the receipt and inventory collections together in `ClinicStore`. The materials table reads the updated quantities from that store. Recording a supplier payment updates the payable balance through a separate action. Follow both actions in the [frontend developer guide](frontend/README.md#follow-a-purchase-from-form-to-dashboard).
 
 ## Run the app
 
@@ -28,16 +32,16 @@ Open the [local dashboard](http://127.0.0.1:4201/overview). The first session op
 1. On the dashboard, select **Add patient** and enter a fictional patient. In their record, select **Book visit**. The calendar checks both the patient’s and the dentist’s availability.
 2. Open **Dental chart** in the sidebar and choose the patient. Select a tooth by its FDI number, record a finding, then use **Plan procedure** to carry that patient and tooth into a new treatment plan.
 3. Open the saved plan and choose **Create invoice**. Record a partial patient payment and check the remaining balance. For an insured invoice, record the claim approval and the insurer’s eventual payment separately.
-4. Return to the dashboard and open **Daily revenue** to see the invoices with payments received on the selected date. In **Reports**, choose a day, week or month and export the results to Excel.
+4. Return to the dashboard and open **Daily collections** to see the invoices with payments received on the selected date. In **Reports**, choose a day, week or month and export the results to Excel.
 
 ## Demo workspaces
 
 | Role | Available work |
 | --- | --- |
-| Clinic administrator | Dashboard, appointments, patients, dental charts, plans, billing, insurance, inventory, reports and staff |
-| Dentist | Own appointments and plans, linked patient records, clinical notes, dental charts and attachments |
-| Receptionist | Scheduling, waiting list, patient registration and administrative patient details |
-| Accountant | Invoices, payments, insurance and financial reports |
+| Clinic administrator | Dashboard, appointments, patients, charts, plans, laboratories, billing, insurance, inventory, finance, reports and staff |
+| Dentist | Own appointments and plans, linked patients and laboratory orders, clinical notes, charts and attachments |
+| Receptionist | Scheduling, waiting list, patient registration, administrative patient details and laboratory tracking |
+| Accountant | Patient billing, insurance, laboratory accounts, supplier balances, clinic expenses, doctor compensation and reports |
 
 Use the language switch in the sidebar or mobile header to change between English and العربية. Arabic uses a right-to-left layout. The tooth chart preserves the patient’s anatomical left and right. Under **Appearance** in the sidebar, each staff profile can choose Classic blue or Ice blue on this browser.
 
