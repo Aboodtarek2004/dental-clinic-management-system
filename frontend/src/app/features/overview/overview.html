@@ -16,6 +16,18 @@
     />
   </label>
 </header>
+<nav class="quick-actions" [attr.aria-label]="i18n.t('Quick actions')">
+  @for (action of quickActions; track action.path) {
+    <a
+      class="btn"
+      [class.primary]="action.path === '/appointments'"
+      [routerLink]="action.path"
+      [queryParams]="action.path === '/appointments' ? { new: 1, date: date() } : { new: 1 }"
+    >
+      <ui-icon [name]="action.icon" /><span>{{ i18n.t(action.label) }}</span>
+    </a>
+  }
+</nav>
 <app-summary-cards [cards]="cards()" />
 <div class="activity-grid">
   <section class="dash-panel schedule" aria-labelledby="visits-heading">
@@ -184,20 +196,6 @@
           }
         </tbody>
       </table>
-    </div>
-  </section>
-  <section class="dash-panel" aria-labelledby="quick-heading">
-    <header class="section-heading">
-      <h2 id="quick-heading">{{ i18n.t('Quick actions') }}</h2>
-    </header>
-    <div class="quick-grid">
-      @for (action of quickActions; track action.path) {
-        <a
-          [routerLink]="action.path"
-          [queryParams]="action.path === '/appointments' ? { new: 1, date: date() } : { new: 1 }"
-          ><ui-icon [name]="action.icon" /><span>{{ i18n.t(action.label) }}</span></a
-        >
-      }
     </div>
   </section>
 </div>

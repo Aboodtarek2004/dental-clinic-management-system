@@ -26,6 +26,8 @@ import { Feedback } from '../../ui/feedback';
 import { AppointmentEditor } from './appointment-editor';
 
 type View = 'Day' | 'Week' | 'Month';
+const withinCalendar = (date: string) =>
+  date.length === 10 && date >= '0001-01-01' && date <= '9999-12-31';
 @Component({
   selector: 'app-appointments',
   imports: [FormsModule, Icon, Badge, Dialog, PatientPicker, AppointmentEditor],
@@ -41,6 +43,8 @@ export class Appointments {
   private readonly feedback = inject(Feedback);
   readonly date = signal(this.store.today());
   readonly mode = signal<View>('Day');
+  readonly previousPeriod = computed(() => this.periodDate(-1));
+  readonly nextPeriod = computed(() => this.periodDate(1));
   readonly views: View[] = ['Day', 'Week', 'Month'];
   readonly dentistId = signal('');
   readonly editing = signal(false);
@@ -122,6 +126,7 @@ export class Appointments {
       const date = shiftDay(start, i);
       return {
         date,
+        selectable: withinCalendar(date),
         day: localDay(date).getDate(),
         visits: grouped.get(date) ?? [],
       };
@@ -137,8 +142,7 @@ export class Appointments {
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const date = params.get('date');
-      if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && !isNaN(localDay(date).getTime()))
-        this.pickDay(date);
+      if (date && withinCalendar(date) && dateKey(localDay(date)) === date) this.pickDay(date);
       const visit = this.store.visits().find((a) => a.id === params.get('visit'));
       if (visit) this.edit(visit);
       else if (params.has('new')) {
@@ -147,16 +151,20 @@ export class Appointments {
       } else this.editing.set(false);
     });
   }
-  step(n: number): void {
-    this.date.set(
+  private periodDate(offset: number): string {
+    const target =
       this.mode() === 'Month'
-        ? shiftMonth(this.date(), n)
-        : shiftDay(this.date(), this.mode() === 'Week' ? n * 7 : n),
-    );
+        ? shiftMonth(this.date(), offset)
+        : shiftDay(this.date(), this.mode() === 'Week' ? offset * 7 : offset);
+    return withinCalendar(target) ? target : this.date();
   }
   pickDay(date: string): void {
     this.date.set(date);
     this.mode.set('Day');
+  }
+  goToDate(input: HTMLInputElement): void {
+    if (input.value && input.validity.valid) this.date.set(input.value);
+    else input.value = this.date();
   }
   newVisit(waiting?: WaitEntry): void {
     this.selected.set(undefined);

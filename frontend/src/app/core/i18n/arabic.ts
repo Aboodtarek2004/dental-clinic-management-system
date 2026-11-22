@@ -4,6 +4,7 @@ import { accountArabic } from './accounts-ar';
 export const arabic = {
   ...accountArabic,
   ...laboratoryArabic,
+  'Go to date': 'انتقل إلى تاريخ',
   Dashboard: 'لوحة العيادة',
   Appearance: 'المظهر',
   'Workspace appearance': 'مظهر التطبيق',

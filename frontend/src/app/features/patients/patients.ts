@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { searchText } from '../../core/i18n/search';
+import { patientMatcher } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore } from '../../core/clinic-store';
 import { initials } from '../../core/date';
@@ -24,14 +24,10 @@ export class Patients {
   readonly initials = initials;
   readonly size = 12;
   readonly filtered = computed(() => {
-    const q = searchText(this.query());
+    const matches = patientMatcher(this.query());
     return this.store
       .patients()
-      .filter(
-        (p) =>
-          (!this.dentist() || p.dentistId === this.dentist()) &&
-          (!q || searchText(p.name + ' ' + p.id + ' ' + p.phone + ' ' + p.email).includes(q)),
-      );
+      .filter((p) => (!this.dentist() || p.dentistId === this.dentist()) && matches(p));
   });
   readonly pages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.size)));
   readonly page = computed(() => Math.min(this.current(), this.pages()));

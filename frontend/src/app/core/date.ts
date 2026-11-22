@@ -1,5 +1,8 @@
 export function dateKey(date = new Date()): string {
-  return [date.getFullYear(), pad(date.getMonth() + 1), pad(date.getDate())].join('-');
+  const year = date.getFullYear();
+  const sign = year < 0 ? '-' : year > 9999 ? '+' : '';
+  const isoYear = sign + String(Math.abs(year)).padStart(sign ? 6 : 4, '0');
+  return [isoYear, pad(date.getMonth() + 1), pad(date.getDate())].join('-');
 }
 export function localDay(key: string): Date {
   return new Date(key + 'T12:00:00');
@@ -13,7 +16,7 @@ export function startOfWeek(key: string): string {
   return shiftDay(key, -localDay(key).getDay());
 }
 export function monthStart(key: string): string {
-  return key.slice(0, 7) + '-01';
+  return key.slice(0, -2) + '01';
 }
 export function shiftMonth(key: string, offset: number): string {
   const date = localDay(monthStart(key));

@@ -747,6 +747,17 @@ form {
 .picker-results button:hover {
   background: var(--blue-wash);
 }
+.picker-results button:focus-visible {
+  outline-offset: -3px;
+}
+.picker-identity {
+  display: grid;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.picker-identity small {
+  font-weight: 400;
+}
 .picker-results p {
   padding: 8px;
 }

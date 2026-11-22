@@ -12,20 +12,36 @@
   } @else {
     <div class="searchbox">
       <ui-icon name="search" /><input
+        type="search"
         [attr.aria-label]="i18n.t('Search for a patient')"
         autocomplete="off"
-        [placeholder]="i18n.t('Search by name or patient ID')"
+        [placeholder]="i18n.t('Name, patient ID or phone')"
         [value]="query()"
         (input)="query.set($any($event.target).value)"
+        (keydown.enter)="$event.preventDefault(); results.querySelector('button')?.focus()"
+        (keydown.arrowdown)="$event.preventDefault(); results.querySelector('button')?.focus()"
       />
     </div>
-    <div class="picker-results" [attr.aria-label]="i18n.t('Matching patients')">
+    <div
+      #results
+      class="picker-results"
+      role="group"
+      [attr.aria-label]="i18n.t('Matching patients')"
+    >
       @for (p of matches(); track p.id) {
         <button type="button" (click)="choose(p.id)">
-          <span>{{ p.name }}</span><small>{{ p.id }}</small>
+          <span class="picker-identity"
+            ><bdi>{{ p.name }}</bdi
+            ><small
+              ><bdi dir="ltr">{{ p.id }}</bdi></small
+            ></span
+          >
+          <small
+            ><bdi dir="ltr">{{ p.phone }}</bdi></small
+          >
         </button>
       } @empty {
-        <p class="muted">{{ i18n.t('No matching patients.') }}</p>
+        <p class="muted" role="status">{{ i18n.t('No matching patients.') }}</p>
       }
     </div>
   }

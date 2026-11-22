@@ -91,8 +91,8 @@ export class Overview {
     ];
   });
   readonly quickActions = [
-    { label: 'Add patient', icon: 'user-plus', path: '/patients' },
     { label: 'Book appointment', icon: 'calendar-plus', path: '/appointments' },
+    { label: 'Add patient', icon: 'user-plus', path: '/patients' },
     { label: 'Create invoice', icon: 'file-plus', path: '/billing' },
     { label: 'New treatment plan', icon: 'plan', path: '/plans' },
   ] as const;

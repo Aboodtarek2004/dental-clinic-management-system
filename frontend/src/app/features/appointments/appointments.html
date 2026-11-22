@@ -1,6 +1,6 @@
 <header class="page-heading">
   <div>
-    <p class="eyebrow">{{ label() }}</p>
+    <p class="eyebrow" aria-live="polite" aria-atomic="true">{{ label() }}</p>
     <h1>{{ i18n.t('Appointment calendar') }}</h1>
   </div>
   <button class="btn primary large" (click)="newVisit()">
@@ -9,23 +9,44 @@
 </header>
 <div class="toolbar">
   <div class="inline">
-    <div class="seg" [attr.aria-label]="i18n.t('Calendar view')">
+    <div class="seg" role="group" [attr.aria-label]="i18n.t('Calendar view')">
       @for (v of views; track v) {
         <button [attr.aria-pressed]="mode() === v" (click)="mode.set(v)">
           {{ i18n.label(v) }}
         </button>
       }
     </div>
-    <button class="icon-button" [attr.aria-label]="i18n.t('Previous period')" (click)="step(-1)">
-      <ui-icon name="chevron-left" />
-    </button>
-    <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button><button
-      class="icon-button"
-      [attr.aria-label]="i18n.t('Next period')"
-      (click)="step(1)"
-    >
-      <ui-icon name="chevron-right" />
-    </button>
+    <div class="period-controls">
+      <button
+        class="icon-button"
+        [attr.aria-label]="i18n.t('Previous period')"
+        [disabled]="previousPeriod() === date()"
+        (click)="date.set(previousPeriod())"
+      >
+        <ui-icon name="chevron-left" />
+      </button>
+      <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button>
+      <button
+        class="icon-button"
+        [attr.aria-label]="i18n.t('Next period')"
+        [disabled]="nextPeriod() === date()"
+        (click)="date.set(nextPeriod())"
+      >
+        <ui-icon name="chevron-right" />
+      </button>
+    </div>
+    <label class="date-jump">
+      {{ i18n.t('Go to date') }}
+      <input
+        #jumpDate
+        type="date"
+        required
+        min="0001-01-01"
+        max="9999-12-31"
+        [value]="date()"
+        (change)="goToDate(jumpDate)"
+      />
+    </label>
   </div>
   <div class="inline">
     <select
@@ -126,6 +147,7 @@
     @for (tile of tiles(); track tile.date) {
       <button
         class="day-tile"
+        [disabled]="!tile.selectable"
         [class.today]="tile.date === store.today()"
         [class.dim]="mode() === 'Month' && tile.date.slice(0, 7) !== date().slice(0, 7)"
         (click)="pickDay(tile.date)"
