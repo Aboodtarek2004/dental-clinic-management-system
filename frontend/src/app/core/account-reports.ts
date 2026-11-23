@@ -1,14 +1,16 @@
 import { ClinicData } from './models';
 import { consumption, invoiceTotal, sumAmount, supplierAccount } from './accounts';
 
-export const accountReportNames = {
-  purchases: 'Purchases',
-  expenses: 'Expenses',
-  suppliers: 'Supplier accounts',
-  earnings: 'Doctor earnings',
-  payments: 'Doctor payments',
-  consumption: 'Inventory consumption',
-} as const;
+export const accountReportOptions = [
+  { key: 'purchases', title: 'Purchases' },
+  { key: 'expenses', title: 'Expenses' },
+  { key: 'suppliers', title: 'Supplier accounts' },
+  { key: 'earnings', title: 'Doctor earnings' },
+  { key: 'payments', title: 'Doctor payments' },
+  { key: 'consumption', title: 'Inventory consumption' },
+] as const;
+type AccountReportKind = (typeof accountReportOptions)[number]['key'];
+
 export interface ReportSection {
   title: string;
   columns: string[];
@@ -20,7 +22,7 @@ export function accountReports(
   end: string,
   label: (key: string) => string,
   formatDate: (day: string) => string,
-): Record<keyof typeof accountReportNames, ReportSection> {
+): Record<AccountReportKind, ReportSection> {
   const within = (p: { date: string }) => p.date >= start && p.date <= end;
   const supplier = (id: string) => s.suppliers.find((p) => p.id === id)?.name ?? id;
   const doctor = (id: string) => s.staff.find((p) => p.id === id)?.name ?? id;

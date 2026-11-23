@@ -74,7 +74,9 @@ For an ASP.NET Core API integration, start at the write operations in `ClinicSto
 
 ## Making and checking a change
 
-For a new report, start with the period calculations in [account-reports.ts](src/app/core/account-reports.ts), then wire the result into the [reports screen](src/app/features/operations/reports.ts). For a new page, register its lazy route in `app.routes.ts`, update the appropriate navigation entries, and reuse shared controls and language keys.
+For a new financial report, start in [account-reports.ts](src/app/core/account-reports.ts). Clinic activity and laboratory expense calculations live in [clinic-reports.ts](src/app/core/clinic-reports.ts). The [reports screen](src/app/features/operations/reports.ts) selects the sections and summary figures for the current filters. The [Excel export](src/app/features/operations/report-workbook.ts) uses those same sections and figures.
+
+For a new page, register its lazy route in `app.routes.ts`, update the appropriate navigation entries, and reuse shared controls and language keys.
 
 Tests live next to the code they exercise. [Account store tests](src/app/core/account-store.spec.ts) cover posting rules, retry behavior and balances. [Finance page tests](src/app/features/finance/account-pages.spec.ts) exercise routed components, real forms and confirmation actions. [Language tests](src/app/core/i18n/language.spec.ts) cover locale changes and chart orientation.
 

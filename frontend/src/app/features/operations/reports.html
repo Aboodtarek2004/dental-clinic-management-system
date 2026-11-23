@@ -1,17 +1,7 @@
 <header class="page-heading">
   <div>
     <p class="eyebrow">{{ i18n.date(range().start) }} – {{ i18n.date(range().end) }}</p>
-    <h1>
-      {{
-        i18n.label(
-          labOnly()
-            ? 'Laboratory expense report'
-            : financePage
-              ? 'Financial reports'
-              : 'Clinic reports'
-        )
-      }}
-    </h1>
+    <h1>{{ i18n.t(labOnly() ? 'Laboratory expense report' : pageTitle) }}</h1>
   </div>
   <div class="actions">
     <button class="btn" (click)="print()">
@@ -31,8 +21,8 @@
     (ngModelChange)="chooseReport($event)"
   >
     <option value="">{{ i18n.label('All reports') }}</option>
-    @for (k of kinds; track k[0]) {
-      <option [value]="k[0]">{{ i18n.label(k[1]) }}</option>
+    @for (option of reportOptions; track option.key) {
+      <option [value]="option.key">{{ i18n.label(option.title) }}</option>
     }
     <option value="laboratory">{{ i18n.t('Laboratory expense report') }}</option>
   </select>
@@ -40,15 +30,7 @@
     class="btn"
     [routerLink]="financePage ? '/finance/reports' : '/reports'"
     [queryParams]="labOnly() ? {} : { report: 'laboratory' }"
-    >{{
-      i18n.t(
-        labOnly()
-          ? financePage
-            ? 'Financial reports'
-            : 'Clinic reports'
-          : 'Laboratory expense report'
-      )
-    }}</a
+    >{{ i18n.t(labOnly() ? pageTitle : 'Laboratory expense report') }}</a
   >
   @if (labOnly()) {
     <select
@@ -79,46 +61,22 @@
 @if (error()) {
   <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
 }
-@if (labOnly() || (!financePage && !selectedKind())) {
+@if (metrics().length) {
   <section class="metrics" [attr.aria-label]="i18n.t('Report summary')">
-    @if (labOnly()) {
+    @for (metric of metrics(); track metric.label) {
       <div class="metric">
-        <span class="metric-label">{{ i18n.t('Costs in period (JOD)') }}</span>
-        <div class="metric-value">{{ i18n.money(result().labSummary.cost) }}</div>
-      </div>
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t('Paid in period (JOD)') }}</span>
-        <div class="metric-value">{{ i18n.money(result().labSummary.paid) }}</div>
-      </div>
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t('Closing balance (JOD)') }}</span>
-        <div class="metric-value">{{ i18n.money(result().labSummary.balance) }}</div>
-      </div>
-    } @else {
-      <div class="metric">
-        <span class="metric-label">{{ i18n.label('Collections (JOD)') }}</span>
+        <span class="metric-label">{{ i18n.t(metric.label) }}</span>
         <div class="metric-value">
-          {{ i18n.money(result().revenue) }} <small>{{ i18n.t('JOD') }}</small>
-        </div>
-      </div>
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t('Appointments') }}</span>
-        <div class="metric-value">{{ i18n.number(result().visits) }}</div>
-      </div>
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t('New patients') }}</span>
-        <div class="metric-value">{{ i18n.number(result().registrations) }}</div>
-      </div>
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t('Current patient balances') }}</span>
-        <div class="metric-value">
-          {{ i18n.money(result().balancesNow) }} <small>{{ i18n.t('JOD') }}</small>
+          {{ i18n.number(metric.value) }}
+          @if (metric.suffix) {
+            <small>{{ i18n.t(metric.suffix) }}</small>
+          }
         </div>
       </div>
     }
   </section>
 }
-<div [class]="labOnly() || selectedKind() || financePage ? 'stack' : 'two-col'">
+<div [class]="scope() === 'clinic' ? 'two-col' : 'stack'">
   @for (section of result().sections; track section.title) {
     <section class="panel">
       <div class="panel-head">
