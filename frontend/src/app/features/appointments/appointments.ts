@@ -200,23 +200,26 @@ export class Appointments {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        if (s.waiting.some((w) => w.patientId === patientId && w.type === this.waitType()))
-          throw new Error('This patient is already waiting for this visit type.');
-        return {
-          ...s,
-          waiting: [
-            ...s.waiting,
-            {
-              id: newId(),
-              patientId,
-              type: this.waitType(),
-              dentistId: this.store.patient(patientId)!.dentistId,
-              date: dateKey(),
-            },
-          ],
-        };
-      });
+      await this.store.mutate(
+        (s) => {
+          if (s.waiting.some((w) => w.patientId === patientId && w.type === this.waitType()))
+            throw new Error('This patient is already waiting for this visit type.');
+          return {
+            ...s,
+            waiting: [
+              ...s.waiting,
+              {
+                id: newId(),
+                patientId,
+                type: this.waitType(),
+                dentistId: this.store.patient(patientId)!.dentistId,
+                date: dateKey(),
+              },
+            ],
+          };
+        },
+        (api, next) => api.appointments.addToWaitingList(next.waiting[next.waiting.length - 1]),
+      );
       this.addingWait.set(false);
       this.waitPatient.set('');
       this.waitError.set('');

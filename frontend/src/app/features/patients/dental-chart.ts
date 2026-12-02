@@ -76,21 +76,24 @@ export class DentalChart {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => ({
-        ...s,
-        findings: [
-          {
-            id: newId(),
-            patientId: this.patientId(),
-            tooth: this.tooth(),
-            condition: this.condition(),
-            note: this.note().trim(),
-            author: this.store.profile().name,
-            at: new Date().toISOString(),
-          },
-          ...s.findings,
-        ],
-      }));
+      await this.store.mutate(
+        (s) => ({
+          ...s,
+          findings: [
+            {
+              id: newId(),
+              patientId: this.patientId(),
+              tooth: this.tooth(),
+              condition: this.condition(),
+              note: this.note().trim(),
+              author: this.store.profile().name,
+              at: new Date().toISOString(),
+            },
+            ...s.findings,
+          ],
+        }),
+        (api, next) => api.patients.addFinding(next.findings[0]),
+      );
       this.editing.set(false);
       this.feedback.show('Tooth finding recorded.');
     } catch (e) {

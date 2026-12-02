@@ -3,14 +3,13 @@ import { Appointment, Claim, ClinicData, Invoice, Patient, Payment, Plan } from 
 import { dateKey, nextId, newId } from './date';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DemoWorkspace } from './demo-workspace';
+import { API_BASE, apiError, reloadWorkspace } from './api/api-client';
 import {
-  API_BASE,
-  WorkspaceApi,
-  Workspace,
-  apiError,
+  ClinicResources,
   emptyClinic,
-  reloadWorkspace,
-} from './workspace-api';
+  type Workspace,
+  type RemoteAction,
+} from './api/clinic-resources';
 import { balances, paymentLimit, validateInvoiceDraft } from './finance';
 import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
@@ -23,7 +22,7 @@ export class ClinicStore {
   private readonly i18n = inject(LanguageService);
   readonly storageNotice = signal('');
   readonly apiMode = inject(API_BASE) !== null;
-  private readonly api = this.apiMode ? inject(WorkspaceApi) : null;
+  private readonly api = this.apiMode ? inject(ClinicResources) : null;
   private readonly state = signal<ClinicData>(emptyClinic());
   private readonly demo = this.apiMode
     ? null
@@ -132,7 +131,7 @@ export class ClinicStore {
     return this.role() !== 'Accountant' && this.patients().some((p) => p.id === id);
   }
 
-  async mutate(update: (current: ClinicData) => ClinicData): Promise<void> {
+  async mutate(update: (current: ClinicData) => ClinicData, action?: RemoteAction): Promise<void> {
     const checked = (current: ClinicData) => {
       const next = update(current);
       if (next.removed?.patients?.length) {
@@ -157,17 +156,21 @@ export class ClinicStore {
       return next;
     };
     if (this.demo) return this.demo.mutate(checked);
+    if (!action) throw new Error('Missing API operation.');
     // Each local command uses the revision acknowledged for the preceding command.
-    const pending = this.writes.then(() => this.saveRemote(checked));
+    const pending = this.writes.then(() => this.saveRemote(checked, action));
     this.writes = pending.catch(() => {});
     return pending;
   }
 
-  private async saveRemote(update: (current: ClinicData) => ClinicData): Promise<void> {
+  private async saveRemote(
+    update: (current: ClinicData) => ClinicData,
+    action: RemoteAction,
+  ): Promise<void> {
     if (!this.api || !this.workspace || this.storageNotice()) throw new Error(reloadWorkspace);
     const next = update(this.workspace.data);
     try {
-      this.workspace = await this.api.save(this.workspace, next);
+      this.workspace = await this.api.save(this.workspace, next, action);
       this.state.set(this.workspace.data);
     } catch (error) {
       // A lost response may follow a successful commit. Require a fresh read before another write.
@@ -179,102 +182,134 @@ export class ClinicStore {
   }
   async savePatient(patient: Patient): Promise<string> {
     let id = patient.id;
-    await this.mutate((s) => {
-      if (id && !s.patients.some((p) => p.id === id))
-        throw new Error('This record changed. Reopen it before editing.');
-      id ||= nextId('P-', [...s.patients, ...(s.removed?.patients ?? [])], 1042);
-      const saved = { ...patient, id };
-      return {
-        ...s,
-        patients: patient.id
-          ? s.patients.map((p) => (p.id === id ? saved : p))
-          : [saved, ...s.patients],
-      };
-    });
+    await this.mutate(
+      (s) => {
+        if (id && !s.patients.some((p) => p.id === id))
+          throw new Error('This record changed. Reopen it before editing.');
+        id ||= nextId('P-', [...s.patients, ...(s.removed?.patients ?? [])], 1042);
+        const saved = { ...patient, id };
+        return {
+          ...s,
+          patients: patient.id
+            ? s.patients.map((p) => (p.id === id ? saved : p))
+            : [saved, ...s.patients],
+        };
+      },
+      (api, next) =>
+        patient.id
+          ? api.patients.update(next.patients.find((p) => p.id === id)!)
+          : api.patients.create(next.patients[0]),
+    );
     return id;
   }
   async saveAppointment(visit: Appointment, waitingId?: string): Promise<void> {
-    await this.mutate((s) => {
-      if (!s.patients.some((p) => p.id === visit.patientId))
-        throw new Error('Choose a registered patient.');
-      const error = scheduleError(
-        visit,
-        s.appointments,
-        s.staff.find((p) => p.id === visit.dentistId),
-        (start, end) =>
-          this.i18n.t('Choose a time within the dentist’s working hours ({hours}).', {
-            hours: this.i18n.time(start) + '–' + this.i18n.time(end),
-          }),
-      );
-      if (error) throw new Error(error);
-      if (waitingId && !s.waiting.some((w) => w.id === waitingId))
-        throw new Error('This waiting-list entry has already been booked.');
-      return {
-        ...s,
-        appointments: [...s.appointments.filter((a) => a.id !== visit.id), visit],
-        waiting: waitingId ? s.waiting.filter((w) => w.id !== waitingId) : s.waiting,
-      };
-    });
+    await this.mutate(
+      (s) => {
+        if (!s.patients.some((p) => p.id === visit.patientId))
+          throw new Error('Choose a registered patient.');
+        const error = scheduleError(
+          visit,
+          s.appointments,
+          s.staff.find((p) => p.id === visit.dentistId),
+          (start, end) =>
+            this.i18n.t('Choose a time within the dentist’s working hours ({hours}).', {
+              hours: this.i18n.time(start) + '–' + this.i18n.time(end),
+            }),
+        );
+        if (error) throw new Error(error);
+        if (waitingId && !s.waiting.some((w) => w.id === waitingId))
+          throw new Error('This waiting-list entry has already been booked.');
+        return {
+          ...s,
+          appointments: [...s.appointments.filter((a) => a.id !== visit.id), visit],
+          waiting: waitingId ? s.waiting.filter((w) => w.id !== waitingId) : s.waiting,
+        };
+      },
+      (api, _, before) =>
+        api.appointments.save(
+          visit,
+          before.appointments.some((a) => a.id === visit.id),
+          waitingId,
+        ),
+    );
   }
   async savePlan(plan: Plan): Promise<string> {
     let id = plan.id;
-    await this.mutate((s) => {
-      id ||= nextId('PL-', s.plans, 100);
-      const previous = s.plans.find((p) => p.id === id);
-      const identify = (rows: Plan['procedures']) =>
-        rows.map((row, index) => ({ ...row, id: row.id ?? procedureRef(id, index) }));
-      const procedures = identify(plan.procedures);
-      const previousRows = identify(previous?.procedures ?? []);
-      const introducingCompletion = procedures.some(
-        (row) =>
-          row.status === 'Completed' &&
-          !previousRows.some(
-            (old) =>
-              old.id === row.id && (old.status === 'Completed' || previous?.status === 'Completed'),
-          ),
-      );
-      const protectedPlan =
-        previous && (previous.status === 'Completed' || s.earnings.some((e) => e.planId === id));
-      if (
-        introducingCompletion ||
-        (plan.status === 'Completed' && previous?.status !== 'Completed') ||
-        (protectedPlan &&
-          (plan.status !== previous.status ||
-            plan.dentistId !== previous.dentistId ||
-            plan.patientId !== previous.patientId ||
-            JSON.stringify(procedures) !== JSON.stringify(previousRows)))
-      ) {
-        throw new Error('Review the treatment earnings before changing this plan.');
-      }
-      return { ...s, plans: [{ ...plan, procedures, id }, ...s.plans.filter((p) => p.id !== id)] };
-    });
+    await this.mutate(
+      (s) => {
+        id ||= nextId('PL-', s.plans, 100);
+        const previous = s.plans.find((p) => p.id === id);
+        const identify = (rows: Plan['procedures']) =>
+          rows.map((row, index) => ({ ...row, id: row.id ?? procedureRef(id, index) }));
+        const procedures = identify(plan.procedures);
+        const previousRows = identify(previous?.procedures ?? []);
+        const introducingCompletion = procedures.some(
+          (row) =>
+            row.status === 'Completed' &&
+            !previousRows.some(
+              (old) =>
+                old.id === row.id &&
+                (old.status === 'Completed' || previous?.status === 'Completed'),
+            ),
+        );
+        const protectedPlan =
+          previous && (previous.status === 'Completed' || s.earnings.some((e) => e.planId === id));
+        if (
+          introducingCompletion ||
+          (plan.status === 'Completed' && previous?.status !== 'Completed') ||
+          (protectedPlan &&
+            (plan.status !== previous.status ||
+              plan.dentistId !== previous.dentistId ||
+              plan.patientId !== previous.patientId ||
+              JSON.stringify(procedures) !== JSON.stringify(previousRows)))
+        ) {
+          throw new Error('Review the treatment earnings before changing this plan.');
+        }
+        return {
+          ...s,
+          plans: [{ ...plan, procedures, id }, ...s.plans.filter((p) => p.id !== id)],
+        };
+      },
+      (api, next, before) =>
+        api.plans.save(
+          next.plans[0],
+          before.plans.some((p) => p.id === id),
+        ),
+    );
     return id;
   }
   async issueInvoice(draft: Invoice, expected?: string): Promise<string> {
     const { applyInvoiceCommission } = await import('./invoice-commission');
     let id = '';
-    await this.mutate((s) => {
-      const existing = draft.requestId && s.invoices.find((i) => i.requestId === draft.requestId);
-      if (draft.requestId && s.removed?.invoices?.some((i) => i.requestId === draft.requestId))
-        throw new Error('This record changed. Reopen it before editing.');
-      if (existing) {
-        id = existing.id;
-        return s;
-      }
-      validateInvoiceDraft(s, draft);
-      id = nextId('INV-', [...s.invoices, ...(s.removed?.invoices ?? [])], 248);
-      const { doctorCommission, ...invoice } = draft;
-      if (!doctorCommission)
-        throw new Error('Choose the treating doctor and enter an invoice rate from 0 to 100%.');
-      return applyInvoiceCommission(
-        s,
-        { ...invoice, id },
-        doctorCommission,
-        this.today(),
-        '',
-        expected,
-      );
-    });
+    await this.mutate(
+      (s) => {
+        const existing = draft.requestId && s.invoices.find((i) => i.requestId === draft.requestId);
+        if (draft.requestId && s.removed?.invoices?.some((i) => i.requestId === draft.requestId))
+          throw new Error('This record changed. Reopen it before editing.');
+        if (existing) {
+          id = existing.id;
+          return s;
+        }
+        validateInvoiceDraft(s, draft);
+        id = nextId('INV-', [...s.invoices, ...(s.removed?.invoices ?? [])], 248);
+        const { doctorCommission, ...invoice } = draft;
+        if (!doctorCommission)
+          throw new Error('Choose the treating doctor and enter an invoice rate from 0 to 100%.');
+        return applyInvoiceCommission(
+          s,
+          { ...invoice, id },
+          doctorCommission,
+          this.today(),
+          '',
+          expected,
+        );
+      },
+      (api, next) =>
+        api.invoices.save(
+          next.invoices.find((i) => i.id === id)!,
+          false,
+        ),
+    );
     return id;
   }
   async updateInvoiceCommission(
@@ -284,89 +319,102 @@ export class ClinicStore {
     expected: string,
   ): Promise<void> {
     const { applyInvoiceCommission } = await import('./invoice-commission');
-    await this.mutate((s) => {
-      const invoice = s.invoices.find((i) => i.id === invoiceId);
-      if (!invoice) throw new Error('Invoice could not be found.');
-      return applyInvoiceCommission(s, invoice, terms, this.today(), reason, expected);
-    });
+    await this.mutate(
+      (s) => {
+        const invoice = s.invoices.find((i) => i.id === invoiceId);
+        if (!invoice) throw new Error('Invoice could not be found.');
+        return applyInvoiceCommission(s, invoice, terms, this.today(), reason, expected);
+      },
+      (api) => api.invoices.commission(invoiceId, terms, reason),
+    );
   }
   async recordPayment(
     invoiceId: string,
     payment: Omit<Payment, 'id' | 'requestId'>,
     requestId = newId(),
   ): Promise<void> {
-    await this.mutate((s) => {
-      const invoice = s.invoices.find((item) => item.id === invoiceId);
-      if (!invoice) throw new Error('Invoice could not be found.');
-      if (invoice.payments.some((previous) => previous.requestId === requestId)) return s;
-      const claim = s.claims.find((c) => c.invoiceId === invoiceId);
-      if (
-        !Number.isSafeInteger(payment.amount) ||
-        payment.amount <= 0 ||
-        payment.amount > paymentLimit(invoice, payment.payer, claim)
-      )
-        throw new Error('Enter an amount within the available balance for this payer.');
-      const saved = {
-        ...invoice,
-        payments: [
-          ...invoice.payments,
-          {
-            ...payment,
-            requestId,
-            id: nextId(
-              'RC-',
-              s.invoices.flatMap((record) => record.payments),
-              650,
-            ),
-          },
-        ],
-      };
-      const paid =
-        payment.payer === 'Insurer' && claim && balances(saved).insurerPaid === claim.approved;
-      return {
-        ...s,
-        invoices: s.invoices.map((i) => (i.id === invoice.id ? saved : i)),
-        claims: paid
-          ? s.claims.map((c) => (c.id === claim.id ? { ...c, status: 'Paid' } : c))
-          : s.claims,
-      };
-    });
+    await this.mutate(
+      (s) => {
+        const invoice = s.invoices.find((item) => item.id === invoiceId);
+        if (!invoice) throw new Error('Invoice could not be found.');
+        if (invoice.payments.some((previous) => previous.requestId === requestId)) return s;
+        const claim = s.claims.find((c) => c.invoiceId === invoiceId);
+        if (
+          !Number.isSafeInteger(payment.amount) ||
+          payment.amount <= 0 ||
+          payment.amount > paymentLimit(invoice, payment.payer, claim)
+        )
+          throw new Error('Enter an amount within the available balance for this payer.');
+        const saved = {
+          ...invoice,
+          payments: [
+            ...invoice.payments,
+            {
+              ...payment,
+              requestId,
+              id: nextId(
+                'RC-',
+                s.invoices.flatMap((record) => record.payments),
+                650,
+              ),
+            },
+          ],
+        };
+        const paid =
+          payment.payer === 'Insurer' && claim && balances(saved).insurerPaid === claim.approved;
+        return {
+          ...s,
+          invoices: s.invoices.map((i) => (i.id === invoice.id ? saved : i)),
+          claims: paid
+            ? s.claims.map((c) => (c.id === claim.id ? { ...c, status: 'Paid' } : c))
+            : s.claims,
+        };
+      },
+      (api) => api.invoices.payment(invoiceId, { ...payment, requestId }),
+    );
   }
   async saveClaim(draft: Claim): Promise<void> {
-    await this.mutate((s) => {
-      const invoice = s.invoices.find((i) => i.id === draft.invoiceId);
-      if (!invoice) throw new Error('Select an invoice.');
-      const existing = s.claims.find((claim) => claim.id === draft.id);
-      if (existing && existing.invoiceId !== draft.invoiceId)
-        throw new Error('An existing claim must stay linked to its original invoice.');
-      if (s.claims.some((c) => c.invoiceId === draft.invoiceId && c.id !== draft.id))
-        throw new Error('A claim already exists for this invoice.');
-      const received = balances(invoice).insurerPaid;
-      if (
-        !Number.isSafeInteger(draft.requested) ||
-        !Number.isSafeInteger(draft.approved) ||
-        draft.requested <= 0 ||
-        draft.requested > invoice.insurerShare ||
-        draft.approved > draft.requested ||
-        draft.approved < received
-      )
-        throw new Error(
-          'Check the requested and approved amounts against the insurer share and actual receipts.',
-        );
-      const reviewed = ['Approved', 'Partially Approved', 'Paid'].includes(draft.status);
-      if (
-        (reviewed && draft.approved <= 0) ||
-        (!reviewed && draft.approved !== 0) ||
-        (draft.status === 'Approved' && draft.approved !== draft.requested) ||
-        (draft.status === 'Partially Approved' && draft.approved >= draft.requested) ||
-        (draft.status === 'Paid' && received !== draft.approved)
-      )
-        throw new Error(
-          'The approval amount must match the claim status. Paid claims need a matching insurer receipt.',
-        );
-      const saved = { ...draft, id: draft.id || nextId('CL-', s.claims, 320) };
-      return { ...s, claims: [saved, ...s.claims.filter((c) => c.id !== saved.id)] };
-    });
+    await this.mutate(
+      (s) => {
+        const invoice = s.invoices.find((i) => i.id === draft.invoiceId);
+        if (!invoice) throw new Error('Select an invoice.');
+        const existing = s.claims.find((claim) => claim.id === draft.id);
+        if (existing && existing.invoiceId !== draft.invoiceId)
+          throw new Error('An existing claim must stay linked to its original invoice.');
+        if (s.claims.some((c) => c.invoiceId === draft.invoiceId && c.id !== draft.id))
+          throw new Error('A claim already exists for this invoice.');
+        const received = balances(invoice).insurerPaid;
+        if (
+          !Number.isSafeInteger(draft.requested) ||
+          !Number.isSafeInteger(draft.approved) ||
+          draft.requested <= 0 ||
+          draft.requested > invoice.insurerShare ||
+          draft.approved > draft.requested ||
+          draft.approved < received
+        )
+          throw new Error(
+            'Check the requested and approved amounts against the insurer share and actual receipts.',
+          );
+        const reviewed = ['Approved', 'Partially Approved', 'Paid'].includes(draft.status);
+        if (
+          (reviewed && draft.approved <= 0) ||
+          (!reviewed && draft.approved !== 0) ||
+          (draft.status === 'Approved' && draft.approved !== draft.requested) ||
+          (draft.status === 'Partially Approved' && draft.approved >= draft.requested) ||
+          (draft.status === 'Paid' && received !== draft.approved)
+        )
+          throw new Error(
+            'The approval amount must match the claim status. Paid claims need a matching insurer receipt.',
+          );
+        const saved = { ...draft, id: draft.id || nextId('CL-', s.claims, 320) };
+        return { ...s, claims: [saved, ...s.claims.filter((c) => c.id !== saved.id)] };
+      },
+      (api, next, before) =>
+        api.insurance.saveClaim(
+          next.claims[0],
+          before.claims.some((c) => c.id === draft.id),
+        ),
+    );
   }
 }
 export const errorText = (reason: unknown): string =>

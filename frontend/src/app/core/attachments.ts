@@ -1,8 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { PatientsApi } from '../features/patients/patients.api';
+import { LaboratoriesApi } from '../features/laboratories/laboratories.api';
 import { inject, Injectable } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import type { Observable } from 'rxjs';
-import { API_BASE, apiError } from './workspace-api';
+import { API_BASE, apiError } from './api/api-client';
 import { dateKey, newId } from './date';
 import type { LabAttachment, LabFileType } from './laboratory';
 
@@ -103,17 +102,18 @@ export interface PatientFile {
 @Injectable({ providedIn: 'root' })
 export class ClinicFiles {
   private readonly base = inject(API_BASE);
-  private readonly http = this.base ? inject(HttpClient) : null;
+  private readonly patients = this.base ? inject(PatientsApi) : null;
+  private readonly labs = this.base ? inject(LaboratoriesApi) : null;
 
   async listPatientFiles(id: string): Promise<PatientFile[]> {
-    if (!this.http)
+    if (!this.patients)
       return fileOperation('readonly', (store) => store.index('patientId').getAll(id));
-    return this.request(this.http.get<PatientFile[]>(this.patientUrl(id)));
+    return this.request(this.patients.listFiles(id));
   }
 
   async uploadPatientFile(id: string, file: File): Promise<void> {
-    if (this.http) {
-      await this.request(this.http.post<void>(this.patientUrl(id), this.form(file)));
+    if (this.patients) {
+      await this.request(this.patients.uploadFile(id, file));
     } else {
       await fileOperation('readwrite', (store) =>
         store.add({
@@ -129,31 +129,20 @@ export class ClinicFiles {
   }
 
   readPatientFile(meta: PatientFile): Promise<Blob> {
-    if (!this.http) return readDemoFile(meta.id);
-    return this.request(
-      this.http.get(this.patientUrl(meta.patientId) + '/' + encodeURIComponent(meta.id), {
-        responseType: 'blob',
-      }),
-    );
+    if (!this.patients) return readDemoFile(meta.id);
+    return this.request(this.patients.downloadFile(meta.patientId, meta.id));
   }
-
   readLabFile(id: string): Promise<Blob> {
-    if (!this.http) return readDemoFile(id);
-    return this.request(
-      this.http.get(this.base + '/lab-files/' + encodeURIComponent(id), { responseType: 'blob' }),
-    );
+    return this.labs ? this.request(this.labs.downloadFile(id)) : readDemoFile(id);
   }
-
   async withLabFiles<T>(
     pending: PendingLabFile[],
     save: (files: LabAttachment[]) => Promise<T>,
   ): Promise<T> {
-    if (!this.http) return withDemoLabFiles(pending, save);
+    if (!this.labs) return withDemoLabFiles(pending, save);
     const files: LabAttachment[] = [];
     for (const { file, category } of pending) {
-      const result = await this.request(
-        this.http.post<{ id: string }>(this.base + '/lab-files', this.form(file)),
-      );
+      const result = await this.request(this.labs.uploadFile(file));
       if (!result || typeof result.id !== 'string' || !result.id)
         throw new Error('The server returned an invalid file ID.');
       files.push({ id: result.id, name: file.name, date: dateKey(), category });
@@ -162,19 +151,9 @@ export class ClinicFiles {
     return save(files);
   }
 
-  private patientUrl(id: string): string {
-    return this.base + '/patients/' + encodeURIComponent(id) + '/files';
-  }
-
-  private form(file: File): FormData {
-    const data = new FormData();
-    data.append('file', file, file.name);
-    return data;
-  }
-
-  private async request<T>(request: Observable<T>): Promise<T> {
+  private async request<T>(request: Promise<T>): Promise<T> {
     try {
-      return await firstValueFrom(request);
+      return await request;
     } catch (error) {
       throw apiError(error);
     }

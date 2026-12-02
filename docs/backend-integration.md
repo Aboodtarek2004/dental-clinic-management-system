@@ -4,84 +4,71 @@ The frontend has two build modes. From `frontend/`, run `npm start` for the brow
 
 For deployment, run `npm run build:api`, serve `dist/dental-clinic/browser/`, and route `/api/**` on the same origin to ASP.NET Core before the SPA fallback. The ordinary `npm run build` builds the demo. The connected build reads the workspace before routing and keeps clinic data in memory. Language and appearance are browser preferences. Existing demo records and files stay in the demo.
 
-## Session and workspace
+## Where to connect each feature
 
-This is the contract implemented by the Angular client. The .NET team provides the endpoints and establishes a signed-in session before the user opens Angular. The frontend uses same-origin cookies. For mutating requests, Angular sends the value of the readable `XSRF-TOKEN` cookie in `X-XSRF-TOKEN`; configure the server to issue and validate the token separately from its HTTP-only authentication cookie. Return HTTP 401 for a missing session. Return JSON from API endpoints and send `Cache-Control: no-store` for clinic records and files.
+Each Angular service next to its feature owns the HTTP paths, verbs and payloads for that area. To wire up a patients controller, open [patients.api.ts](../frontend/src/app/features/patients/patients.api.ts). Its `listPatients`, `create`, `update`, `remove` and `restore` methods correspond to the operations below. The shared [API client](../frontend/src/app/core/api/api-client.ts) supplies the base URL, revision headers and HTTP transport. The store calls the appropriate feature method when a form is submitted.
 
-| Method and path | Request | Successful response |
+All paths in these tables are relative to `/api`. Every list GET returns a JSON array. Read permissions apply to nested fields as well as records. For listings outside the employee's visibility, return an empty array so the shared dashboard, search and reports can initialize. Authorize each write separately on the server.
+
+| Service | List GET paths | Write paths |
 | --- | --- | --- |
-| GET /api/workspace | Signed-in session | 200 with the workspace envelope below |
-| PATCH /api/workspace | Revision and changed records | 200 with the complete, newly committed envelope |
-| GET /api/patients/{patientId}/files | Signed-in session | 200 with an array of file metadata |
-| POST /api/patients/{patientId}/files | Multipart form field `file` | 204 after the file is stored and linked to this patient |
-| GET /api/patients/{patientId}/files/{id} | Signed-in session | 200 with the file bytes |
-| POST /api/lab-files | Multipart form field `file` | 201 with `{"id":"file-123"}` for a staged upload |
-| GET /api/lab-files/{id} | Signed-in session | 200 with the file bytes |
+| [Patients](../frontend/src/app/features/patients/patients.api.ts) | `/patients`, `/clinical-notes`, `/tooth-findings` | POST `/patients`, PUT or DELETE `/patients/{id}`, POST `/patients/{id}/restore`, `/patients/{id}/notes` or `/patients/{id}/findings` |
+| [Appointments](../frontend/src/app/features/appointments/appointments.api.ts) | `/appointments`, `/waiting-list` | POST `/appointments`, PUT `/appointments/{id}`, POST `/waiting-list`. Booking a waiting entry includes `?waitingId={id}` on the appointment write. |
+| [Treatment plans](../frontend/src/app/features/plans/plans.api.ts) | `/treatment-plans` | POST `/treatment-plans`, PUT `/treatment-plans/{id}`, POST `/treatment-plans/{id}/sessions` or `/treatment-plans/{id}/procedure-postings` |
+| [Invoices](../frontend/src/app/features/billing/invoices.api.ts) | `/invoices` | POST `/invoices`, PUT or DELETE `/invoices/{id}`, POST `/invoices/{id}/restore` or `/invoices/{id}/payments`, PUT `/invoices/{id}/commission` or `/invoices/{id}/coverage` |
+| [Insurance](../frontend/src/app/features/operations/insurance.api.ts) | `/insurance/providers`, `/insurance/policies`, `/insurance/claims` | POST to the collection to create. PUT to the collection followed by `/{id}` to update. |
+| [Inventory](../frontend/src/app/features/operations/inventory.api.ts) | `/inventory/items` | POST `/inventory/items` or `/inventory/items/{id}/movements` |
+| [Staff](../frontend/src/app/features/operations/staff.api.ts) | `/staff`, `/doctor-rates` | POST `/staff` or PUT `/staff/{id}`. The employee body can include a new `rate` effective on the given date. |
+| [Laboratories](../frontend/src/app/features/laboratories/laboratories.api.ts) | `/laboratories`, `/lab-orders` | POST to either collection or PUT to its `/{id}`. DELETE `/lab-orders/{id}`; POST to its `/restore`, `/notes` or `/payments`; PUT to its `/status`, `/due-date` or `/cost`. |
+| [Finance](../frontend/src/app/features/finance/finance.api.ts) | `/suppliers`, `/purchases`, `/purchase-receipts`, `/expenses`, `/supplier-payments`, `/expense-payments`, `/doctor-payments`, `/doctor-earnings` | POST suppliers, purchases or expenses. PUT `/suppliers/{id}` to edit. POST `/purchases/{id}/receipts` for stock received. POST payments to `/purchases/{id}/payments`, `/expenses/{id}/payments` or `/doctors/{id}/payments`. |
 
-A minimal response for an empty clinic with one signed-in administrator follows. Set `profileId` from the authenticated identity and include the corresponding active staff record. The profile switcher works only in the demo.
+The patient, invoice and lab-order list endpoints also accept `?deleted=true` for the recycle bin. DELETE moves an eligible record into the bin. POST to its restore endpoint returns it to the active list.
 
-```json
-{
-  "revision": "rev-1",
-  "profileId": "employee-1",
-  "data": {
-    "staff": [{
-      "id": "employee-1", "name": "Test Administrator",
-      "role": "Clinic administrator", "active": true,
-      "email": "", "start": "08:00", "end": "17:00"
-    }],
-    "patients": [], "appointments": [], "waiting": [], "findings": [], "notes": [],
-    "plans": [], "invoices": [], "claims": [], "inventory": [], "providers": [],
-    "policies": [], "laboratories": [], "labOrders": [], "suppliers": [], "purchases": [],
-    "receipts": [], "supplierPayments": [], "expenses": [], "expensePayments": [],
-    "rates": [], "earnings": [], "doctorPayments": []
-  }
-}
-```
+## Session and revisions
 
-Use camelCase JSON, string IDs, integer fils (1,000 fils per JOD), and the exact role and status strings in the [clinic models](../frontend/src/app/core/models.ts), [accounts](../frontend/src/app/core/accounts.ts) and [laboratory models](../frontend/src/app/core/laboratory.ts). Preserve date-only values as YYYY-MM-DD. All listed arrays are required, including empty ones. Optionally include `data.removed` with arrays for soft-deleted patients, invoices and lab orders. Scope every collection and nested field to the authenticated employee and clinic. The current client loads the complete authorized view, so API-side pagination requires a frontend change.
+The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1"}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup because the dashboard, reports and header search combine records from several features.
 
-## Commit an edit
+The ETag identifies the revision of the clinic data visible to that session. Treat it as opaque and bind it to the employee, clinic and visibility scope. Each record list GET and record write carries the current revision in `If-Match`. Read the requested revision or reject it with 412. Compare the revision and commit all effects of a write in one database transaction, then return a successful response with the new strong ETag. The frontend uses this tag to re-read the affected lists and displays their canonical records. Return `Cache-Control: no-store` on private responses.
 
-Creating a patient produces a request like this. The client uses stable string IDs for linked records, including newly created records. Preserve those IDs in the response.
+Use HTTP 401 for an expired session, 403 for a denied action, and 400 or 422 with a user-facing Problem Details `detail` for validation. On conflict (409 or 412), a lost response, or a failed read after a commit, the client asks for a reload before another save. Configure ASP.NET Core to issue and validate Angular's same-origin `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header alongside the HTTP-only session cookie.
+
+## Example: create a patient
+
+The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`. Angular sends this patient directly as JSON in `POST /api/patients` with `If-Match: "r41"`.
 
 ```json
 {
-  "revision": "rev-1",
-  "changes": {
-    "patients": {
-      "upsert": [{
-        "id": "P-902863ef-bede-44c5-b959-6cb8a23b1de1", "name": "Test Patient",
-        "phone": "0700000000", "email": "", "birthDate": "1995-04-20",
-        "dentistId": "", "allergies": "", "medications": "", "history": "",
-        "registered": "2026-12-02"
-      }],
-      "deleteIds": []
-    }
-  }
+  "id": "P-902863ef-bede-44c5-b959-6cb8a23b1de1",
+  "name": "Test Patient", "phone": "0700000000", "email": "",
+  "birthDate": "1995-04-20", "dentistId": "", "allergies": "",
+  "medications": "", "history": "", "registered": "2026-12-02"
 }
 ```
 
-Apply all named changes in one database transaction. Compare the opaque revision with the current revision inside that transaction. Reject a stale write with 409 or 412 and issue a new revision on success. The screen adopts the canonical records in the response. If a response is lost, the user reloads to check whether the server committed the edit before trying again.
+Validate the request, persist the supplied stable ID, and return 201 with the new `ETag: "r42"`. Angular then reads `GET /api/patients` using `If-Match: "r42"`. Editing the same patient uses PUT with their ID in the URL. Record writes may return an empty body. Use camelCase, string IDs, integer fils (1,000 fils per JOD) and YYYY-MM-DD date-only values. See [clinic types](../frontend/src/app/core/models.ts), [accounting types](../frontend/src/app/core/accounts.ts) and [laboratory types](../frontend/src/app/core/laboratory.ts).
 
-- Ordinary collections send only new or updated rows in `upsert` and explicitly removed IDs in `deleteIds`. Omitted rows are untouched. Nested arrays such as invoice payments travel with their owning row. Return arrays in their intended display order.
-- Soft deletion and restoration also use the literal keys `removed.patients`, `removed.invoices` and `removed.labOrders`. Moving an invoice to the recycle bin changes both collections in the same request.
-- The `rates` key carries the full, ordered rate history visible to the caller. Preserve entries outside their scope. Multiple rates can have the same effective date and doctor.
-- Treat the body as a proposed change. Authorize each affected record and field, derive audit authors from the session, and independently validate or calculate protected values such as payments, earnings and inventory movements. Hidden records and fields must survive a scoped update. Reject ID collisions and unauthorized inserts, edits or deletions.
-- Use 400 or 422 with a user-facing Problem Details `detail` for validation, 403 for a denied action, and 401 when the session expires. Return a new workspace only after a successful commit. A 204 response is valid for a patient upload only, not a workspace write.
+## Operations that affect several records
+
+Each user action sends one business write. Recording an insurer payment calls `POST /api/invoices/{id}/payments` with the payer, amount, method, date and request ID. The backend posts the payment and updates the claim in the same transaction. Similarly, the appointment endpoint consumes a linked waiting entry, the purchase receipt endpoint updates stock, and fitting a lab order adds a treatment-plan session. Derive permissions, audit authors, balances and earnings on the server. Preserve request IDs on payments and other operations that support retries.
 
 ## Attachments
 
-Patient metadata uses `{ "id": "file-1", "patientId": "P-1", "name": "scan.png", "date": "2026-12-02", "size": 12000 }`, with size in bytes. Authorize both the patient and requested file when serving bytes.
+| Operation | Request and response |
+| --- | --- |
+| List a patient's files | GET `/patients/{patientId}/files` returns metadata rows with `id`, `patientId`, `name`, `date` and `size` in bytes. |
+| Attach a patient file | POST a multipart field named `file` to the same path. Return 204 after storing and linking it. |
+| Read a patient file | GET `/patients/{patientId}/files/{fileId}` returns the bytes. |
+| Stage a laboratory file | POST a multipart field named `file` to `/lab-files`. Return 201 with `{"id":"file-123"}`. |
+| Read a laboratory file | GET `/lab-files/{id}` returns the bytes. |
 
-A lab upload is staged for the employee and clinic that uploaded it. The subsequent workspace PATCH links its ID to a lab directory entry or order. Claim those files atomically with that save. Expire unclaimed uploads on the server so failed saves cannot leave permanent orphan files. Check ownership and access on both linking and download.
+File transport is session-authorized separately from the revisioned record lists. Patient-file writes and staged uploads do not advance the record-list revision. Claim staged lab uploads atomically when their owning directory entry, order or note is saved. Check ownership and expire unclaimed files.
 
 ## First integration check
 
-1. Start the .NET API, establish a test employee session on the same origin and run `npm run start:api`.
-2. Open the app and check that the first GET returns that employee and only their authorized records.
-3. Add a fictional patient. Inspect the PATCH, refresh the page and confirm the persisted patient appears.
-4. Open two tabs on the same revision. Save in one and make a second edit in the other. The server should reject the stale edit and the UI should ask for a reload.
-5. Upload and download a patient attachment, then attach a file to a lab order and reopen it. Check the downloaded content with the original.
+1. Start the API and Angular in connected mode with a signed-in test employee. Inspect `GET /api/me` and the authorized resource lists.
+2. Add a fictional patient. Inspect the POST, reload the browser and find that patient. Edit, delete and restore the unused record.
+3. Open two tabs at the same revision. Save in the first, then try saving in the second. Verify that the stale write is rejected.
+4. Record a payment or book a waiting-list patient. Confirm there is one business write and the linked records agree after reloading.
+5. Upload and download a patient attachment, then attach a file to a lab order and reopen it.
 
-Angular's HTTP tests exercise the client contract with simulated responses. Live interoperability depends on running these checks against the team's API.
+The [HTTP tests](../frontend/src/app/core/api/clinic-resources.spec.ts) exercise the client contract using simulated responses. Run the checks above against the team's .NET service before deploying.

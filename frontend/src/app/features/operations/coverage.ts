@@ -69,22 +69,29 @@ export class Coverage {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        const id = this.selected() || nextId('INS-', s.providers);
-        if (
-          s.providers.some(
-            (p) => p.id !== id && p.name.toLowerCase() === value.name.trim().toLowerCase(),
+      await this.store.mutate(
+        (s) => {
+          const id = this.selected() || nextId('INS-', s.providers);
+          if (
+            s.providers.some(
+              (p) => p.id !== id && p.name.toLowerCase() === value.name.trim().toLowerCase(),
+            )
           )
-        )
-          throw new Error('A provider with this name already exists.');
-        return {
-          ...s,
-          providers: [
-            { ...value, id, name: value.name.trim() },
-            ...s.providers.filter((p) => p.id !== id),
-          ],
-        };
-      });
+            throw new Error('A provider with this name already exists.');
+          return {
+            ...s,
+            providers: [
+              { ...value, id, name: value.name.trim() },
+              ...s.providers.filter((p) => p.id !== id),
+            ],
+          };
+        },
+        (api, next, before) =>
+          api.insurance.saveProvider(
+            next.providers[0],
+            before.providers.some((p) => p.id === next.providers[0].id),
+          ),
+      );
       this.editing.set(false);
       this.feedback.show('Insurance provider saved.');
     } catch (e) {
@@ -102,28 +109,35 @@ export class Coverage {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        const id = this.selected() || nextId('POL-', s.policies);
-        if (
-          s.policies.some(
-            (p) =>
-              p.id !== id &&
-              p.patientId === value.patientId &&
-              p.providerId === value.providerId &&
-              p.member === value.member &&
-              p.start <= value.end &&
-              value.start <= p.end,
+      await this.store.mutate(
+        (s) => {
+          const id = this.selected() || nextId('POL-', s.policies);
+          if (
+            s.policies.some(
+              (p) =>
+                p.id !== id &&
+                p.patientId === value.patientId &&
+                p.providerId === value.providerId &&
+                p.member === value.member &&
+                p.start <= value.end &&
+                value.start <= p.end,
+            )
           )
-        )
-          throw new Error('An overlapping policy already exists for this member.');
-        return {
-          ...s,
-          policies: [
-            { ...value, id, member: value.member.trim(), limit: toFils(value.limit) },
-            ...s.policies.filter((p) => p.id !== id),
-          ],
-        };
-      });
+            throw new Error('An overlapping policy already exists for this member.');
+          return {
+            ...s,
+            policies: [
+              { ...value, id, member: value.member.trim(), limit: toFils(value.limit) },
+              ...s.policies.filter((p) => p.id !== id),
+            ],
+          };
+        },
+        (api, next, before) =>
+          api.insurance.savePolicy(
+            next.policies[0],
+            before.policies.some((p) => p.id === next.policies[0].id),
+          ),
+      );
       this.editing.set(false);
       this.feedback.show('Patient policy saved.');
     } catch (e) {

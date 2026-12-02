@@ -55,7 +55,7 @@ If a ticket changes how patient suggestions look in every form, start in `ui/pat
 
 ## How shared state works
 
-[ClinicStore](src/app/core/clinic-store.ts) is a root-provided Angular service. In API mode it loads the signed-in employee and records from the [workspace API](src/app/core/workspace-api.ts). In demo mode [DemoWorkspace](src/app/core/demo-workspace.ts) builds fictional records using [seed.ts](src/app/core/seed.ts) and [account-seed.ts](src/app/core/account-seed.ts), then overlays the collections saved in this browser. Pages read the store's read-only `data` signal or derived signals such as `plans`, `lowStock` and `pendingClaims`. A page can keep its search query or open dialog in a local signal.
+[ClinicStore](src/app/core/clinic-store.ts) is a root-provided Angular service. In API mode it loads the signed-in employee and records from the [session service](src/app/core/api/session.api.ts) and [feature API services](../docs/backend-integration.md#where-to-connect-each-feature). In demo mode [DemoWorkspace](src/app/core/demo-workspace.ts) builds fictional records using [seed.ts](src/app/core/seed.ts) and [account-seed.ts](src/app/core/account-seed.ts), then overlays the collections saved in this browser. Pages read the store's read-only `data` signal or derived signals such as `plans`, `lowStock` and `pendingClaims`. A page can keep its search query or open dialog in a local signal.
 
 A write goes through `ClinicStore.mutate(current => next)`. The callback checks the latest records and returns new versions of the affected collections. The store persists those collections together and publishes the new state. Angular `computed()` values then refresh dependent views. In demo mode, Web Locks serialize commits across tabs where available, and storage events reload changes. In API mode, the server checks the revision and returns the committed records.
 
@@ -65,7 +65,7 @@ flowchart TD
     Form --> Clinic["ClinicStore"]
     Action --> Clinic
     Clinic -->|Demo| Snapshot["Browser snapshot"]
-    Clinic -->|API| Server["PATCH /api/workspace"]
+    Clinic -->|API| Server["Feature API service"]
     Snapshot --> State["ClinicData signal"]
     Server -->|Committed records| State
     State --> Page["Feature tables"]
@@ -108,7 +108,7 @@ Demo records, selected employee and attachments use the stores below. In API mod
 
 An existing browser keeps its seed date and overlays saved collections. When adding a collection, check both a fresh seed and an older snapshot in `readSnapshot()`. If local storage fills up, the shell displays a notice and new changes last for the current session. For a fresh demo without disturbing saved work, open the app in a separate browser profile.
 
-Run `npm run start:api` for server-backed records and attachments. The connected build loads employee identity from the server, sends changes through `ClinicStore.mutate()` and publishes the acknowledged workspace. See the [backend integration guide](../docs/backend-integration.md) for proxy setup, endpoints, example payloads and first-run checks.
+Run `npm run start:api` for server-backed records and attachments. The connected build loads employee identity from the server, sends changes through `ClinicStore.mutate()` and refreshes the affected resource lists. See the [backend integration guide](../docs/backend-integration.md) for proxy setup, endpoints, example payloads and first-run checks.
 
 ## Making and checking a change
 

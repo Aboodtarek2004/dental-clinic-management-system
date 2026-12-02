@@ -37,7 +37,7 @@ Run these commands in `frontend/` after `npm ci`. Stop the running development s
 | Demo | `npm start` | `npm run build` | Fictional records and browser storage. Select a demo employee in the header. |
 | API | `npm run start:api` | `npm run build:api` | Records and employee identity come from the signed-in server session. Patient and lab files use HTTP. |
 
-For API mode, start the backend and establish a test employee session on the same origin. Angular requests `/api/workspace` before opening a screen. The development proxy defaults to `http://localhost:5080`; change the target in [proxy.api.json](frontend/proxy.api.json) if your API listens elsewhere. Demo edits stay in the browser when switching modes.
+For API mode, start the backend and establish a test employee session on the same origin. Angular reads the signed-in employee from `/api/me` and gets records from feature endpoints such as `/api/patients` and `/api/appointments`. The development proxy defaults to `http://localhost:5080`; change the target in [proxy.api.json](frontend/proxy.api.json) if your API listens elsewhere. Demo edits stay in the browser when switching modes.
 
 ![Dental Clinic OS dashboard](design-previews/blue/clinic-overview-live.jpg)
 
@@ -66,7 +66,7 @@ Use the language switch in the sidebar or mobile header to change between Englis
 | npm cannot find `package.json` | Run npm commands inside `frontend/`, the directory containing the [package manifest](frontend/package.json). |
 | Port 4201 is busy | Stop the other development server or run `npm start -- --port 4202` and open the address printed in the terminal. The new port has its own demo data. |
 | A sidebar item is missing or a direct URL redirects | Check the selected staff profile. The [feature guide](docs/features.md) lists the roles that can open each area. |
-| The API workspace fails to open | Check the status of `GET /api/workspace`. A 401 requires a signed-in session. For a connection failure, check the API listener and proxy target. A 200 response must match the [workspace envelope](docs/backend-integration.md#session-and-workspace). |
+| The API workspace fails to open | Check the status of `GET /api/me`. A 401 requires a signed-in session. For a connection failure, check the API listener and proxy target. A 200 response must match the [session contract](docs/backend-integration.md#session-and-revisions). |
 | The API asks for a reload after a save | Reload and check the record before retrying. A stale revision or an interrupted response can trigger this message. |
 | A teammate sees different demo records | Each browser origin has its own data. Use the same host and port to reopen your demo, or a fresh browser profile to reproduce the initial seed. |
 
