@@ -1,18 +1,18 @@
 # Dental Clinic OS
 
-[Frontend architecture](frontend/README.md) · [Contributing](CONTRIBUTING.md)
-
 Dental Clinic OS is an Angular 22 frontend for a single dental practice. A team member can follow a visit from booking to a tooth finding, treatment plan, invoice and payment. The dashboard brings the day’s appointments, receipts, pending insurance claims and low-stock alerts into one view.
 
-The application runs locally with fictional records. Each browser keeps its own working copy of the data, so teammates can test workflows independently. Use fictional patient information and attachments when demonstrating the app.
+The demo starts with fictional records and saves edits in the browser. Setup requires the frontend alone. The planned C# / ASP.NET Core API and a shared clinic database are outside this repository. Use fictional patient information and attachments when demonstrating the app.
 
-![Dental Clinic OS dashboard](design-previews/blue/clinic-overview-live.jpg)
+## Start here
 
-## How the frontend fits together
-
-The application lives in `frontend/`. The Angular shell owns the sidebar and top bar. The router loads each screen from `src/app/features/`. Feature components handle user input and display data. Shared controls live in `src/app/ui/`, and `src/app/core/` contains the typed records, business rules and browser storage.
-
-For example, confirming a goods receipt updates the receipt and inventory collections together in `ClinicStore`. The materials table reads the updated quantities from that store. Recording a supplier payment updates the payable balance through a separate action. Follow both actions in the [frontend developer guide](frontend/README.md#follow-a-purchase-from-form-to-dashboard).
+| I want to… | Start with |
+| --- | --- |
+| Run the app and try a patient visit | [Local setup](#run-the-app) and [visit walkthrough](#try-one-complete-visit) |
+| Find a screen, its URL and the code to change | [Feature and route guide](docs/features.md) |
+| Understand `features/`, `ui/` and `core/` | [Frontend architecture and worked booking example](frontend/README.md#follow-an-appointment-from-click-to-calendar) |
+| Trace which records a workflow reads or changes | [Data and workflow guide](docs/data-and-workflows.md) |
+| Test a change and hand it to a teammate | [Contribution and review guide](CONTRIBUTING.md) |
 
 ## Run the app
 
@@ -27,11 +27,13 @@ npm start
 
 Open the [local dashboard](http://127.0.0.1:4201/overview). The first session opens as **Salma Ali**, the demo clinic administrator. Select the staff name or avatar in the top bar to try another role. Stop the development server with `Ctrl+C`.
 
+![Dental Clinic OS dashboard](design-previews/blue/clinic-overview-live.jpg)
+
 ## Try one complete visit
 
 1. On the dashboard, select **Add patient** and enter a fictional patient. In their record, select **Book visit**. The calendar checks both the patient’s and the dentist’s availability.
 2. Open **Dental chart** in the sidebar and choose the patient. Select a tooth by its FDI number, record a finding, then use **Plan procedure** to carry that patient and tooth into a new treatment plan.
-3. Open the saved plan and choose **Create invoice**. Record a partial patient payment and check the remaining balance. For an insured invoice, record the claim approval and the insurer’s eventual payment separately.
+3. As the administrator, open the saved plan and choose **Create invoice**. Confirm the treating doctor and commission for this invoice. Record a partial patient payment and check the remaining balance. For an insured invoice, enter the insurer's share, review the claim in **Insurance**, then record the insurer's payment when it arrives.
 4. Return to the dashboard and open **Daily collections** to see the invoices with payments received on the selected date. In **Reports**, choose a day, week or month and export the results to Excel.
 
 ## Demo workspaces
@@ -45,6 +47,15 @@ Open the [local dashboard](http://127.0.0.1:4201/overview). The first session op
 
 Use the language switch in the sidebar or mobile header to change between English and العربية. Arabic uses a right-to-left layout. The tooth chart preserves the patient’s anatomical left and right. Under **Appearance** in the sidebar, each staff profile can choose Classic blue or Ice blue on this browser.
 
+## Troubleshooting a first run
+
+| Symptom | What to check |
+| --- | --- |
+| npm cannot find `package.json` | Run npm commands inside `frontend/`, the directory containing the [package manifest](frontend/package.json). |
+| Port 4201 is busy | Stop the other development server or run `npm start -- --port 4202` and open the address printed in the terminal. The new port has its own demo data. |
+| A sidebar item is missing or a direct URL redirects | Check the selected staff profile. The [feature guide](docs/features.md) lists the roles that can open each area. |
+| A teammate sees different records | Each browser origin has its own data. Use the same host and port to reopen your demo, or a fresh browser profile to reproduce the initial seed. |
+
 ## Verify a change
 
 Run both commands from `frontend/`.
@@ -56,4 +67,4 @@ npm run build
 
 The production browser files are written to `frontend/dist/dental-clinic/browser/`. For a static preview, serve that directory and route application URLs such as `/patients/P-1042` to `index.html`.
 
-The [frontend guide](frontend/README.md) maps the routes, storage and business rules. The [contribution guide](CONTRIBUTING.md) covers branches, testing and pull requests.
+The [Angular workspace](frontend/angular.json) defines the development server, test runner and production build. The [contribution guide](CONTRIBUTING.md) gives manual checks by workflow.
