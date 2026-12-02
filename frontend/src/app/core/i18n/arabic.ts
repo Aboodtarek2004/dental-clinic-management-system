@@ -2,6 +2,11 @@ import { laboratoryArabic } from './laboratory-ar';
 import { accountArabic } from './accounts-ar';
 
 export const arabic = {
+  'Reload the workspace to check the latest records before saving.': 'أعد تحميل مساحة العمل لمراجعة آخر التغييرات قبل الحفظ.',
+  'Sign in to the clinic and reload the workspace.': 'سجّل الدخول إلى نظام العيادة ثم أعد تحميل مساحة العمل.',
+  'Could not reach the clinic server.': 'تعذّر الاتصال بخادم العيادة.',
+  'The clinic server could not complete the request.': 'تعذّر على خادم العيادة إكمال الطلب.',
+  'The server returned an invalid file ID.': 'أعاد الخادم معرّف ملف غير صالح.',
   ...accountArabic,
   ...laboratoryArabic,
   'This section could not be loaded. Reload the page to try again.': 'تعذّر تحميل هذا القسم. أعد تحميل الصفحة للمحاولة مرة أخرى.',

@@ -1,6 +1,6 @@
 import { Component, inject, input, model, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PendingLabFile, readLabFile } from '../../core/attachments';
+import { ClinicFiles, PendingLabFile } from '../../core/attachments';
 import { errorText } from '../../core/clinic-store';
 import { downloadBlob } from '../../core/download';
 import { LanguageService } from '../../core/i18n/language';
@@ -15,6 +15,7 @@ import { Icon } from '../../ui/icon';
     '.file-options{display:flex;align-items:end;gap:12px;flex-wrap:wrap}.file-options label{min-width:0}.file-options input{max-width:100%}.file-options .field{flex:1 1 170px}.file-options .btn{position:relative;display:inline-flex;cursor:pointer}.file-options .btn:focus-within{outline:3px solid var(--blue)}.file-options .btn input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}',
 })
 export class LabFiles {
+  private readonly fileStorage = inject(ClinicFiles);
   readonly i18n = inject(LanguageService);
   readonly files = input<LabAttachment[]>([]);
   readonly editable = input(false);
@@ -35,7 +36,7 @@ export class LabFiles {
   async download(meta: LabAttachment): Promise<void> {
     this.error.set('');
     try {
-      downloadBlob(await readLabFile(meta.id), meta.name);
+      downloadBlob(await this.fileStorage.readLabFile(meta.id), meta.name);
     } catch (reason) {
       this.error.set(errorText(reason));
     }

@@ -1,6 +1,6 @@
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PendingLabFile, withLabFiles } from '../../core/attachments';
+import { ClinicFiles, PendingLabFile } from '../../core/attachments';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { newId } from '../../core/date';
 import { toFils } from '../../core/finance';
@@ -26,6 +26,7 @@ export type LabAction = keyof typeof labActions;
 })
 export class LabOrderAction implements OnInit {
   readonly store = inject(ClinicStore);
+  private readonly fileStorage = inject(ClinicFiles);
   readonly i18n = inject(LanguageService);
   private readonly labs = inject(LaboratoryStore);
   private readonly feedback = inject(Feedback);
@@ -79,7 +80,7 @@ export class LabOrderAction implements OnInit {
           });
           break;
         case 'note':
-          await withLabFiles(this.pending(), (files) =>
+          await this.fileStorage.withLabFiles(this.pending(), (files) =>
             this.labs.addNote(order.id, this.note, files),
           );
           break;

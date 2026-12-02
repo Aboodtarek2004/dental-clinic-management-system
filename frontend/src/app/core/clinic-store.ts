@@ -1,7 +1,16 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Appointment, Claim, ClinicData, Invoice, Patient, Payment, Plan } from './models';
 import { dateKey, nextId, newId } from './date';
-import { createDemo } from './seed';
+import { HttpErrorResponse } from '@angular/common/http';
+import { DemoWorkspace } from './demo-workspace';
+import {
+  API_BASE,
+  WorkspaceApi,
+  Workspace,
+  apiError,
+  emptyClinic,
+  reloadWorkspace,
+} from './workspace-api';
 import { balances, paymentLimit, validateInvoiceDraft } from './finance';
 import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
@@ -9,48 +18,18 @@ import { visibleLabOrders } from './laboratory';
 import { procedureRef } from './accounts';
 import type { InvoiceCommission } from './models';
 
-const storageKey = 'dental-clinic-os.v1';
-interface Snapshot {
-  version?: number;
-  anchor: string;
-  changes: Partial<ClinicData>;
-}
-const emptySnapshot = (): Snapshot => ({ anchor: dateKey(), changes: {} });
-function readSnapshot(raw: string | null): Snapshot {
-  if (!raw) return emptySnapshot();
-  const value = JSON.parse(raw) as Snapshot;
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(value.anchor) ||
-    !value.changes ||
-    typeof value.changes !== 'object'
-  )
-    throw new Error('Invalid workspace data.');
-  // Existing workspaces start with an empty supplier ledger. Only a fresh demo includes a sample order.
-  if (!value.version && !value.changes.labOrders) value.changes.labOrders = [];
-  if ((value.version ?? 1) < 3) {
-    // Historical workspaces have no evidence of these demo purchases, payouts or commissions.
-    value.changes = {
-      purchases: [],
-      supplierPayments: [],
-      expenses: [],
-      expensePayments: [],
-      earnings: [],
-      doctorPayments: [],
-      receipts: [],
-      ...value.changes,
-    };
-  }
-  return value;
-}
-
 @Injectable({ providedIn: 'root' })
 export class ClinicStore {
   private readonly i18n = inject(LanguageService);
   readonly storageNotice = signal('');
-  private lastStored: string | null = null;
-  private snapshot = this.initialSnapshot();
-  private base = createDemo(this.snapshot.anchor);
-  private readonly state = signal<ClinicData>({ ...this.base, ...this.snapshot.changes });
+  readonly apiMode = inject(API_BASE) !== null;
+  private readonly api = this.apiMode ? inject(WorkspaceApi) : null;
+  private readonly state = signal<ClinicData>(emptyClinic());
+  private readonly demo = this.apiMode
+    ? null
+    : new DemoWorkspace(this.storageNotice, (data) => this.state.set(data));
+  private workspace?: Workspace;
+  private writes = Promise.resolve();
   readonly data = this.state.asReadonly();
   readonly invoices = computed(() => this.data().invoices);
   private readonly appointmentRows = computed(() => this.data().appointments);
@@ -64,7 +43,7 @@ export class ClinicStore {
     ),
   );
   readonly today = signal(dateKey());
-  private readonly profileId = signal(this.initialProfile());
+  private readonly profileId = signal(this.apiMode ? '' : this.initialProfile());
   readonly profile = computed(
     () =>
       this.staffRows().find((person) => person.id === this.profileId() && person.active) ??
@@ -111,29 +90,18 @@ export class ClinicStore {
   });
   constructor() {
     const refreshDate = () => this.today.set(dateKey());
-    const reload = (event: StorageEvent) => {
-      if (event.key !== storageKey && event.key !== null) return;
-      this.snapshot = this.initialSnapshot();
-      this.base = createDemo(this.snapshot.anchor);
-      this.state.set({ ...this.base, ...this.snapshot.changes });
-    };
     const timer = window.setInterval(refreshDate, 60_000);
-    window.addEventListener('storage', reload);
     inject(DestroyRef).onDestroy(() => {
       window.clearInterval(timer);
-      window.removeEventListener('storage', reload);
+      this.demo?.destroy();
     });
   }
-  private initialSnapshot(): Snapshot {
-    try {
-      this.lastStored = localStorage.getItem(storageKey);
-      return readSnapshot(this.lastStored);
-    } catch {
-      this.storageNotice.set(
-        'Browser storage is unavailable or could not be read. Changes may be limited to this session.',
-      );
-      return emptySnapshot();
-    }
+
+  async initialize(): Promise<void> {
+    if (!this.api) return;
+    this.workspace = await this.api.load();
+    this.profileId.set(this.workspace.profileId);
+    this.state.set(this.workspace.data);
   }
   private initialProfile(): string {
     try {
@@ -143,7 +111,7 @@ export class ClinicStore {
     }
   }
   switchProfile(id: string): void {
-    if (!this.data().staff.some((p) => p.id === id && p.active)) return;
+    if (this.apiMode || !this.data().staff.some((p) => p.id === id && p.active)) return;
     this.profileId.set(id);
     try {
       sessionStorage.setItem('dental-profile', id);
@@ -164,62 +132,50 @@ export class ClinicStore {
     return this.role() !== 'Accountant' && this.patients().some((p) => p.id === id);
   }
 
-  // Persist only changed collections. Financial records that change together share one localStorage write.
   async mutate(update: (current: ClinicData) => ClinicData): Promise<void> {
-    if (navigator.locks) {
-      await navigator.locks.request(storageKey, () => this.commit(update));
-    } else {
-      this.commit(update);
-    }
-  }
-  private commit(update: (current: ClinicData) => ClinicData): void {
-    let latest = this.snapshot;
-    if (!this.storageNotice()) {
-      try {
-        const raw = localStorage.getItem(storageKey);
-        if (raw !== this.lastStored) latest = readSnapshot(raw);
-      } catch {
-        throw new Error('The workspace could not be read. Please reload before saving.');
-      }
-    }
-    if (latest.anchor !== this.snapshot.anchor) this.base = createDemo(latest.anchor);
-    const current = { ...this.base, ...latest.changes };
-    const next = update(current);
-    if (next.removed?.patients?.length) {
-      const deleted = new Set(next.removed.patients.map((p) => p.id));
-      const linked = [
-        'appointments',
-        'plans',
-        'invoices',
-        'labOrders',
-        'notes',
-        'findings',
-        'waiting',
-        'policies',
-      ] as const;
-      if (
-        linked.some(
-          (key) => next[key] !== current[key] && next[key].some((r) => deleted.has(r.patientId)),
+    const checked = (current: ClinicData) => {
+      const next = update(current);
+      if (next.removed?.patients?.length) {
+        const deleted = new Set(next.removed.patients.map((p) => p.id));
+        const linked = [
+          'appointments',
+          'plans',
+          'invoices',
+          'labOrders',
+          'notes',
+          'findings',
+          'waiting',
+          'policies',
+        ] as const;
+        if (
+          linked.some(
+            (key) => next[key] !== current[key] && next[key].some((r) => deleted.has(r.patientId)),
+          )
         )
-      )
-        throw new Error('Restore the patient first.');
-    }
-    const changes: Partial<ClinicData> = { ...latest.changes };
-    for (const key of Object.keys(next) as (keyof ClinicData)[]) {
-      if (next[key] !== current[key]) Object.assign(changes, { [key]: next[key] });
-    }
-    const snapshot = { version: 3, anchor: latest.anchor, changes };
+          throw new Error('Restore the patient first.');
+      }
+      return next;
+    };
+    if (this.demo) return this.demo.mutate(checked);
+    // Each local command uses the revision acknowledged for the preceding command.
+    const pending = this.writes.then(() => this.saveRemote(checked));
+    this.writes = pending.catch(() => {});
+    return pending;
+  }
+
+  private async saveRemote(update: (current: ClinicData) => ClinicData): Promise<void> {
+    if (!this.api || !this.workspace || this.storageNotice()) throw new Error(reloadWorkspace);
+    const next = update(this.workspace.data);
     try {
-      const serialized = JSON.stringify(snapshot);
-      localStorage.setItem(storageKey, serialized);
-      this.lastStored = serialized;
-    } catch {
-      this.storageNotice.set(
-        'Browser storage is full or unavailable. New changes last for this session only.',
-      );
+      this.workspace = await this.api.save(this.workspace, next);
+      this.state.set(this.workspace.data);
+    } catch (error) {
+      // A lost response may follow a successful commit. Require a fresh read before another write.
+      if (!(error instanceof HttpErrorResponse) || ![400, 403, 422].includes(error.status)) {
+        this.storageNotice.set(reloadWorkspace);
+      }
+      throw apiError(error);
     }
-    this.snapshot = snapshot;
-    this.state.set(next);
   }
   async savePatient(patient: Patient): Promise<string> {
     let id = patient.id;

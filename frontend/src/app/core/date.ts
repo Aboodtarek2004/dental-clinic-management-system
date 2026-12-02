@@ -1,3 +1,5 @@
+import { apiBaseUrl } from '../../environments/data-source';
+
 export function dateKey(date = new Date()): string {
   const year = date.getFullYear();
   const sign = year < 0 ? '-' : year > 9999 ? '+' : '';
@@ -50,6 +52,8 @@ export function newId(): string {
   return crypto.randomUUID();
 }
 export function nextId(prefix: string, values: readonly { id: string }[], minimum = 1): string {
+  // Staff may see only a subset of records in API mode.
+  if (apiBaseUrl !== null) return prefix + newId();
   const next =
     values.reduce(
       (max, item) => Math.max(max, Number(item.id.slice(prefix.length)) || 0),

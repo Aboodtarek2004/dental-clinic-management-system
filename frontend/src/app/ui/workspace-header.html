@@ -31,7 +31,8 @@
   <button
     type="button"
     class="profile-trigger"
-    [attr.aria-label]="i18n.t('Switch demo staff profile')"
+    [disabled]="store.apiMode"
+    [attr.aria-label]="store.apiMode ? store.profile().name : i18n.t('Switch demo staff profile')"
     (click)="profiles.emit()"
   >
     <span class="staff-avatar" aria-hidden="true">{{ initials(store.profile().name) }}</span>
@@ -39,7 +40,10 @@
       ><strong
         ><bdi>{{ store.profile().name }}</bdi></strong
       ><small>{{ i18n.label(store.role()) }}</small></span
-    ><ui-icon name="chevron-down" />
+    >
+    @if (!store.apiMode) {
+      <ui-icon name="chevron-down" />
+    }
   </button>
 </header>
 @defer (when searching()) {
