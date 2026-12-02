@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { balances, invoiceStatus, paymentLimit, toFils } from '../../core/finance';
+import { balances, paymentLimit, toFils } from '../../core/finance';
 import { newId } from '../../core/date';
 import { Invoice, Payment } from '../../core/models';
 import { Badge } from '../../ui/badge';
@@ -35,7 +35,7 @@ export class InvoiceDetail {
   readonly id = input.required<string>();
   readonly store = inject(ClinicStore);
   private readonly feedback = inject(Feedback);
-  readonly invoice = computed(() => this.store.data().invoices.find((i) => i.id === this.id()));
+  readonly invoice = computed(() => this.store.invoices().find((i) => i.id === this.id()));
   readonly claim = computed(() => this.store.data().claims.find((c) => c.invoiceId === this.id()));
   readonly balance = computed(() => (this.invoice() ? balances(this.invoice()!) : undefined));
   readonly paying = signal(false);
@@ -53,7 +53,6 @@ export class InvoiceDetail {
   readonly amount = signal<number | null>(null);
   readonly method = signal('Card');
   readonly error = signal('');
-  readonly status = invoiceStatus;
   openInsurance(invoice: Invoice) {
     this.insuranceAmount.set(invoice.insurerShare / 1000);
     this.error.set('');

@@ -16,7 +16,7 @@ import { invoiceCommissionPreview } from './invoice-commission';
 import { procedureRef } from './accounts';
 import { Invoice, InvoiceCommission } from './models';
 import { applyMovement } from './inventory-accounting';
-import { accountReports } from './account-reports';
+import { accountReport } from './account-reports';
 
 describe('inventory and finance postings', () => {
   let store: ClinicStore, accounts: AccountStore, day: string;
@@ -117,14 +117,15 @@ describe('inventory and finance postings', () => {
       { id: 'in', date: day, delta: 1, note: 'Donation' },
       90000,
     );
-    const reports = accountReports(
+    const report = accountReport(
+      'consumption',
       { ...store.data(), inventory: [later] },
       day,
       day,
       (s) => s,
       (s) => s,
     );
-    expect(reports.consumption.rows[0][2]).toBe(recorded / 1000);
+    expect(report.rows[0][2]).toBe(recorded / 1000);
   });
   it('records an unpaid utility bill and only posts actual payments to cash', async () => {
     const before = financialSummary(store.data());

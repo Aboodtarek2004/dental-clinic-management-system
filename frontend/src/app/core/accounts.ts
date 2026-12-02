@@ -1,5 +1,5 @@
 import type { ClinicData, StockItem } from './models';
-import { balances } from './finance';
+import { netInvoiceTotal } from './finance';
 import { labTotals } from './laboratory';
 
 export interface Supplier {
@@ -175,7 +175,7 @@ export function financialSummary(s: ClinicData) {
     earned = sumAmount(s.earnings),
     lab = labTotals(s.labOrders);
   const consumed = s.inventory.reduce((n, i) => n + consumption(i).cost, 0);
-  const revenue = s.invoices.reduce((n, i) => n + balances(i).total, 0);
+  const revenue = s.invoices.reduce((n, i) => n + netInvoiceTotal(i), 0);
   return {
     patient,
     insurer,

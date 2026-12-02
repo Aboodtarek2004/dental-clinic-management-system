@@ -1,7 +1,11 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { accountReportOptions, accountReports } from '../../core/account-reports';
+import {
+  accountReport,
+  accountReportOptions,
+  type AccountReportKind,
+} from '../../core/account-reports';
 import { clinicActivityReport, laboratoryExpenseReport } from '../../core/clinic-reports';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { monthStart, shiftDay, shiftMonth, startOfWeek } from '../../core/date';
@@ -64,7 +68,7 @@ export class Reports {
       this.store.staffName(id),
     ),
   );
-  private readonly labReport = computed(() => {
+  readonly labReport = computed(() => {
     const laboratoryId = this.selectedLaboratoryId();
     const orders = this.store.data().labOrders;
     const laboratories = this.store.laboratoryMap();
@@ -75,27 +79,29 @@ export class Reports {
       (id) => this.store.patientName(id),
     );
   });
-  private readonly accounts = computed(() => {
+  readonly sections = computed(() => {
+    if (this.labOnly()) {
+      const lab = this.labReport();
+      return [lab.byLaboratory, lab.byOrder];
+    }
     const { start, end } = this.range();
-    return accountReports(
-      this.store.data(),
-      start,
-      end,
-      (key) => this.i18n.label(key),
-      (day) => this.i18n.date(day),
-    );
-  });
-
-  readonly result = computed(() => {
-    const clinic = this.clinicReport();
-    const lab = this.labReport();
-    const totals = { ...clinic.summary, labSummary: lab.totals };
-    if (this.labOnly()) return { ...totals, sections: [lab.byLaboratory, lab.byOrder] };
-    const accounts = this.accounts();
+    const data = this.store.data();
+    const build = (key: AccountReportKind) =>
+      accountReport(
+        key,
+        data,
+        start,
+        end,
+        (text) => this.i18n.label(text),
+        (day) => this.i18n.date(day),
+      );
     const selected = this.selectedAccount();
-    if (selected) return { ...totals, sections: [accounts[selected]] };
-    const activity = this.financePage ? [] : clinic.sections;
-    return { ...totals, sections: [lab.byLaboratory, ...activity, ...Object.values(accounts)] };
+    if (selected) return [build(selected)];
+    return [
+      this.labReport().byLaboratory,
+      ...(this.financePage ? [] : this.clinicReport().sections),
+      ...accountReportOptions.map(({ key }) => build(key)),
+    ];
   });
 
   protected readonly metrics = computed((): ReportMetric[] => {
@@ -103,7 +109,7 @@ export class Reports {
       case 'finance':
         return [];
       case 'laboratory': {
-        const { cost, paid, balance } = this.result().labSummary;
+        const { cost, paid, balance } = this.labReport().totals;
         return [
           { label: 'Costs in period (JOD)', value: cost / 1000 },
           { label: 'Paid in period (JOD)', value: paid / 1000 },
@@ -111,7 +117,7 @@ export class Reports {
         ];
       }
       case 'clinic': {
-        const { revenue, visits, registrations, balancesNow } = this.result();
+        const { revenue, visits, registrations, balancesNow } = this.clinicReport().summary;
         return [
           { label: 'Collections (JOD)', value: revenue / 1000, suffix: 'JOD' },
           { label: 'Appointments', value: visits },
@@ -156,7 +162,7 @@ export class Reports {
         {
           scope: this.scope(),
           range: this.range(),
-          sections: this.result().sections,
+          sections: this.sections(),
           metrics: this.metrics(),
           laboratoryName: laboratoryId
             ? (this.store.laboratoryMap().get(laboratoryId)?.name ?? '')

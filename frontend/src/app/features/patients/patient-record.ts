@@ -4,7 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { initials, newId, timestampDate } from '../../core/date';
-import { balances } from '../../core/finance';
+import { netInvoiceTotal } from '../../core/finance';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
@@ -74,9 +74,13 @@ export class PatientRecord {
     this.store.labOrders().filter((o) => o.patientId === this.id()),
   );
   readonly ordersWithFiles = computed(() => this.labOrders().filter((o) => o.attachments.length));
-  readonly invoices = computed(() =>
-    this.store.data().invoices.filter((i) => i.patientId === this.id()),
-  );
+  readonly invoices = computed(() => {
+    const patientId = this.id();
+    return this.store
+      .invoices()
+      .filter((invoice) => invoice.patientId === patientId)
+      .map((invoice) => ({ id: invoice.id, total: netInvoiceTotal(invoice) }));
+  });
   readonly activity = computed(() => {
     const result = this.visits().map((v) => ({
       id: v.id,
@@ -124,7 +128,6 @@ export class PatientRecord {
   });
   readonly dateOf = timestampDate;
   readonly initials = initials;
-  readonly balances = balances;
   selectTab(title: string): void {
     const section = Object.keys(recordSections).find((key) => recordSections[key] === title);
     void this.router.navigate([], {

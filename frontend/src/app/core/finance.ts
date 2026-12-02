@@ -3,6 +3,8 @@ import { isFdiTooth } from './dentition';
 export const toFils = (amount: number): number => Math.round(amount * 1000);
 export const subtotal = (items: readonly Procedure[]): number =>
   items.reduce((sum, item) => sum + item.fee, 0);
+export const netInvoiceTotal = (invoice: Invoice): number =>
+  subtotal(invoice.items) - invoice.discount;
 
 export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: Invoice): void {
   if (!s.patients.some((p) => p.id === draft.patientId))
@@ -33,22 +35,22 @@ export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: I
     draft.discount > subtotal(draft.items) ||
     !Number.isSafeInteger(draft.insurerShare) ||
     draft.insurerShare < 0 ||
-    draft.insurerShare > balances(draft).total
+    draft.insurerShare > netInvoiceTotal(draft)
   )
     throw new Error('Check the fees, discount and insurer share.');
 }
 
 export function balances(invoice: Invoice) {
-  const total = subtotal(invoice.items) - invoice.discount;
-  const patientPaid = invoice.payments.reduce(
-    (sum, p) => sum + (p.payer === 'Patient' ? p.amount : 0),
-    0,
-  );
-  const insurerPaid = invoice.payments.reduce(
-    (sum, p) => sum + (p.payer === 'Insurer' ? p.amount : 0),
-    0,
-  );
+  const total = netInvoiceTotal(invoice);
+  let patientPaid = 0;
+  let insurerPaid = 0;
+  for (const payment of invoice.payments) {
+    if (payment.payer === 'Patient') patientPaid += payment.amount;
+    else if (payment.payer === 'Insurer') insurerPaid += payment.amount;
+  }
   const patientShare = total - invoice.insurerShare;
+  const paid = patientPaid + insurerPaid;
+  const open = total - paid;
   return {
     total,
     patientShare,
@@ -56,16 +58,12 @@ export function balances(invoice: Invoice) {
     insurerPaid,
     patientBalance: patientShare - patientPaid,
     insurerBalance: invoice.insurerShare - insurerPaid,
-    open: total - patientPaid - insurerPaid,
+    open,
+    status: open === 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Unpaid',
   };
 }
 export function invoiceStatus(invoice: Invoice): string {
-  const summary = balances(invoice);
-  return summary.open === 0
-    ? 'Paid'
-    : summary.patientPaid + summary.insurerPaid > 0
-      ? 'Partially paid'
-      : 'Unpaid';
+  return balances(invoice).status;
 }
 export function paymentLimit(invoice: Invoice, payer: Payment['payer'], claim?: Claim): number {
   const balance = balances(invoice);

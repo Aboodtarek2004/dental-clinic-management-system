@@ -77,7 +77,7 @@
   </section>
 }
 <div [class]="scope() === 'clinic' ? 'two-col' : 'stack'">
-  @for (section of result().sections; track section.title) {
+  @for (section of sections(); track section.title) {
     <section class="panel">
       <div class="panel-head">
         <h2>{{ i18n.label(section.title) }}</h2>

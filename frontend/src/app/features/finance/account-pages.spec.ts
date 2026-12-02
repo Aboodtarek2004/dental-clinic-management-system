@@ -9,6 +9,7 @@ import { expenseAccount, purchaseAccount } from '../../core/accounts';
 import { LaboratoryStore } from '../../core/laboratory-store';
 import { FinanceOverview } from './finance-overview';
 import { Reports } from '../operations/reports';
+import { Billing } from '../billing/billing';
 
 describe('finance pages', () => {
   let harness: RouterTestingHarness, store: ClinicStore;
@@ -174,9 +175,12 @@ describe('finance pages', () => {
       lab: { balance: before.lab.balance + 70000 },
     });
     const all = await harness.navigateByUrl('/finance/reports', Reports);
-    expect(
-      all.result().sections.find((s) => s.title === 'Laboratory expenses')?.rows,
-    ).toContainEqual([lab.name, 100, 30, 70]);
+    expect(all.sections().find((s) => s.title === 'Laboratory expenses')?.rows).toContainEqual([
+      lab.name,
+      100,
+      30,
+      70,
+    ]);
   });
   it('posts a partial expense payment through review and updates its open detail view', async () => {
     await harness.navigateByUrl('/finance/expenses');
@@ -248,6 +252,26 @@ describe('finance pages', () => {
         .map((e) => e.rate),
     ).toEqual([40, 40]);
   });
+  it('reuses invoice rows while filtering and refreshes them when a patient is renamed', async () => {
+    const billing = await harness.navigateByUrl('/billing', Billing);
+    const first = billing.rows()[0];
+    const search = page().querySelector<HTMLInputElement>('[aria-label="Search invoices"]')!;
+    const status = page().querySelector<HTMLSelectElement>('[aria-label="Invoice status"]')!;
+    search.value = first.invoice.id;
+    search.dispatchEvent(new Event('input'));
+    status.value = first.balance.status;
+    status.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(billing.rows()[0]).toBe(first);
+
+    search.value = 'Renamed patient';
+    search.dispatchEvent(new Event('input'));
+    expect(billing.rows()).toHaveLength(0);
+    await store.savePatient({ ...store.patient(first.invoice.patientId)!, name: search.value });
+    await harness.fixture.whenStable();
+    expect(page().querySelector('tbody')!.textContent).toContain('Renamed patient');
+  });
   it('allows Billing to change the invoice rate without changing the staff suggestion or payment receipts', async () => {
     await harness.navigateByUrl('/billing/INV-0248');
     await click('Set doctor commission');
@@ -266,6 +290,7 @@ describe('finance pages', () => {
   });
   it('previews an individual completed treatment before posting its earnings', async () => {
     await harness.navigateByUrl('/billing?new=1&plan=PL-0103');
+    await harness.fixture.whenStable();
     await click('Set doctor commission');
     set('percent', '37.5');
     await click('Review');

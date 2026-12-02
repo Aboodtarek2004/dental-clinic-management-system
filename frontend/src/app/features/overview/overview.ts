@@ -31,16 +31,15 @@ export class Overview {
       .sort((a, b) => a.start.localeCompare(b.start)),
   );
   readonly visibleVisits = computed(() => this.day().slice(0, 5));
-  readonly receipts = computed(() => receiptsByDay(this.store.data().invoices));
+  readonly receipts = computed(() => receiptsByDay(this.store.invoices()));
   private readonly openBalances = computed(() =>
     this.store
-      .data()
-      .invoices.map((i) => balances(i).patientBalance)
+      .invoices()
+      .map((i) => balances(i).patientBalance)
       .filter((amount) => amount > 0),
   );
   private readonly invoicePatients = computed(
-    () =>
-      new Map(this.store.data().invoices.map((i) => [i.id, this.store.patientName(i.patientId)])),
+    () => new Map(this.store.invoices().map((i) => [i.id, this.store.patientName(i.patientId)])),
   );
   readonly claims = computed(() =>
     this.store

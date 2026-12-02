@@ -4,6 +4,7 @@ import { accountArabic } from './accounts-ar';
 export const arabic = {
   ...accountArabic,
   ...laboratoryArabic,
+  'This section could not be loaded. Reload the page to try again.': 'تعذّر تحميل هذا القسم. أعد تحميل الصفحة للمحاولة مرة أخرى.',
   'Enter either a percentage or a JOD amount. The other field updates automatically.': 'أدخل النسبة أو المبلغ بالدينار، وسيُحسب الحقل الآخر تلقائياً.',
   'The patient and plan must match the recorded payments or claim.': 'يجب إبقاء المريض وخطة العلاج المرتبطين بالدفعات أو المطالبة المسجّلة.',
   'Finance access is required to remove an order with a laboratory cost.': 'يتطلب حذف طلب عليه تكلفة مختبر صلاحية مالية.',

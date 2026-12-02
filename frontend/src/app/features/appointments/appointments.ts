@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { Appointment, WaitEntry } from '../../core/models';
@@ -30,7 +29,7 @@ const withinCalendar = (date: string) =>
   date.length === 10 && date >= '0001-01-01' && date <= '9999-12-31';
 @Component({
   selector: 'app-appointments',
-  imports: [FormsModule, Icon, Badge, Dialog, PatientPicker, AppointmentEditor],
+  imports: [Icon, Badge, Dialog, PatientPicker, AppointmentEditor],
   templateUrl: './appointments.html',
   styleUrl: './appointments.css',
 })
@@ -62,13 +61,21 @@ export class Appointments {
   readonly dentists = computed(() =>
     this.store.role() === 'Dentist' ? [this.store.profile()] : this.store.dentists(),
   );
-  readonly all = computed(() =>
-    this.store.visits().filter((v) => !this.dentistId() || v.dentistId === this.dentistId()),
-  );
+  private readonly visitsByDate = computed(() => {
+    const dentistId = this.dentistId();
+    const byDate = new Map<string, Appointment[]>();
+    for (const visit of this.store.visits()) {
+      if (dentistId && visit.dentistId !== dentistId) continue;
+      const day = byDate.get(visit.date);
+      if (day) day.push(visit);
+      else byDate.set(visit.date, [visit]);
+    }
+    return byDate;
+  });
   readonly list = computed(() =>
-    this.all()
-      .filter((v) => v.date === this.date())
-      .sort((a, b) => a.start.localeCompare(b.start)),
+    [...(this.visitsByDate().get(this.date()) ?? [])].sort((a, b) =>
+      a.start.localeCompare(b.start),
+    ),
   );
   readonly outside = computed(() => this.list().filter((a) => !occupiesSlot(a.status)));
   readonly columns = computed(() =>
@@ -112,12 +119,7 @@ export class Appointments {
   readonly tiles = computed(() => {
     const isMonth = this.mode() === 'Month';
     const start = isMonth ? startOfWeek(monthStart(this.date())) : startOfWeek(this.date());
-    const grouped = new Map<string, Appointment[]>();
-    for (const event of this.all()) {
-      const group = grouped.get(event.date) ?? [];
-      group.push(event);
-      grouped.set(event.date, group);
-    }
+    const grouped = this.visitsByDate();
     const last = shiftDay(shiftMonth(this.date(), 1), -1);
     const count = isMonth
       ? Math.ceil((localDay(last).getDate() + localDay(monthStart(this.date())).getDay()) / 7) * 7
@@ -143,7 +145,8 @@ export class Appointments {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const date = params.get('date');
       if (date && withinCalendar(date) && dateKey(localDay(date)) === date) this.pickDay(date);
-      const visit = this.store.visits().find((a) => a.id === params.get('visit'));
+      const visitId = params.get('visit');
+      const visit = visitId && this.store.visits().find((a) => a.id === visitId);
       if (visit) this.edit(visit);
       else if (params.has('new')) {
         this.newVisit();

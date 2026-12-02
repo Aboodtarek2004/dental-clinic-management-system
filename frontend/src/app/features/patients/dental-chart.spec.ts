@@ -1,9 +1,27 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
 import { ClinicStore } from '../../core/clinic-store';
 import { DentalChart } from './dental-chart';
 
 describe('FDI dental chart', () => {
+  it('opens the chart from a patient deep link and removes it when returning to the overview', async () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter(routes, withComponentInputBinding())],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/patients/P-1042?section=chart');
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelectorAll('dental-chart .arch button')).toHaveLength(
+      32,
+    );
+    await harness.navigateByUrl('/patients/P-1042');
+    expect(harness.routeNativeElement!.querySelector('dental-chart')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('Patient details');
+  });
   it('shows the latest entered finding even when an older demo record has a later timestamp', async () => {
     localStorage.clear();
     sessionStorage.clear();

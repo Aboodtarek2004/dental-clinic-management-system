@@ -1,10 +1,9 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore } from '../../core/clinic-store';
-import { balances, invoiceStatus } from '../../core/finance';
+import { balances } from '../../core/finance';
 import { dateKey, localDay } from '../../core/date';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
@@ -12,7 +11,7 @@ import { InvoiceEditor } from './invoice-editor';
 import { DeletedRecords } from '../../ui/deleted-records';
 @Component({
   selector: 'app-billing',
-  imports: [FormsModule, RouterLink, Badge, Icon, InvoiceEditor, DeletedRecords],
+  imports: [RouterLink, Badge, Icon, InvoiceEditor, DeletedRecords],
   templateUrl: './billing.html',
 })
 export class Billing {
@@ -32,27 +31,34 @@ export class Billing {
     return key && /^\d{4}-\d{2}-\d{2}$/.test(key) && dateKey(localDay(key)) === key ? key : '';
   });
   readonly patientBalances = computed(() => this.balance() === 'patient');
-  readonly rows = computed(() =>
-    this.store
-      .data()
-      .invoices.map((i) => ({
-        i,
-        balance: balances(i),
-        status: invoiceStatus(i),
-        received: this.receivedDate()
-          ? i.payments.reduce((sum, p) => sum + (p.date === this.receivedDate() ? p.amount : 0), 0)
+  private readonly invoiceRows = computed(() => {
+    const date = this.receivedDate();
+    return this.store.invoices().map((invoice) => {
+      const patient = this.store.patientName(invoice.patientId);
+      return {
+        invoice,
+        patient,
+        search: searchText(invoice.id + ' ' + patient),
+        balance: balances(invoice),
+        received: date
+          ? invoice.payments.reduce((sum, p) => sum + (p.date === date ? p.amount : 0), 0)
           : 0,
-      }))
-      .filter(
-        (r) =>
-          (!this.receivedDate() || r.received > 0) &&
-          (!this.patientBalances() || r.balance.patientBalance > 0) &&
-          (!this.filter() || r.status === this.filter()) &&
-          searchText(r.i.id + ' ' + this.store.patientName(r.i.patientId)).includes(
-            this.searchTerm(),
-          ),
-      ),
-  );
+      };
+    });
+  });
+  readonly rows = computed(() => {
+    const term = this.searchTerm();
+    const status = this.filter();
+    const date = this.receivedDate();
+    const patientBalances = this.patientBalances();
+    return this.invoiceRows().filter(
+      (row) =>
+        (!date || row.received > 0) &&
+        (!patientBalances || row.balance.patientBalance > 0) &&
+        (!status || row.balance.status === status) &&
+        row.search.includes(term),
+    );
+  });
   open(id: string): void {
     this.adding.set(false);
     void this.router.navigate(['/billing', id]);

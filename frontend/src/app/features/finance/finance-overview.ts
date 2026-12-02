@@ -12,7 +12,7 @@ import { AccountNav, AccountView } from './account-ui';
 })
 export class FinanceOverview extends AccountView {
   readonly summary = computed(() => financialSummary(this.store.data()));
-  readonly collections = computed(() => receiptsByDay(this.store.data().invoices));
+  readonly collections = computed(() => receiptsByDay(this.store.invoices()));
   readonly metrics = computed(() => {
     const s = this.summary();
     return [

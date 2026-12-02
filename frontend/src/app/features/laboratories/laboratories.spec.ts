@@ -33,7 +33,7 @@ describe('laboratory screens', () => {
       Reports,
     );
     await TestBed.inject(LanguageService).setLanguage('ar');
-    expect(report.result().labSummary.balance).toBe(45000);
+    expect(report.labReport().totals.balance).toBe(45000);
     const createUrl = vi.fn((_blob: Blob) => 'blob:lab-report');
     let release!: () => void;
     const released = new Promise<void>((resolve) => {
@@ -65,7 +65,7 @@ describe('laboratory screens', () => {
       vi.unstubAllGlobals();
     }
     await harness.navigateByUrl('/reports?report=laboratory&laboratory=LAB-0002');
-    expect(report.result().labSummary.balance).toBe(0);
+    expect(report.labReport().totals.balance).toBe(0);
   });
   const link = (part: string) =>
     root().querySelector<HTMLAnchorElement>('a[href*="' + part + '"]')!;

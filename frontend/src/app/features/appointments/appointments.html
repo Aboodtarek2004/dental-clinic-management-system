@@ -50,9 +50,10 @@
   </div>
   <div class="inline">
     <select
+      #dentistFilter
       [attr.aria-label]="i18n.t('Filter by dentist')"
-      [ngModel]="dentistId()"
-      (ngModelChange)="dentistId.set($event)"
+      [value]="dentistId()"
+      (change)="dentistId.set(dentistFilter.value)"
     >
       <option value="">{{ i18n.t('All dentists') }}</option>
       @for (d of dentists(); track d.id) {
@@ -178,14 +179,22 @@
   </section>
 }
 @if (editing()) {
-  <appointment-editor
-    [date]="date()"
-    [visit]="selected()"
-    [waiting]="waitingEntry()"
-    [patientId]="patientPreset()"
-    (dismissed)="close()"
-    (saved)="booked($event)"
-  />
+  @defer (on immediate) {
+    <appointment-editor
+      [date]="date()"
+      [visit]="selected()"
+      [waiting]="waitingEntry()"
+      [patientId]="patientPreset()"
+      (dismissed)="close()"
+      (saved)="booked($event)"
+    />
+  } @loading (after 150ms) {
+    <p role="status">{{ i18n.t('Loading workspace…') }}</p>
+  } @error {
+    <p role="alert">
+      {{ i18n.t('This section could not be loaded. Reload the page to try again.') }}
+    </p>
+  }
 }
 @if (waitOpen()) {
   <ui-dialog
@@ -196,9 +205,11 @@
       <div class="stack">
         <ui-patient-picker [(value)]="waitPatient" /><label class="field"
           >{{ i18n.t('Visit type')
-          }}<select [ngModel]="waitType()" (ngModelChange)="waitType.set($event)">
+          }}<select #visitType (change)="waitType.set(visitType.value)">
             @for (type of types; track type) {
-              <option [value]="type">{{ i18n.label(type) }}</option>
+              <option [value]="type" [selected]="type === waitType()">
+                {{ i18n.label(type) }}
+              </option>
             }
           </select></label
         >

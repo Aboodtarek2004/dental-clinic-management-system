@@ -7,7 +7,6 @@ import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
 import { visibleLabOrders } from './laboratory';
 import { procedureRef } from './accounts';
-import { applyInvoiceCommission } from './invoice-commission';
 import type { InvoiceCommission } from './models';
 
 const storageKey = 'dental-clinic-os.v1';
@@ -53,6 +52,9 @@ export class ClinicStore {
   private base = createDemo(this.snapshot.anchor);
   private readonly state = signal<ClinicData>({ ...this.base, ...this.snapshot.changes });
   readonly data = this.state.asReadonly();
+  readonly invoices = computed(() => this.data().invoices);
+  private readonly appointmentRows = computed(() => this.data().appointments);
+  private readonly staffRows = computed(() => this.data().staff);
   readonly lowStock = computed(() =>
     this.data().inventory.filter((item) => item.onHand <= item.minimum),
   );
@@ -65,8 +67,8 @@ export class ClinicStore {
   private readonly profileId = signal(this.initialProfile());
   readonly profile = computed(
     () =>
-      this.data().staff.find((person) => person.id === this.profileId() && person.active) ??
-      this.data().staff.find((person) => person.active && person.role === 'Clinic administrator')!,
+      this.staffRows().find((person) => person.id === this.profileId() && person.active) ??
+      this.staffRows().find((person) => person.active && person.role === 'Clinic administrator')!,
   );
   readonly role = computed(() => this.profile().role);
   readonly clinical = computed(
@@ -79,16 +81,15 @@ export class ClinicStore {
     () => this.role() === 'Receptionist' || this.role() === 'Clinic administrator',
   );
   readonly dentists = computed(() =>
-    this.data().staff.filter((staff) => staff.role === 'Dentist' && staff.active),
+    this.staffRows().filter((staff) => staff.role === 'Dentist' && staff.active),
   );
   private readonly patientRows = computed(() => this.data().patients);
-  private readonly staffRows = computed(() => this.data().staff);
   private readonly patientMap = computed(() => new Map(this.patientRows().map((p) => [p.id, p])));
   private readonly staffMap = computed(() => new Map(this.staffRows().map((p) => [p.id, p])));
   readonly visits = computed(() =>
     this.role() === 'Dentist'
-      ? this.data().appointments.filter((a) => a.dentistId === this.profile().id)
-      : this.data().appointments,
+      ? this.appointmentRows().filter((a) => a.dentistId === this.profile().id)
+      : this.appointmentRows(),
   );
   readonly plans = computed(() =>
     this.role() === 'Dentist'
@@ -294,6 +295,7 @@ export class ClinicStore {
     return id;
   }
   async issueInvoice(draft: Invoice, expected?: string): Promise<string> {
+    const { applyInvoiceCommission } = await import('./invoice-commission');
     let id = '';
     await this.mutate((s) => {
       const existing = draft.requestId && s.invoices.find((i) => i.requestId === draft.requestId);
@@ -325,6 +327,7 @@ export class ClinicStore {
     reason: string,
     expected: string,
   ): Promise<void> {
+    const { applyInvoiceCommission } = await import('./invoice-commission');
     await this.mutate((s) => {
       const invoice = s.invoices.find((i) => i.id === invoiceId);
       if (!invoice) throw new Error('Invoice could not be found.');
