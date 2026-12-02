@@ -6,7 +6,10 @@ import { InsuranceApi } from '../../features/operations/insurance.api';
 import { InventoryApi } from '../../features/operations/inventory.api';
 import { StaffApi } from '../../features/operations/staff.api';
 import { LaboratoriesApi } from '../../features/laboratories/laboratories.api';
-import { FinanceApi } from '../../features/finance/finance.api';
+import { SuppliersApi } from '../../features/finance/suppliers.api';
+import { PurchasesApi } from '../../features/finance/purchases.api';
+import { ExpensesApi } from '../../features/finance/expenses.api';
+import { DoctorsApi } from '../../features/finance/doctors.api';
 import { inject, Injectable } from '@angular/core';
 import { SessionApi } from './session.api';
 import { apiError, reloadWorkspace, type Collection, type Write } from './api-client';
@@ -60,7 +63,10 @@ export class ClinicResources {
   readonly inventory = inject(InventoryApi);
   readonly staff = inject(StaffApi);
   readonly laboratories = inject(LaboratoriesApi);
-  readonly finance = inject(FinanceApi);
+  readonly suppliers = inject(SuppliersApi);
+  readonly purchases = inject(PurchasesApi);
+  readonly expenses = inject(ExpensesApi);
+  readonly doctors = inject(DoctorsApi);
   private readonly lists = {
     patients: (etag: string) => this.patients.listPatients(etag),
     'removed.patients': (etag: string) => this.patients.listDeleted(etag),
@@ -80,14 +86,14 @@ export class ClinicResources {
     laboratories: (etag: string) => this.laboratories.listLaboratories(etag),
     labOrders: (etag: string) => this.laboratories.listLabOrders(etag),
     'removed.labOrders': (etag: string) => this.laboratories.listDeleted(etag),
-    suppliers: (etag: string) => this.finance.listSuppliers(etag),
-    purchases: (etag: string) => this.finance.listPurchases(etag),
-    receipts: (etag: string) => this.finance.listReceipts(etag),
-    supplierPayments: (etag: string) => this.finance.listSupplierPayments(etag),
-    expenses: (etag: string) => this.finance.listExpenses(etag),
-    expensePayments: (etag: string) => this.finance.listExpensePayments(etag),
-    earnings: (etag: string) => this.finance.listEarnings(etag),
-    doctorPayments: (etag: string) => this.finance.listDoctorPayments(etag),
+    suppliers: (etag: string) => this.suppliers.listSuppliers(etag),
+    purchases: (etag: string) => this.purchases.listPurchases(etag),
+    receipts: (etag: string) => this.purchases.listReceipts(etag),
+    supplierPayments: (etag: string) => this.suppliers.listSupplierPayments(etag),
+    expenses: (etag: string) => this.expenses.listExpenses(etag),
+    expensePayments: (etag: string) => this.expenses.listExpensePayments(etag),
+    earnings: (etag: string) => this.doctors.listEarnings(etag),
+    doctorPayments: (etag: string) => this.doctors.listDoctorPayments(etag),
   } satisfies Record<ListKey, (etag: string) => Promise<unknown[]>>;
 
   async load(): Promise<Workspace> {

@@ -1,3 +1,5 @@
+import { QueryStatus } from '../../ui/query-status';
+import { overviewQuery } from './overview.api';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
@@ -14,7 +16,7 @@ import { SummaryCards, SummaryCard } from './summary-cards';
 
 @Component({
   selector: 'app-overview',
-  imports: [RouterLink, Icon, Badge, RevenueChart, SummaryCards],
+  imports: [QueryStatus, RouterLink, Icon, Badge, RevenueChart, SummaryCards],
   templateUrl: './overview.html',
   styleUrl: './overview.css',
 })
@@ -23,15 +25,22 @@ export class Overview {
   readonly store = inject(ClinicStore);
   private readonly pickedDate = signal('');
   readonly date = computed(() => this.pickedDate() || this.store.today());
+  readonly remote = overviewQuery(this.date);
   readonly isToday = computed(() => this.date() === this.store.today());
   readonly day = computed(() =>
-    this.store
-      .visits()
-      .filter((v) => v.date === this.date())
-      .sort((a, b) => a.start.localeCompare(b.start)),
+    this.remote
+      ? this.remote.value()!.appointments
+      : this.store
+          .visits()
+          .filter((v) => v.date === this.date())
+          .sort((a, b) => a.start.localeCompare(b.start)),
   );
   readonly visibleVisits = computed(() => this.day().slice(0, 5));
-  readonly receipts = computed(() => receiptsByDay(this.store.invoices()));
+  readonly receipts = computed(() =>
+    this.remote
+      ? new Map(Object.entries(this.remote.value()!.receipts))
+      : receiptsByDay(this.store.invoices()),
+  );
   private readonly openBalances = computed(() =>
     this.store
       .invoices()
@@ -42,22 +51,28 @@ export class Overview {
     () => new Map(this.store.invoices().map((i) => [i.id, this.store.patientName(i.patientId)])),
   );
   readonly claims = computed(() =>
-    this.store
-      .pendingClaims()
-      .slice(0, 3)
-      .map((c) => ({ ...c, patient: this.invoicePatients().get(c.invoiceId) ?? '' })),
+    this.remote
+      ? this.remote.value()!.claims
+      : this.store
+          .pendingClaims()
+          .slice(0, 3)
+          .map((c) => ({ ...c, patient: this.invoicePatients().get(c.invoiceId) ?? '' })),
   );
-  readonly stock = computed(() => this.store.lowStock().slice(0, 3));
+  readonly stock = computed(() =>
+    this.remote ? this.remote.value()!.stock : this.store.lowStock().slice(0, 3),
+  );
   readonly deliveries = computed(() =>
-    this.store
-      .labOrders()
-      .filter((o) => labDeadline(o, this.store.today()) === 'Due within 7 days')
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
-      .slice(0, 5),
+    this.remote
+      ? this.remote.value()!.deliveries
+      : this.store
+          .labOrders()
+          .filter((o) => labDeadline(o, this.store.today()) === 'Due within 7 days')
+          .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+          .slice(0, 5),
   );
   readonly initials = initials;
   readonly obligations = computed((): SummaryCard[] => {
-    const s = financialSummary(this.store.data()),
+    const s = this.remote ? this.remote.value()!.obligations : financialSummary(this.store.data()),
       i = this.i18n;
     return [
       {
@@ -101,7 +116,8 @@ export class Overview {
     const patients = this.store.data().patients;
     const month = monthStart(date);
     const receipts = this.receipts().get(date);
-    const open = this.openBalances();
+    const totals = this.remote?.value()?.totals;
+    const open = totals ? [] : this.openBalances();
     const claims = this.store.pendingClaims();
     return [
       {
@@ -119,10 +135,11 @@ export class Overview {
         tone: 'violet',
         icon: 'users',
         label: i.t('Registered patients'),
-        value: i.number(patients.length),
+        value: i.number(totals?.patients ?? patients.length),
         detail: i.t('{count} registered this month', {
           count: i.number(
-            patients.filter((p) => p.registered >= month && p.registered <= date).length,
+            totals?.monthRegistrations ??
+              patients.filter((p) => p.registered >= month && p.registered <= date).length,
           ),
         }),
         path: '/patients',
@@ -143,9 +160,11 @@ export class Overview {
         tone: 'rose',
         icon: 'card',
         label: i.t('Patient balances'),
-        value: i.money(open.reduce((sum, n) => sum + n, 0)),
+        value: i.money(totals?.patientBalance ?? open.reduce((sum, n) => sum + n, 0)),
         currency: true,
-        detail: i.t('Open invoices: {count}', { count: i.number(open.length) }),
+        detail: i.t('Open invoices: {count}', {
+          count: i.number(totals?.openInvoices ?? open.length),
+        }),
         path: '/billing',
         params: { balance: 'patient' },
       },
@@ -153,9 +172,9 @@ export class Overview {
         tone: 'blue',
         icon: 'shield',
         label: i.t('Pending insurance claims'),
-        value: i.number(claims.length),
+        value: i.number(totals?.pendingClaims ?? claims.length),
         detail: i.t('{amount} JOD requested', {
-          amount: i.money(claims.reduce((sum, c) => sum + c.requested, 0)),
+          amount: i.money(totals?.requested ?? claims.reduce((sum, c) => sum + c.requested, 0)),
         }),
         path: '/insurance',
         params: { filter: 'pending' },
@@ -164,7 +183,7 @@ export class Overview {
         tone: 'amber',
         icon: 'box',
         label: i.t('Low-stock items'),
-        value: i.number(this.store.lowStock().length),
+        value: i.number(totals?.lowStock ?? this.store.lowStock().length),
         detail: i.t('At or below reorder level'),
         path: '/inventory',
         params: { filter: 'low' },

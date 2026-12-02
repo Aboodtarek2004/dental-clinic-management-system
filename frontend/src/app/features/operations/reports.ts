@@ -1,3 +1,5 @@
+import { QueryStatus } from '../../ui/query-status';
+import { reportQuery } from './reports.api';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -18,7 +20,7 @@ type Period = 'Day' | 'Week' | 'Month';
 
 @Component({
   selector: 'app-reports',
-  imports: [FormsModule, Icon, RouterLink, AccountNav],
+  imports: [QueryStatus, FormsModule, Icon, RouterLink, AccountNav],
   templateUrl: './reports.html',
 })
 export class Reports {
@@ -79,7 +81,21 @@ export class Reports {
       (id) => this.store.patientName(id),
     );
   });
+  readonly remote = reportQuery(() => {
+    const filters: Record<string, string> = {
+      ...this.range(),
+      scope: this.scope(),
+      language: this.i18n.language(),
+    };
+    const kind = this.selectedAccount(),
+      lab = this.selectedLaboratoryId();
+    if (kind) filters['kind'] = kind;
+    if (lab) filters['laboratoryId'] = lab;
+    return filters;
+  });
+  readonly ready = computed(() => !this.remote || this.remote.hasValue());
   readonly sections = computed(() => {
+    if (this.remote) return this.remote.hasValue() ? this.remote.value().sections : [];
     if (this.labOnly()) {
       const lab = this.labReport();
       return [lab.byLaboratory, lab.byOrder];
@@ -105,6 +121,7 @@ export class Reports {
   });
 
   protected readonly metrics = computed((): ReportMetric[] => {
+    if (this.remote) return this.remote.hasValue() ? this.remote.value().metrics : [];
     switch (this.scope()) {
       case 'finance':
         return [];
@@ -153,7 +170,7 @@ export class Reports {
   }
 
   async export(): Promise<void> {
-    if (this.exporting()) return;
+    if (this.exporting() || !this.ready()) return;
     this.exporting.set(true);
     this.error.set('');
     try {

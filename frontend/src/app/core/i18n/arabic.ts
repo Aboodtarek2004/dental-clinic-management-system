@@ -2,6 +2,7 @@ import { laboratoryArabic } from './laboratory-ar';
 import { accountArabic } from './accounts-ar';
 
 export const arabic = {
+  'Try again': 'حاول مرة أخرى',
   'Reload the workspace to check the latest records before saving.': 'أعد تحميل مساحة العمل لمراجعة آخر التغييرات قبل الحفظ.',
   'Sign in to the clinic and reload the workspace.': 'سجّل الدخول إلى نظام العيادة ثم أعد تحميل مساحة العمل.',
   'Could not reach the clinic server.': 'تعذّر الاتصال بخادم العيادة.',

@@ -71,7 +71,7 @@ export class AccountStore {
         };
       },
       (api, next, before) =>
-        api.finance.saveSupplier(
+        api.suppliers.saveSupplier(
           next.suppliers[0],
           before.suppliers.some((p) => p.id === row.id),
         ),
@@ -112,7 +112,7 @@ export class AccountStore {
           throw new Error('Check the quantities and costs.');
         return { ...s, purchases: [{ ...row, number: row.number.trim() }, ...s.purchases] };
       },
-      (api, next) => api.finance.purchase(next.purchases[0]),
+      (api, next) => api.purchases.purchase(next.purchases[0]),
     );
   }
   receive(
@@ -171,7 +171,7 @@ export class AccountStore {
           ],
         };
       },
-      (api, next) => api.finance.receive(next.receipts[0]),
+      (api, next) => api.purchases.receive(next.receipts[0]),
     );
   }
   expense(row: Expense) {
@@ -190,7 +190,7 @@ export class AccountStore {
           throw new Error('Check the expense amount, description and due date.');
         return { ...s, expenses: [row, ...s.expenses] };
       },
-      (api) => api.finance.expense(row),
+      (api) => api.expenses.expense(row),
     );
   }
   pay(target: PaymentTarget, p: CashPayment) {
@@ -237,7 +237,16 @@ export class AccountStore {
           }
         }
       },
-      (api) => api.finance.pay(target, p),
+      (api) => {
+        switch (target.kind) {
+          case 'supplier':
+            return api.purchases.recordPayment(target.purchaseId, p);
+          case 'expense':
+            return api.expenses.recordPayment(target.expenseId, p);
+          case 'doctor':
+            return api.doctors.recordPayment(target.doctorId, p);
+        }
+      },
     );
   }
 }

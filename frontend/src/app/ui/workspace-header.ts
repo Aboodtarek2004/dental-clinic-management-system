@@ -1,3 +1,5 @@
+import { QueryStatus } from './query-status';
+import { alertsQuery } from '../features/alerts/alerts.api';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../core/clinic-store';
@@ -11,7 +13,7 @@ import { WorkspaceSearch } from './workspace-search';
 
 @Component({
   selector: 'ui-workspace-header',
-  imports: [Dialog, Icon, LanguageSwitch, RouterLink, WorkspaceSearch],
+  imports: [QueryStatus, Dialog, Icon, LanguageSwitch, RouterLink, WorkspaceSearch],
   templateUrl: './workspace-header.html',
   styleUrl: './workspace-header.css',
 })
@@ -31,14 +33,19 @@ export class WorkspaceHeader {
       ? this.i18n.t('Search invoices')
       : this.i18n.t('Search patients and appointments…');
   });
+  readonly remote = alertsQuery(this.store.today);
   readonly alerts = computed(() => {
+    const counts = this.remote?.hasValue() ? this.remote.value() : undefined;
+    if (this.remote && !counts) return [];
     const rows = [];
     if (this.store.role() !== 'Accountant')
       rows.push({
         label: this.i18n.t('Laboratory orders needing follow-up'),
-        count: this.store
-          .labOrders()
-          .filter((o) => labNeedsAttention(o, this.store.today(), this.store.role())).length,
+        count:
+          counts?.labFollowUp ??
+          this.store
+            .labOrders()
+            .filter((o) => labNeedsAttention(o, this.store.today(), this.store.role())).length,
         icon: 'laboratory',
         path: '/laboratories',
         params: { filter: 'follow-up' },
@@ -46,7 +53,7 @@ export class WorkspaceHeader {
     if (this.store.finance())
       rows.push({
         label: this.i18n.t('Pending insurance claims'),
-        count: this.store.pendingClaims().length,
+        count: counts?.pendingClaims ?? this.store.pendingClaims().length,
         icon: 'shield',
         path: '/insurance',
         params: { filter: 'pending' },
@@ -54,7 +61,7 @@ export class WorkspaceHeader {
     if (this.store.role() === 'Clinic administrator')
       rows.push({
         label: this.i18n.t('Low-stock items'),
-        count: this.store.lowStock().length,
+        count: counts?.lowStock ?? this.store.lowStock().length,
         icon: 'box',
         path: '/inventory',
         params: { filter: 'low' },
@@ -62,9 +69,10 @@ export class WorkspaceHeader {
     if (!this.store.finance())
       rows.push({
         label: this.i18n.t('Appointments awaiting confirmation today'),
-        count: this.store
-          .visits()
-          .filter((v) => v.date === this.store.today() && v.status === 'Pending').length,
+        count:
+          counts?.pendingVisits ??
+          this.store.visits().filter((v) => v.date === this.store.today() && v.status === 'Pending')
+            .length,
         icon: 'calendar',
         path: '/appointments',
         params: { date: this.store.today() },

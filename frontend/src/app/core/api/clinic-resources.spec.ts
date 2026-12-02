@@ -1,3 +1,10 @@
+import { financialSummary } from '../accounts';
+import { provideRouter } from '@angular/router';
+import { Reports } from '../../features/operations/reports';
+import { WorkspaceSearch } from '../../ui/workspace-search';
+import { Overview } from '../../features/overview/overview';
+import { FinanceOverview } from '../../features/finance/finance-overview';
+import { WorkspaceHeader } from '../../ui/workspace-header';
 import { ClinicResources } from './clinic-resources';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -43,6 +50,7 @@ describe('connected clinic workspace', () => {
     sessionStorage.setItem('dental-profile', 'salma');
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: API_BASE, useValue: '/api' },
@@ -75,6 +83,104 @@ describe('connected clinic workspace', () => {
     }
     return pending;
   }
+  it('requests the selected report and disables export after a failed filter change', async () => {
+    await load();
+    const fixture = TestBed.createComponent(Reports);
+    const report = fixture.componentInstance;
+    report.period.set('Day');
+    report.date.set('2026-12-02');
+    fixture.detectChanges();
+    await tick();
+    const req = http.expectOne((r) => r.url === '/api/reports');
+    expect(req.request.params.get('start')).toBe('2026-12-02');
+    expect(req.request.params.get('end')).toBe('2026-12-02');
+    expect(req.request.headers.get('If-Match')).toBe(etag.ETag);
+    req.flush({
+      metrics: [],
+      sections: [{ title: 'Clinic activity', columns: ['Count'], rows: [[75]] }],
+    });
+    await tick();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('75');
+    report.date.set('2026-12-03');
+    fixture.detectChanges();
+    await tick();
+    http
+      .expectOne((r) => r.url === '/api/reports')
+      .flush({}, { status: 503, statusText: 'Offline' });
+    await tick();
+    fixture.detectChanges();
+    expect(report.ready()).toBe(false);
+    expect(report.sections()).toEqual([]);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
+  });
+  it('cancels superseded searches and only displays the new results', async () => {
+    await load();
+    const search = TestBed.runInInjectionContext(() => new WorkspaceSearch());
+    search.query.set('First');
+    TestBed.tick();
+    await tick();
+    const first = http.expectOne((r) => r.url === '/api/search');
+    search.query.set('Second');
+    TestBed.tick();
+    await tick();
+    expect(first.cancelled).toBe(true);
+    const req = http.expectOne((r) => r.url === '/api/search');
+    expect(req.request.params.get('q')).toBe(search.term());
+    req.flush([
+      {
+        label: 'Patients',
+        icon: 'users',
+        records: [{ title: 'Second result', detail: 'P2', path: ['/patients', 'P2'] }],
+      },
+    ]);
+    await tick();
+    TestBed.tick();
+    expect(search.groups()[0].records[0].title).toBe('Second result');
+  });
+  it('loads the two dashboards and alert counts through their feature endpoints', async () => {
+    await load();
+    const overview = TestBed.createComponent(Overview);
+    const finance = TestBed.createComponent(FinanceOverview);
+    const header = TestBed.createComponent(WorkspaceHeader);
+    header.componentRef.setInput('title', 'Overview');
+    overview.detectChanges();
+    finance.detectChanges();
+    header.detectChanges();
+    await tick();
+    http
+      .expectOne((r) => r.url === '/api/overview')
+      .flush({
+        appointments: [],
+        claims: [],
+        stock: [],
+        deliveries: [],
+        receipts: {},
+        obligations: { suppliers: 0, doctors: 0, unpaidExpenses: 0 },
+        totals: {
+          patients: 243,
+          monthRegistrations: 0,
+          openInvoices: 0,
+          patientBalance: 0,
+          pendingClaims: 0,
+          requested: 0,
+          lowStock: 0,
+        },
+      });
+    http
+      .expectOne((r) => r.url === '/api/finance/overview')
+      .flush({ summary: { ...financialSummary(store.data()), revenue: 123000 }, receipts: {} });
+    http
+      .expectOne((r) => r.url === '/api/alerts')
+      .flush({ labFollowUp: 0, pendingClaims: 5, lowStock: 0, pendingVisits: 0 });
+    await tick();
+    overview.detectChanges();
+    finance.detectChanges();
+    header.detectChanges();
+    expect(overview.componentInstance.cards()[1].value).toBe('243');
+    expect(finance.componentInstance.summary().revenue).toBe(123000);
+    expect(header.componentInstance.alerts()[0].count).toBe(5);
+  });
   it('requires a signed-in session before requesting records', async () => {
     const pending = store.initialize();
     http.expectOne(me).flush({}, { status: 401, statusText: 'Unauthorized' });

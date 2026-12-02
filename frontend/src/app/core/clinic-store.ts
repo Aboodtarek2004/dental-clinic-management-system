@@ -28,6 +28,8 @@ export class ClinicStore {
     ? null
     : new DemoWorkspace(this.storageNotice, (data) => this.state.set(data));
   private workspace?: Workspace;
+  private readonly serverRevision = signal('');
+  readonly revision = this.serverRevision.asReadonly();
   private writes = Promise.resolve();
   readonly data = this.state.asReadonly();
   readonly invoices = computed(() => this.data().invoices);
@@ -100,6 +102,7 @@ export class ClinicStore {
     if (!this.api) return;
     this.workspace = await this.api.load();
     this.profileId.set(this.workspace.profileId);
+    this.serverRevision.set(this.workspace.revision);
     this.state.set(this.workspace.data);
   }
   private initialProfile(): string {
@@ -171,6 +174,7 @@ export class ClinicStore {
     const next = update(this.workspace.data);
     try {
       this.workspace = await this.api.save(this.workspace, next, action);
+      this.serverRevision.set(this.workspace.revision);
       this.state.set(this.workspace.data);
     } catch (error) {
       // A lost response may follow a successful commit. Require a fresh read before another write.

@@ -10,24 +10,28 @@
       (input)="query.set($any($event.target).value)"
   /></label>
   <div class="results">
-    @for (group of groups(); track group.label) {
-      <section>
-        <h3>{{ i18n.t(group.label) }}</h3>
-        @for (r of group.records; track r.params?.['visit'] ?? r.path.join('/')) {
-          <a [routerLink]="r.path" [queryParams]="r.params" (click)="dismissed.emit()">
-            <ui-icon [name]="group.icon" /><span
-              ><strong
-                ><bdi>{{ r.title }}</bdi></strong
-              ><small
-                ><bdi>{{ r.detail }}</bdi></small
-              ></span
-            ><ui-icon name="chevron-right" />
-          </a>
+    @if (remote && term() && !remote.hasValue()) {
+      <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
+    } @else {
+      @for (group of groups(); track group.label) {
+        <section>
+          <h3>{{ i18n.t(group.label) }}</h3>
+          @for (r of group.records; track r.params?.['visit'] ?? r.path.join('/')) {
+            <a [routerLink]="r.path" [queryParams]="r.params" (click)="dismissed.emit()">
+              <ui-icon [name]="group.icon" /><span
+                ><strong
+                  ><bdi>{{ r.title }}</bdi></strong
+                ><small
+                  ><bdi>{{ r.detail }}</bdi></small
+                ></span
+              ><ui-icon name="chevron-right" />
+            </a>
+          }
+        </section>
+      } @empty {
+        @if (term()) {
+          <p class="muted" role="status">{{ i18n.t('No matching records.') }}</p>
         }
-      </section>
-    } @empty {
-      @if (term()) {
-        <p class="muted" role="status">{{ i18n.t('No matching records.') }}</p>
       }
     }
   </div>

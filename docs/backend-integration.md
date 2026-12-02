@@ -20,13 +20,30 @@ All paths in these tables are relative to `/api`. Every list GET returns a JSON 
 | [Inventory](../frontend/src/app/features/operations/inventory.api.ts) | `/inventory/items` | POST `/inventory/items` or `/inventory/items/{id}/movements` |
 | [Staff](../frontend/src/app/features/operations/staff.api.ts) | `/staff`, `/doctor-rates` | POST `/staff` or PUT `/staff/{id}`. The employee body can include a new `rate` effective on the given date. |
 | [Laboratories](../frontend/src/app/features/laboratories/laboratories.api.ts) | `/laboratories`, `/lab-orders` | POST to either collection or PUT to its `/{id}`. DELETE `/lab-orders/{id}`; POST to its `/restore`, `/notes` or `/payments`; PUT to its `/status`, `/due-date` or `/cost`. |
-| [Finance](../frontend/src/app/features/finance/finance.api.ts) | `/suppliers`, `/purchases`, `/purchase-receipts`, `/expenses`, `/supplier-payments`, `/expense-payments`, `/doctor-payments`, `/doctor-earnings` | POST suppliers, purchases or expenses. PUT `/suppliers/{id}` to edit. POST `/purchases/{id}/receipts` for stock received. POST payments to `/purchases/{id}/payments`, `/expenses/{id}/payments` or `/doctors/{id}/payments`. |
+| [Suppliers](../frontend/src/app/features/finance/suppliers.api.ts) | `/suppliers`, `/supplier-payments` | POST `/suppliers`, PUT `/suppliers/{id}`. A supplier payment settles a purchase invoice using the purchases service. |
+| [Purchases and receiving](../frontend/src/app/features/finance/purchases.api.ts) | `/purchases`, `/purchase-receipts` | POST `/purchases`, `/purchases/{id}/receipts` or `/purchases/{id}/payments`. |
+| [Clinic expenses](../frontend/src/app/features/finance/expenses.api.ts) | `/expenses`, `/expense-payments` | POST `/expenses` or `/expenses/{id}/payments`. |
+| [Doctor accounts](../frontend/src/app/features/finance/doctors.api.ts) | `/doctor-earnings`, `/doctor-payments` | POST `/doctors/{id}/payments`. Invoice commission and procedure posting create earnings within their originating transactions. |
 
 The patient, invoice and lab-order list endpoints also accept `?deleted=true` for the recycle bin. DELETE moves an eligible record into the bin. POST to its restore endpoint returns it to the active list.
 
+## Dashboards, reports, search and alerts
+
+These GET requests run when their view is in use. Filters go in query parameters; the client re-requests the view when the filter or session revision changes. The feature files linked below define the JSON response types. Serve only results visible to the authenticated employee, including search suggestions, alert counts and financial aggregates.
+
+| Screen | GET path and query | Response |
+| --- | --- | --- |
+| [Clinic dashboard](../frontend/src/app/features/overview/overview.api.ts) | `/overview?date=YYYY-MM-DD` | Daily appointments ordered by start time, daily receipt buckets, totals, up to three pending claims and stock alerts, up to five upcoming lab deliveries, and outstanding obligations. Use integer fils for money. |
+| [Finance overview](../frontend/src/app/features/finance/finance-overview.api.ts) | `/finance/overview?date=YYYY-MM-DD` | `summary` contains the financial totals, and `receipts` maps each date to an amount in fils and its payment rows. Both dashboard charts need buckets from the earlier of the selected week's or month's start through the selected date. |
+| [Clinic, financial and laboratory reports](../frontend/src/app/features/operations/reports.api.ts) | `/reports?scope=clinic&start=YYYY-MM-DD&end=YYYY-MM-DD&language=en` | `{ "metrics": [], "sections": [] }`. Scope is `clinic`, `finance` or `laboratory`. Optional `kind` selects the financial report and `laboratoryId` filters a laboratory report. Each section has a title, column labels and rows. Use numeric JOD for displayed/exported monetary report cells. Print and Excel use the same result on screen. |
+| [Workspace search](../frontend/src/app/features/search/search.api.ts) | `/search?q=maya&language=en` | Array of groups with `label`, `icon` and up to four `records` per group. Each result contains `title`, `detail`, an internal Angular route segment array `path`, and optional query `params`. Return an empty array for no matches. |
+| [Header alerts](../frontend/src/app/features/alerts/alerts.api.ts) | `/alerts?date=YYYY-MM-DD` | Integer counts `labFollowUp`, `pendingClaims`, `lowStock` and `pendingVisits`. The header links each visible count to the corresponding filtered screen. |
+
+The profile, order detail, invoice detail and patient chart screens share their feature's resource service and the authorized records held in memory. The [screen directory](features.md) maps every application route to its owning component. Language, appearance, printing and Excel file creation run in the browser.
+
 ## Session and revisions
 
-The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1"}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup because the dashboard, reports and header search combine records from several features.
+The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1"}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup for forms, record details and cross-feature lookups.
 
 The ETag identifies the revision of the clinic data visible to that session. Treat it as opaque and bind it to the employee, clinic and visibility scope. Each record list GET and record write carries the current revision in `If-Match`. Read the requested revision or reject it with 412. Compare the revision and commit all effects of a write in one database transaction, then return a successful response with the new strong ETag. The frontend uses this tag to re-read the affected lists and displays their canonical records. Return `Cache-Control: no-store` on private responses.
 

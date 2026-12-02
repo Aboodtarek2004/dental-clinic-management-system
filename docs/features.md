@@ -4,6 +4,8 @@ Find the workspace your teammate sees, then open its page component. The adjacen
 
 The [route table](../frontend/src/app/app.routes.ts) selects the component. The [navigation table](../frontend/src/app/core/navigation.ts) assigns roles to each top-level area. A restricted URL redirects to the first workspace available to that profile. The administrator can open every area.
 
+For each screen's server paths and Angular API file, see the [feature endpoint directory](backend-integration.md#where-to-connect-each-feature) and [dashboard, reports, search and alerts](backend-integration.md#dashboards-reports-search-and-alerts).
+
 ## Front desk and clinical care
 
 | Screen and URL | What the team can do | Other roles with access | Start in the code |
