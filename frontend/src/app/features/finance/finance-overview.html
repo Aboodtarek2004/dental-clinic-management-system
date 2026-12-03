@@ -8,94 +8,96 @@
   >
 </header>
 <account-nav />
-<section class="account-metrics">
-  @for (m of metrics(); track m.label) {
-    <a
-      class="metric account-metric"
-      [routerLink]="m.path"
-      [queryParams]="m.report ? { report: m.report } : {}"
-      ><span class="metric-label"><ui-icon [name]="m.icon" />{{ i18n.label(m.label) }}</span>
-      <div class="metric-value">
-        {{ i18n.money(m.amount) }} <small>{{ i18n.t('JOD') }}</small>
-      </div></a
-    >
-  }
-</section>
-<div class="two-col">
-  <div class="stack">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ i18n.label('Cash activity') }}</h2>
-      </div>
-      <div class="account-body">
-        @for (f of flows(); track f.label) {
-          <div class="cash-group">
-            <div class="toolbar">
-              <strong>{{ i18n.label(f.label) }}</strong
-              ><bdi>{{ money(f.amount) }}</bdi>
-            </div>
-            <div class="cash-track" aria-hidden="true">
-              <span [class.out]="$last" [style.width.%]="width(f.amount)"></span>
-            </div>
-            @for (d of f.details; track d.name) {
-              <div class="account-line">
-                <span>{{ i18n.label(d.name) }}</span
-                ><bdi>{{ money(d.value) }}</bdi>
+@if (remote && !remote.hasValue()) {
+  <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
+} @else {
+  <section class="account-metrics">
+    @for (m of metrics(); track m.label) {
+      <a
+        class="metric account-metric"
+        [routerLink]="m.path"
+        [queryParams]="m.report ? { report: m.report } : {}"
+        ><span class="metric-label"><ui-icon [name]="m.icon" />{{ i18n.label(m.label) }}</span>
+        <div class="metric-value">
+          {{ i18n.money(m.amount) }} <small>{{ i18n.t('JOD') }}</small>
+        </div></a
+      >
+    }
+  </section>
+  <div class="two-col">
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.label('Cash activity') }}</h2>
+        </div>
+        <div class="account-body">
+          @for (f of flows(); track f.label) {
+            <div class="cash-group">
+              <div class="toolbar">
+                <strong>{{ i18n.label(f.label) }}</strong><bdi>{{ money(f.amount) }}</bdi>
               </div>
-            }
+              <div class="cash-track" aria-hidden="true">
+                <span [class.out]="$last" [style.width.%]="width(f.amount)"></span>
+              </div>
+              @for (d of f.details; track d.name) {
+                <div class="account-line">
+                  <span>{{ i18n.label(d.name) }}</span><bdi>{{ money(d.value) }}</bdi>
+                </div>
+              }
+            </div>
+          }
+          <div class="ledger-line">
+            <strong>{{ i18n.label('Net cash flow') }}</strong><strong>{{
+              money(summary().inflows - summary().outflows)
+            }}</strong>
           </div>
-        }
-        <div class="ledger-line">
-          <strong>{{ i18n.label('Net cash flow') }}</strong
-          ><strong>{{ money(summary().inflows - summary().outflows) }}</strong>
         </div>
-      </div>
-    </section>
-    <app-revenue-chart class="panel pad" [date]="store.today()" [receipts]="collections()" />
-  </div>
-  <div class="stack">
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ i18n.label('Outstanding balances') }}</h2>
-      </div>
-      <div class="account-body">
-        @for (d of debts(); track d.label) {
-          <div class="account-line">
-            <a
-              class="row-link"
-              [routerLink]="d.path"
-              [queryParams]="d.report ? { report: d.report } : {}"
-              >{{ i18n.label(d.label) }}</a
-            ><strong>{{ money(d.amount) }}</strong>
-          </div>
-        }
-      </div>
-    </section>
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ i18n.label('Operating result') }}</h2>
-      </div>
-      <div class="account-body">
-        @for (
-          r of [
-            ['Invoiced revenue', money(summary().revenue)],
-            ['Operating expenses', money(summary().operating)],
-            ['Inventory consumption', money(summary().consumed)],
-            ['Doctor earnings', money(summary().earned)],
-            ['Laboratory expenses', money(summary().lab.cost)],
-          ];
-          track r[0]
-        ) {
-          <div class="account-line">
-            <span>{{ i18n.label(r[0]) }}</span
-            ><bdi>{{ r[1] }}</bdi>
-          </div>
-        }
-        <div class="ledger-line">
-          <strong>{{ i18n.label('Net result') }}</strong
-          ><strong>{{ money(summary().result) }}</strong>
+      </section>
+      <app-revenue-chart class="panel pad" [date]="store.today()" [receipts]="collections()" />
+    </div>
+    <div class="stack">
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.label('Outstanding balances') }}</h2>
         </div>
-      </div>
-    </section>
+        <div class="account-body">
+          @for (d of debts(); track d.label) {
+            <div class="account-line">
+              <a
+                class="row-link"
+                [routerLink]="d.path"
+                [queryParams]="d.report ? { report: d.report } : {}"
+                >{{ i18n.label(d.label) }}</a><strong>{{ money(d.amount) }}</strong>
+            </div>
+          }
+        </div>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.label('Operating result') }}</h2>
+        </div>
+        <div class="account-body">
+          @for (
+            r of [
+              ['Invoiced revenue', money(summary().revenue)],
+              ['Operating expenses', money(summary().operating)],
+              ['Inventory consumption', money(summary().consumed)],
+              ['Doctor earnings', money(summary().earned)],
+              ['Laboratory expenses', money(summary().lab.cost)],
+            ];
+            track r[0]
+          ) {
+            <div class="account-line">
+              <span>{{ i18n.label(r[0]) }}</span><bdi>{{ r[1] }}</bdi>
+            </div>
+          }
+          <div class="ledger-line">
+            <strong>{{ i18n.label('Net result') }}</strong><strong>{{
+              money(summary().result)
+            }}</strong>
+          </div>
+        </div>
+      </section>
+    </div>
   </div>
-</div>
+}

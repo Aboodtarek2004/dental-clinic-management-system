@@ -75,44 +75,54 @@ export class StaffPage {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        if (
-          s.staff.some(
-            (person) => person.id !== id && person.email.toLowerCase() === v.email.toLowerCase(),
+      await this.store.mutate(
+        (s) => {
+          if (
+            s.staff.some(
+              (person) => person.id !== id && person.email.toLowerCase() === v.email.toLowerCase(),
+            )
           )
-        )
-          throw new Error('This email belongs to another staff member.');
-        if (id === this.store.profile().id && (!v.active || v.role !== this.store.role()))
-          throw new Error('Keep the current administrator profile active.');
-        const assigned =
-          s.patients.some((p) => p.dentistId === id) || s.plans.some((p) => p.dentistId === id);
-        if (assigned && v.role !== 'Dentist')
-          throw new Error('Reassign this dentist’s patients and plans before changing their role.');
-        const blocked = s.appointments.some(
-          (a) =>
-            a.dentistId === id &&
-            a.date >= this.store.today() &&
-            occupiesSlot(a.status) &&
-            a.status !== 'Completed' &&
-            (!v.active ||
-              v.role !== 'Dentist' ||
-              a.start < v.start ||
-              minutesAt(a.start) + a.minutes > minutesAt(v.end)),
-        );
-        if (blocked)
-          throw new Error(
-            'Reschedule this dentist’s affected appointments before changing availability.',
+            throw new Error('This email belongs to another staff member.');
+          if (id === this.store.profile().id && (!v.active || v.role !== this.store.role()))
+            throw new Error('Keep the current administrator profile active.');
+          const assigned =
+            s.patients.some((p) => p.dentistId === id) || s.plans.some((p) => p.dentistId === id);
+          if (assigned && v.role !== 'Dentist')
+            throw new Error(
+              'Reassign this dentist’s patients and plans before changing their role.',
+            );
+          const blocked = s.appointments.some(
+            (a) =>
+              a.dentistId === id &&
+              a.date >= this.store.today() &&
+              occupiesSlot(a.status) &&
+              a.status !== 'Completed' &&
+              (!v.active ||
+                v.role !== 'Dentist' ||
+                a.start < v.start ||
+                minutesAt(a.start) + a.minutes > minutesAt(v.end)),
           );
-        const { percent, effectiveFrom, ...profile } = v;
-        const person = { ...profile, id, name: v.name.trim(), email: v.email.trim() };
-        const updated = {
-          ...s,
-          staff: this.selected()
-            ? s.staff.map((p) => (p.id === id ? person : p))
-            : [...s.staff, person],
-        };
-        return rateChanged ? setRate(updated, { doctorId: id, percent, effectiveFrom }) : updated;
-      });
+          if (blocked)
+            throw new Error(
+              'Reschedule this dentist’s affected appointments before changing availability.',
+            );
+          const { percent, effectiveFrom, ...profile } = v;
+          const person = { ...profile, id, name: v.name.trim(), email: v.email.trim() };
+          const updated = {
+            ...s,
+            staff: this.selected()
+              ? s.staff.map((p) => (p.id === id ? person : p))
+              : [...s.staff, person],
+          };
+          return rateChanged ? setRate(updated, { doctorId: id, percent, effectiveFrom }) : updated;
+        },
+        (api, next, before) =>
+          api.staff.save(
+            next.staff.find((p) => p.id === id)!,
+            before.staff.some((p) => p.id === id),
+            rateChanged ? next.rates[0] : undefined,
+          ),
+      );
       this.editing.set(false);
       this.feedback.show('Staff member saved.');
     } catch (e) {

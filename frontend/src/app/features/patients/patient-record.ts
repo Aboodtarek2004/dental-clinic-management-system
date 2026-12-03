@@ -144,19 +144,22 @@ export class PatientRecord {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => ({
-        ...s,
-        notes: [
-          {
-            id: newId(),
-            patientId: this.id(),
-            text: this.note().trim(),
-            at: new Date().toISOString(),
-            author: this.store.profile().name,
-          },
-          ...s.notes,
-        ],
-      }));
+      await this.store.mutate(
+        (s) => ({
+          ...s,
+          notes: [
+            {
+              id: newId(),
+              patientId: this.id(),
+              text: this.note().trim(),
+              at: new Date().toISOString(),
+              author: this.store.profile().name,
+            },
+            ...s.notes,
+          ],
+        }),
+        (api, next) => api.patients.addNote(next.notes[0]),
+      );
       this.note.set('');
       this.error.set('');
       this.addingNote.set(false);

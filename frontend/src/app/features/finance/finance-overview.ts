@@ -1,3 +1,5 @@
+import { QueryStatus } from '../../ui/query-status';
+import { financeOverviewQuery } from './finance-overview.api';
 import { Component, computed } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { financialSummary } from '../../core/accounts';
@@ -7,12 +9,19 @@ import { receiptsByDay } from '../overview/revenue-series';
 import { AccountNav, AccountView } from './account-ui';
 @Component({
   selector: 'app-finance-overview',
-  imports: [AccountNav, RouterLink, Icon, RevenueChart],
+  imports: [QueryStatus, AccountNav, RouterLink, Icon, RevenueChart],
   templateUrl: './finance-overview.html',
 })
 export class FinanceOverview extends AccountView {
-  readonly summary = computed(() => financialSummary(this.store.data()));
-  readonly collections = computed(() => receiptsByDay(this.store.invoices()));
+  readonly remote = financeOverviewQuery(this.store.today);
+  readonly summary = computed(() =>
+    this.remote ? this.remote.value()!.summary : financialSummary(this.store.data()),
+  );
+  readonly collections = computed(() =>
+    this.remote
+      ? new Map(Object.entries(this.remote.value()!.receipts))
+      : receiptsByDay(this.store.invoices()),
+  );
   readonly metrics = computed(() => {
     const s = this.summary();
     return [

@@ -1,20 +1,11 @@
-import { fileOperation } from '../../core/attachments';
+import { ClinicFiles, PatientFile } from '../../core/attachments';
 import { Component, inject, input, OnChanges, signal } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 import { errorText } from '../../core/clinic-store';
-import { dateKey, newId } from '../../core/date';
 import { downloadBlob } from '../../core/download';
 
-interface AttachedFile {
-  id: string;
-  patientId: string;
-  name: string;
-  date: string;
-  size: number;
-  file: Blob;
-}
 @Component({
   selector: 'patient-files',
   imports: [Icon],
@@ -25,9 +16,10 @@ interface AttachedFile {
 export class PatientFiles implements OnChanges {
   readonly i18n = inject(LanguageService);
   readonly patientId = input.required<string>();
-  readonly files = signal<AttachedFile[]>([]);
+  readonly files = signal<PatientFile[]>([]);
   readonly error = signal('');
   readonly busy = signal(true);
+  private readonly storage = inject(ClinicFiles);
   private readonly feedback = inject(Feedback);
   ngOnChanges(): void {
     void this.refresh();
@@ -38,8 +30,8 @@ export class PatientFiles implements OnChanges {
     this.files.set([]);
     this.error.set('');
     try {
-      const files = await fileOperation('readonly', (s) => s.index('patientId').getAll(id));
-      if (id === this.patientId()) this.files.set(files as AttachedFile[]);
+      const files = await this.storage.listPatientFiles(id);
+      if (id === this.patientId()) this.files.set(files);
     } catch (e) {
       if (id === this.patientId()) this.error.set(errorText(e));
     } finally {
@@ -52,16 +44,7 @@ export class PatientFiles implements OnChanges {
     if (!file) return;
     const id = this.patientId();
     try {
-      await fileOperation('readwrite', (s) =>
-        s.add({
-          id: newId(),
-          patientId: id,
-          name: file.name,
-          date: dateKey(),
-          size: file.size,
-          file,
-        }),
-      );
+      await this.storage.uploadPatientFile(id, file);
       if (id === this.patientId()) {
         await this.refresh();
         this.feedback.show('File attached to record.');
@@ -72,8 +55,12 @@ export class PatientFiles implements OnChanges {
       control.value = '';
     }
   }
-  download(file: AttachedFile): void {
-    downloadBlob(file.file, file.name);
+  async download(file: PatientFile): Promise<void> {
+    try {
+      downloadBlob(await this.storage.readPatientFile(file), file.name);
+    } catch (error) {
+      this.error.set(errorText(error));
+    }
   }
   size(bytes: number): string {
     return bytes >= 1048576

@@ -1,6 +1,6 @@
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PendingLabFile, withLabFiles } from '../../core/attachments';
+import { ClinicFiles, PendingLabFile } from '../../core/attachments';
 import { errorText } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
 import { Laboratory, LabWorkType, labWorkTypes } from '../../core/laboratory';
@@ -16,6 +16,7 @@ import { LabFiles } from './lab-files';
     'fieldset{border:1px solid var(--line);border-radius:8px;padding:12px}legend{font-weight:650}.services{gap:10px}.services label{display:flex;align-items:center;gap:8px}.services input{width:auto}',
 })
 export class LaboratoryEditor implements OnInit {
+  private readonly fileStorage = inject(ClinicFiles);
   readonly i18n = inject(LanguageService);
   private readonly store = inject(LaboratoryStore);
   readonly laboratory = input<Laboratory>();
@@ -52,7 +53,7 @@ export class LaboratoryEditor implements OnInit {
     this.busy.set(true);
     this.error.set('');
     try {
-      const id = await withLabFiles(this.pending(), (files) =>
+      const id = await this.fileStorage.withLabFiles(this.pending(), (files) =>
         this.store.saveLaboratory(this.draft, files, this.original),
       );
       this.saved.emit(id);

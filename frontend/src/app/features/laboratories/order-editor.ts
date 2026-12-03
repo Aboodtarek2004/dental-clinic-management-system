@@ -1,7 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { PendingLabFile, withLabFiles } from '../../core/attachments';
+import { ClinicFiles, PendingLabFile } from '../../core/attachments';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { shiftDay } from '../../core/date';
 import { isFdiTooth } from '../../core/dentition';
@@ -24,6 +24,7 @@ import { LabFiles } from './lab-files';
 })
 export class LabOrderEditor {
   readonly store = inject(ClinicStore);
+  private readonly fileStorage = inject(ClinicFiles);
   readonly i18n = inject(LanguageService);
   private readonly labs = inject(LaboratoryStore);
   private readonly feedback = inject(Feedback);
@@ -168,7 +169,7 @@ export class LabOrderEditor {
     this.busy.set(true);
     this.error.set('');
     try {
-      const id = await withLabFiles(this.pending(), (files) =>
+      const id = await this.fileStorage.withLabFiles(this.pending(), (files) =>
         this.labs.saveOrder(specs, toFils(this.cost ?? 0), files, this.previous()),
       );
       this.feedback.show('Laboratory order saved.');

@@ -31,7 +31,8 @@
   <button
     type="button"
     class="profile-trigger"
-    [attr.aria-label]="i18n.t('Switch demo staff profile')"
+    [disabled]="store.apiMode"
+    [attr.aria-label]="store.apiMode ? store.profile().name : i18n.t('Switch demo staff profile')"
     (click)="profiles.emit()"
   >
     <span class="staff-avatar" aria-hidden="true">{{ initials(store.profile().name) }}</span>
@@ -39,7 +40,10 @@
       ><strong
         ><bdi>{{ store.profile().name }}</bdi></strong
       ><small>{{ i18n.label(store.role()) }}</small></span
-    ><ui-icon name="chevron-down" />
+    >
+    @if (!store.apiMode) {
+      <ui-icon name="chevron-down" />
+    }
   </button>
 </header>
 @defer (when searching()) {
@@ -50,14 +54,18 @@
 @if (alertsOpen()) {
   <ui-dialog [heading]="i18n.t('Clinic alerts')" (dismissed)="alertsOpen.set(false)">
     <div class="alerts">
-      @for (alert of alerts(); track alert.path) {
-        <a [routerLink]="alert.path" [queryParams]="alert.params" (click)="alertsOpen.set(false)">
-          <ui-icon [name]="alert.icon" /><span>{{ alert.label }}</span
-          ><b>{{ i18n.number(alert.count) }}</b
-          ><ui-icon name="chevron-right" />
-        </a>
-      } @empty {
-        <p class="muted">{{ i18n.t('No alerts need attention.') }}</p>
+      @if (remote && !remote.hasValue()) {
+        <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
+      } @else {
+        @for (alert of alerts(); track alert.path) {
+          <a [routerLink]="alert.path" [queryParams]="alert.params" (click)="alertsOpen.set(false)">
+            <ui-icon [name]="alert.icon" /><span>{{ alert.label }}</span
+            ><b>{{ i18n.number(alert.count) }}</b
+            ><ui-icon name="chevron-right" />
+          </a>
+        } @empty {
+          <p class="muted">{{ i18n.t('No alerts need attention.') }}</p>
+        }
       }
     </div>
   </ui-dialog>

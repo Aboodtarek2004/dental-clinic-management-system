@@ -72,25 +72,31 @@ export class Plans {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => ({
-        ...s,
-        plans: s.plans.map((p) =>
-          p.id === this.selected()
-            ? {
-                ...p,
-                sessions: [
-                  {
-                    id: newId(),
-                    at: new Date().toISOString(),
-                    note: this.note().trim(),
-                    author: this.store.profile().name,
-                  },
-                  ...p.sessions,
-                ],
-              }
-            : p,
-        ),
-      }));
+      await this.store.mutate(
+        (s) => ({
+          ...s,
+          plans: s.plans.map((p) =>
+            p.id === this.selected()
+              ? {
+                  ...p,
+                  sessions: [
+                    {
+                      id: newId(),
+                      at: new Date().toISOString(),
+                      note: this.note().trim(),
+                      author: this.store.profile().name,
+                    },
+                    ...p.sessions,
+                  ],
+                }
+              : p,
+          ),
+        }),
+        (api, next) => {
+          const plan = next.plans.find((p) => p.id === this.selected())!;
+          return api.plans.addSession(plan.id, plan.sessions[0]);
+        },
+      );
       this.note.set('');
       this.error.set('');
       this.feedback.show('Session recorded.');

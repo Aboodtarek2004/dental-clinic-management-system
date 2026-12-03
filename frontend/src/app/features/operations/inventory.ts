@@ -43,19 +43,17 @@ export class Inventory {
       .sort((a, b) => b.date.localeCompare(a.date)),
   );
   readonly history = computed(() =>
-    this.store
-      .data()
-      .purchases.flatMap((p) =>
-        p.lines
-          .filter((l) => l.materialId === this.selected())
-          .map((l) => ({
-            id: p.id,
-            number: p.number,
-            date: p.date,
-            quantity: l.quantity,
-            amount: lineTotal(l),
-          })),
-      ),
+    this.store.data().purchases.flatMap((p) =>
+      p.lines
+        .filter((l) => l.materialId === this.selected())
+        .map((l) => ({
+          id: p.id,
+          number: p.number,
+          date: p.date,
+          quantity: l.quantity,
+          amount: lineTotal(l),
+        })),
+    ),
   );
   readonly error = signal('');
   readonly kind = signal('Stock in');
@@ -143,24 +141,27 @@ export class Inventory {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        const item: StockItem = {
-          id: nextId('MAT-', s.inventory, 41),
-          name: v.name.trim(),
-          category: v.category,
-          unit: v.unit,
-          supplier: v.supplier,
-          batch: v.batch,
-          expiry: v.expiry,
-          onHand: v.opening,
-          minimum: v.minimum,
-          unitCost: toFils(v.cost),
-          movements: [
-            { id: newId(), date: this.store.today(), delta: v.opening, note: 'Opening stock' },
-          ],
-        };
-        return { ...s, inventory: [item, ...s.inventory] };
-      });
+      await this.store.mutate(
+        (s) => {
+          const item: StockItem = {
+            id: nextId('MAT-', s.inventory, 41),
+            name: v.name.trim(),
+            category: v.category,
+            unit: v.unit,
+            supplier: v.supplier,
+            batch: v.batch,
+            expiry: v.expiry,
+            onHand: v.opening,
+            minimum: v.minimum,
+            unitCost: toFils(v.cost),
+            movements: [
+              { id: newId(), date: this.store.today(), delta: v.opening, note: 'Opening stock' },
+            ],
+          };
+          return { ...s, inventory: [item, ...s.inventory] };
+        },
+        (api, next) => api.inventory.create(next.inventory[0]),
+      );
       this.editing.set(false);
       this.feedback.show('Inventory item added.');
     } catch (e) {
@@ -178,20 +179,26 @@ export class Inventory {
     if (this.saving) return;
     this.saving = true;
     try {
-      await this.store.mutate((s) => {
-        const current = s.inventory.find((i) => i.id === this.selected());
-        if (!current) throw new Error('Item unavailable.');
-        const delta = this.kind() === 'Stock in' ? qty : -qty;
-        if (current.onHand + delta < 0)
-          throw new Error('Stock out cannot exceed the available quantity.');
-        const item = applyMovement(current, {
-          id: newId(),
-          date: this.store.today(),
-          delta,
-          note: this.note().trim(),
-        });
-        return { ...s, inventory: s.inventory.map((i) => (i.id === item.id ? item : i)) };
-      });
+      await this.store.mutate(
+        (s) => {
+          const current = s.inventory.find((i) => i.id === this.selected());
+          if (!current) throw new Error('Item unavailable.');
+          const delta = this.kind() === 'Stock in' ? qty : -qty;
+          if (current.onHand + delta < 0)
+            throw new Error('Stock out cannot exceed the available quantity.');
+          const item = applyMovement(current, {
+            id: newId(),
+            date: this.store.today(),
+            delta,
+            note: this.note().trim(),
+          });
+          return { ...s, inventory: s.inventory.map((i) => (i.id === item.id ? item : i)) };
+        },
+        (api, next) => {
+          const row = next.inventory.find((i) => i.id === this.selected())!;
+          return api.inventory.move(row.id, row.movements[0]);
+        },
+      );
       this.note.set('');
       this.quantity.set(1);
       this.error.set('');

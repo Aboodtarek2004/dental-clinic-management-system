@@ -4,9 +4,9 @@
     <h1>{{ i18n.t(labOnly() ? 'Laboratory expense report' : pageTitle) }}</h1>
   </div>
   <div class="actions">
-    <button class="btn" (click)="print()">
+    <button class="btn" (click)="print()" [disabled]="!ready()">
       <ui-icon name="print" />{{ i18n.t('Print / PDF') }}</button
-    ><button class="btn primary" (click)="export()" [disabled]="exporting()">
+    ><button class="btn primary" (click)="export()" [disabled]="exporting() || !ready()">
       <ui-icon name="download" />{{ i18n.t(exporting() ? 'Exporting…' : 'Export Excel') }}
     </button>
   </div>
@@ -61,61 +61,65 @@
 @if (error()) {
   <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
 }
-@if (metrics().length) {
-  <section class="metrics" [attr.aria-label]="i18n.t('Report summary')">
-    @for (metric of metrics(); track metric.label) {
-      <div class="metric">
-        <span class="metric-label">{{ i18n.t(metric.label) }}</span>
-        <div class="metric-value">
-          {{ i18n.number(metric.value) }}
-          @if (metric.suffix) {
-            <small>{{ i18n.t(metric.suffix) }}</small>
-          }
-        </div>
-      </div>
-    }
-  </section>
-}
-<div [class]="scope() === 'clinic' ? 'two-col' : 'stack'">
-  @for (section of sections(); track section.title) {
-    <section class="panel">
-      <div class="panel-head">
-        <h2>{{ i18n.label(section.title) }}</h2>
-      </div>
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              @for (c of section.columns; track c) {
-                <th>{{ i18n.label(c) }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (row of section.rows; track $index) {
-              <tr>
-                @for (cell of row; track $index) {
-                  <td>
-                    @if ($first && section.title === 'Expenses by laboratory order') {
-                      <a class="row-link" [routerLink]="['/laboratories/orders', cell]">{{
-                        cell
-                      }}</a>
-                    } @else {
-                      {{ typeof cell === 'number' ? i18n.number(cell) : cell }}
-                    }
-                  </td>
-                }
-              </tr>
-            } @empty {
-              <tr>
-                <td [attr.colspan]="section.columns.length" class="empty">
-                  {{ i18n.t('No records for this period.') }}
-                </td>
-              </tr>
+@if (remote && !remote.hasValue()) {
+  <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
+} @else {
+  @if (metrics().length) {
+    <section class="metrics" [attr.aria-label]="i18n.t('Report summary')">
+      @for (metric of metrics(); track metric.label) {
+        <div class="metric">
+          <span class="metric-label">{{ i18n.t(metric.label) }}</span>
+          <div class="metric-value">
+            {{ i18n.number(metric.value) }}
+            @if (metric.suffix) {
+              <small>{{ i18n.t(metric.suffix) }}</small>
             }
-          </tbody>
-        </table>
-      </div>
+          </div>
+        </div>
+      }
     </section>
   }
-</div>
+  <div [class]="scope() === 'clinic' ? 'two-col' : 'stack'">
+    @for (section of sections(); track section.title) {
+      <section class="panel">
+        <div class="panel-head">
+          <h2>{{ i18n.label(section.title) }}</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                @for (c of section.columns; track c) {
+                  <th>{{ i18n.label(c) }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of section.rows; track $index) {
+                <tr>
+                  @for (cell of row; track $index) {
+                    <td>
+                      @if ($first && section.title === 'Expenses by laboratory order') {
+                        <a class="row-link" [routerLink]="['/laboratories/orders', cell]">{{
+                          cell
+                        }}</a>
+                      } @else {
+                        {{ typeof cell === 'number' ? i18n.number(cell) : cell }}
+                      }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr>
+                  <td [attr.colspan]="section.columns.length" class="empty">
+                    {{ i18n.t('No records for this period.') }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  </div>
+}

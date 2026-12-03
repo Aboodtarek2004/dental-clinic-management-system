@@ -28,224 +28,230 @@
     </a>
   }
 </nav>
-<app-summary-cards [cards]="cards()" />
-<div class="activity-grid">
-  <section class="dash-panel schedule" aria-labelledby="visits-heading">
-    <header class="section-heading">
-      <h2 id="visits-heading">{{ i18n.t(isToday() ? 'Today’s appointments' : 'Day schedule') }}</h2>
-      <a routerLink="/appointments" [queryParams]="{ date: date() }"
-        >{{ i18n.t('View calendar') }}<ui-icon name="chevron-right"
-      /></a>
-    </header>
-    <div class="table-wrap">
-      <table class="dash-table">
-        <thead>
-          <tr>
-            <th scope="col">{{ i18n.t('Time') }}</th>
-            <th scope="col">{{ i18n.t('Patient') }}</th>
-            <th scope="col" class="visit-detail">{{ i18n.t('Visit type') }}</th>
-            <th scope="col" class="visit-detail">{{ i18n.t('Dentist') }}</th>
-            <th scope="col">{{ i18n.t('Status') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (v of visibleVisits(); track v.id) {
+@if (remote && !remote.hasValue()) {
+  <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
+} @else {
+  <app-summary-cards [cards]="cards()" />
+  <div class="activity-grid">
+    <section class="dash-panel schedule" aria-labelledby="visits-heading">
+      <header class="section-heading">
+        <h2 id="visits-heading">
+          {{ i18n.t(isToday() ? 'Today’s appointments' : 'Day schedule') }}
+        </h2>
+        <a routerLink="/appointments" [queryParams]="{ date: date() }"
+          >{{ i18n.t('View calendar') }}<ui-icon name="chevron-right"
+        /></a>
+      </header>
+      <div class="table-wrap">
+        <table class="dash-table">
+          <thead>
             <tr>
-              <td>
-                <a
-                  class="visit-time"
-                  routerLink="/appointments"
-                  [queryParams]="{ visit: v.id, date: v.date }"
-                  [attr.aria-label]="
-                    i18n.t('Open appointment for {patient} at {time}', {
-                      patient: store.patientName(v.patientId),
-                      time: i18n.time(v.start),
-                    })
-                  "
-                  ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></a
-                >
-              </td>
-              <td>
-                <a class="person-link" [routerLink]="['/patients', v.patientId]"
-                  ><span class="mini-avatar" aria-hidden="true">{{
-                    initials(store.patientName(v.patientId))
-                  }}</span
-                  ><bdi>{{ store.patientName(v.patientId) }}</bdi></a
-                >
-                <small class="visit-context"
-                  >{{ i18n.label(v.type) }} · <bdi>{{ store.staffName(v.dentistId) }}</bdi></small
-                >
-              </td>
-              <td class="visit-detail">{{ i18n.label(v.type) }}</td>
-              <td class="visit-detail">
-                <bdi>{{ store.staffName(v.dentistId) }}</bdi>
-              </td>
-              <td><ui-badge [value]="v.status" /></td>
+              <th scope="col">{{ i18n.t('Time') }}</th>
+              <th scope="col">{{ i18n.t('Patient') }}</th>
+              <th scope="col" class="visit-detail">{{ i18n.t('Visit type') }}</th>
+              <th scope="col" class="visit-detail">{{ i18n.t('Dentist') }}</th>
+              <th scope="col">{{ i18n.t('Status') }}</th>
             </tr>
-          } @empty {
-            <tr>
-              <td colspan="5" class="empty-row">{{ i18n.t('No appointments on this day.') }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-    <footer>
-      <span>{{
-        i18n.t('Showing {shown} of {total} appointments', {
-          shown: i18n.number(visibleVisits().length),
-          total: i18n.number(day().length),
-        })
-      }}</span>
-      <a routerLink="/appointments" [queryParams]="{ date: date() }"
-        >{{ i18n.t('All appointments') }}<ui-icon name="chevron-right"
-      /></a>
-    </footer>
-  </section>
-  <app-revenue-chart [date]="date()" [receipts]="receipts()" />
-</div>
-<div class="operations-grid">
-  <section class="dash-panel" aria-labelledby="claims-heading">
-    <header class="section-heading">
-      <h2 id="claims-heading">{{ i18n.t('Pending insurance claims') }}</h2>
-      <a routerLink="/insurance" [queryParams]="{ filter: 'pending' }"
-        >{{ i18n.t('View claims') }}<ui-icon name="chevron-right"
-      /></a>
-    </header>
-    <div class="table-wrap">
-      <table class="dash-table">
-        <thead>
-          <tr>
-            <th scope="col">{{ i18n.t('Claim / patient') }}</th>
-            <th scope="col" class="provider-col">{{ i18n.t('Provider') }}</th>
-            <th scope="col">{{ i18n.t('Amount') }}</th>
-            <th scope="col">{{ i18n.t('Status') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (c of claims(); track c.id) {
-            <tr>
-              <td>
-                <a
-                  class="record-id"
-                  routerLink="/insurance"
-                  [queryParams]="{ invoice: c.invoiceId }"
-                  ><bdi dir="ltr">{{ c.id }}</bdi></a
-                ><small
-                  ><bdi>{{ c.patient }}</bdi></small
-                >
-                <small class="mobile-provider"
-                  ><bdi>{{ c.provider }}</bdi></small
-                >
-              </td>
-              <td class="provider-col">
-                <bdi>{{ c.provider }}</bdi>
-              </td>
-              <td>
-                <span class="nowrap">{{ i18n.money(c.requested) }} {{ i18n.t('JOD') }}</span>
-              </td>
-              <td><ui-badge [value]="c.status" /></td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="4" class="empty-row">{{ i18n.t('No pending insurance claims.') }}</td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-  <section class="dash-panel" aria-labelledby="stock-heading">
-    <header class="section-heading">
-      <h2 id="stock-heading">{{ i18n.t('Stock alerts') }}</h2>
-      <a routerLink="/inventory" [queryParams]="{ filter: 'low' }"
-        >{{ i18n.t('View inventory') }}<ui-icon name="chevron-right"
-      /></a>
-    </header>
-    <div class="table-wrap">
-      <table class="dash-table">
-        <thead>
-          <tr>
-            <th scope="col">{{ i18n.t('Material') }}</th>
-            <th scope="col">{{ i18n.t('On hand') }}</th>
-            <th scope="col">{{ i18n.t('Reorder level') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of stock(); track item.id) {
-            <tr>
-              <td>
-                <a
-                  class="stock-link"
-                  routerLink="/inventory"
-                  [queryParams]="{ filter: 'low', item: item.id }"
-                  ><ui-icon name="alert" />{{ i18n.label(item.name) }}</a
-                >
-              </td>
-              <td class="stock-quantity">
-                {{ i18n.number(item.onHand) }} {{ i18n.label(item.unit) }}
-              </td>
-              <td>{{ i18n.number(item.minimum) }} {{ i18n.label(item.unit) }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="3" class="empty-row">
-                {{ i18n.t('Stock levels are above their reorder points.') }}
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
-  </section>
-</div>
-<section class="dash-panel deliveries" aria-labelledby="deliveries-heading">
-  <header class="section-heading">
-    <h2 id="deliveries-heading">{{ i18n.t('Laboratory deliveries in the next 7 days') }}</h2>
-    <a routerLink="/laboratories" [queryParams]="{ filter: 'due' }"
-      >{{ i18n.t('View laboratory orders') }}<ui-icon name="chevron-right"
-    /></a>
-  </header>
-  <div class="table-wrap">
-    <table class="dash-table">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('Laboratory order') }}</th>
-          <th>{{ i18n.t('Patient') }}</th>
-          <th>{{ i18n.t('Laboratory') }}</th>
-          <th>{{ i18n.t('Expected delivery') }}</th>
-          <th>{{ i18n.t('Status') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (o of deliveries(); track o.id) {
-          <tr>
-            <td>
-              <a [routerLink]="['/laboratories/orders', o.id]"
-                ><bdi>{{ o.id }}</bdi></a
-              ><small>{{ i18n.label(o.workType) }}</small>
-            </td>
-            <td>
-              <bdi>{{ store.patientName(o.patientId) }}</bdi>
-            </td>
-            <td>
-              <bdi>{{ store.laboratoryMap().get(o.laboratoryId)?.name }}</bdi>
-            </td>
-            <td>{{ i18n.date(o.dueDate) }}</td>
-            <td><ui-badge [value]="o.status" /></td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="empty-row">
-              {{ i18n.t('No laboratory deliveries due in the next 7 days.') }}
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
+          </thead>
+          <tbody>
+            @for (v of visibleVisits(); track v.id) {
+              <tr>
+                <td>
+                  <a
+                    class="visit-time"
+                    routerLink="/appointments"
+                    [queryParams]="{ visit: v.id, date: v.date }"
+                    [attr.aria-label]="
+                      i18n.t('Open appointment for {patient} at {time}', {
+                        patient: store.patientName(v.patientId),
+                        time: i18n.time(v.start),
+                      })
+                    "
+                    ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></a
+                  >
+                </td>
+                <td>
+                  <a class="person-link" [routerLink]="['/patients', v.patientId]"
+                    ><span class="mini-avatar" aria-hidden="true">{{
+                      initials(store.patientName(v.patientId))
+                    }}</span
+                    ><bdi>{{ store.patientName(v.patientId) }}</bdi></a
+                  >
+                  <small class="visit-context"
+                    >{{ i18n.label(v.type) }} · <bdi>{{ store.staffName(v.dentistId) }}</bdi></small
+                  >
+                </td>
+                <td class="visit-detail">{{ i18n.label(v.type) }}</td>
+                <td class="visit-detail">
+                  <bdi>{{ store.staffName(v.dentistId) }}</bdi>
+                </td>
+                <td><ui-badge [value]="v.status" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-row">{{ i18n.t('No appointments on this day.') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer>
+        <span>{{
+          i18n.t('Showing {shown} of {total} appointments', {
+            shown: i18n.number(visibleVisits().length),
+            total: i18n.number(day().length),
+          })
+        }}</span>
+        <a routerLink="/appointments" [queryParams]="{ date: date() }"
+          >{{ i18n.t('All appointments') }}<ui-icon name="chevron-right"
+        /></a>
+      </footer>
+    </section>
+    <app-revenue-chart [date]="date()" [receipts]="receipts()" />
   </div>
-</section>
-<section class="account-block">
-  <h2 class="balance-heading">{{ i18n.label('Outstanding balances') }}</h2>
-  <app-summary-cards class="balance-cards" [cards]="obligations()" />
-</section>
+  <div class="operations-grid">
+    <section class="dash-panel" aria-labelledby="claims-heading">
+      <header class="section-heading">
+        <h2 id="claims-heading">{{ i18n.t('Pending insurance claims') }}</h2>
+        <a routerLink="/insurance" [queryParams]="{ filter: 'pending' }"
+          >{{ i18n.t('View claims') }}<ui-icon name="chevron-right"
+        /></a>
+      </header>
+      <div class="table-wrap">
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('Claim / patient') }}</th>
+              <th scope="col" class="provider-col">{{ i18n.t('Provider') }}</th>
+              <th scope="col">{{ i18n.t('Amount') }}</th>
+              <th scope="col">{{ i18n.t('Status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (c of claims(); track c.id) {
+              <tr>
+                <td>
+                  <a
+                    class="record-id"
+                    routerLink="/insurance"
+                    [queryParams]="{ invoice: c.invoiceId }"
+                    ><bdi dir="ltr">{{ c.id }}</bdi></a
+                  ><small
+                    ><bdi>{{ c.patient }}</bdi></small
+                  >
+                  <small class="mobile-provider"
+                    ><bdi>{{ c.provider }}</bdi></small
+                  >
+                </td>
+                <td class="provider-col">
+                  <bdi>{{ c.provider }}</bdi>
+                </td>
+                <td>
+                  <span class="nowrap">{{ i18n.money(c.requested) }} {{ i18n.t('JOD') }}</span>
+                </td>
+                <td><ui-badge [value]="c.status" /></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="empty-row">{{ i18n.t('No pending insurance claims.') }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="dash-panel" aria-labelledby="stock-heading">
+      <header class="section-heading">
+        <h2 id="stock-heading">{{ i18n.t('Stock alerts') }}</h2>
+        <a routerLink="/inventory" [queryParams]="{ filter: 'low' }"
+          >{{ i18n.t('View inventory') }}<ui-icon name="chevron-right"
+        /></a>
+      </header>
+      <div class="table-wrap">
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.t('Material') }}</th>
+              <th scope="col">{{ i18n.t('On hand') }}</th>
+              <th scope="col">{{ i18n.t('Reorder level') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of stock(); track item.id) {
+              <tr>
+                <td>
+                  <a
+                    class="stock-link"
+                    routerLink="/inventory"
+                    [queryParams]="{ filter: 'low', item: item.id }"
+                    ><ui-icon name="alert" />{{ i18n.label(item.name) }}</a
+                  >
+                </td>
+                <td class="stock-quantity">
+                  {{ i18n.number(item.onHand) }} {{ i18n.label(item.unit) }}
+                </td>
+                <td>{{ i18n.number(item.minimum) }} {{ i18n.label(item.unit) }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="3" class="empty-row">
+                  {{ i18n.t('Stock levels are above their reorder points.') }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+  <section class="dash-panel deliveries" aria-labelledby="deliveries-heading">
+    <header class="section-heading">
+      <h2 id="deliveries-heading">{{ i18n.t('Laboratory deliveries in the next 7 days') }}</h2>
+      <a routerLink="/laboratories" [queryParams]="{ filter: 'due' }"
+        >{{ i18n.t('View laboratory orders') }}<ui-icon name="chevron-right"
+      /></a>
+    </header>
+    <div class="table-wrap">
+      <table class="dash-table">
+        <thead>
+          <tr>
+            <th>{{ i18n.t('Laboratory order') }}</th>
+            <th>{{ i18n.t('Patient') }}</th>
+            <th>{{ i18n.t('Laboratory') }}</th>
+            <th>{{ i18n.t('Expected delivery') }}</th>
+            <th>{{ i18n.t('Status') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (o of deliveries(); track o.id) {
+            <tr>
+              <td>
+                <a [routerLink]="['/laboratories/orders', o.id]"
+                  ><bdi>{{ o.id }}</bdi></a
+                ><small>{{ i18n.label(o.workType) }}</small>
+              </td>
+              <td>
+                <bdi>{{ store.patientName(o.patientId) }}</bdi>
+              </td>
+              <td>
+                <bdi>{{ store.laboratoryMap().get(o.laboratoryId)?.name }}</bdi>
+              </td>
+              <td>{{ i18n.date(o.dueDate) }}</td>
+              <td><ui-badge [value]="o.status" /></td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="empty-row">
+                {{ i18n.t('No laboratory deliveries due in the next 7 days.') }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="account-block">
+    <h2 class="balance-heading">{{ i18n.label('Outstanding balances') }}</h2>
+    <app-summary-cards class="balance-cards" [cards]="obligations()" />
+  </section>
+}

@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import type { ClinicResources } from './api/clinic-resources';
 import { ClinicStore } from './clinic-store';
 import { balances, validateInvoiceDraft } from './finance';
 import {
@@ -70,6 +71,16 @@ export class RecordCorrections {
       ? 'Only unpaid draft orders can be deleted. Use the order status to cancel an active order.'
       : '';
   }
+  private apiFor(kind: RecordKind, api: ClinicResources) {
+    switch (kind) {
+      case 'patients':
+        return api.patients;
+      case 'invoices':
+        return api.invoices;
+      case 'labOrders':
+        return api.laboratories;
+    }
+  }
   private requireAccess(kind: RecordKind) {
     if (!this.allowed(kind)) throw new Error('This action is unavailable in your workspace.');
   }
@@ -85,40 +96,43 @@ export class RecordCorrections {
     return s.removed?.[kind] ?? [];
   }
   async restore(kind: RecordKind, id: string) {
-    await this.store.mutate((s) => {
-      this.requireAccess(kind);
-      const row = this.removed(kind, s).find((r) => r.id === id);
-      if (!row || s[kind].some((r) => r.id === id)) throw new Error(stale);
-      if ('patientId' in row && !s.patients.some((p) => p.id === row.patientId))
-        throw new Error('Restore the patient first.');
-      if (
-        'planId' in row &&
-        row.planId &&
-        !s.plans.some(
-          (p) => p.id === row.planId && p.patientId === row.patientId && p.status !== 'Cancelled',
-        )
-      )
-        throw new Error('The original treatment plan is unavailable.');
-      if (kind === 'invoices') {
-        const invoice = row as Invoice;
-        if (invoice.planId && s.invoices.some((i) => i.planId === invoice.planId))
-          throw new Error('This treatment plan already has an invoice.');
+    await this.store.mutate(
+      (s) => {
+        this.requireAccess(kind);
+        const row = this.removed(kind, s).find((r) => r.id === id);
+        if (!row || s[kind].some((r) => r.id === id)) throw new Error(stale);
+        if ('patientId' in row && !s.patients.some((p) => p.id === row.patientId))
+          throw new Error('Restore the patient first.');
         if (
-          invoice.doctorCommission &&
-          invoiceCommissionPreview(s, invoice, invoice.doctorCommission).rows.some(
-            (r) => r.needsPosting,
+          'planId' in row &&
+          row.planId &&
+          !s.plans.some(
+            (p) => p.id === row.planId && p.patientId === row.patientId && p.status !== 'Cancelled',
           )
         )
-          throw new Error(
-            'The treatment changed. Create an invoice to review the current earnings.',
-          );
-      }
-      return {
-        ...s,
-        [kind]: [row, ...s[kind]],
-        removed: { ...s.removed, [kind]: s.removed![kind]!.filter((r) => r.id !== id) },
-      };
-    });
+          throw new Error('The original treatment plan is unavailable.');
+        if (kind === 'invoices') {
+          const invoice = row as Invoice;
+          if (invoice.planId && s.invoices.some((i) => i.planId === invoice.planId))
+            throw new Error('This treatment plan already has an invoice.');
+          if (
+            invoice.doctorCommission &&
+            invoiceCommissionPreview(s, invoice, invoice.doctorCommission).rows.some(
+              (r) => r.needsPosting,
+            )
+          )
+            throw new Error(
+              'The treatment changed. Create an invoice to review the current earnings.',
+            );
+        }
+        return {
+          ...s,
+          [kind]: [row, ...s[kind]],
+          removed: { ...s.removed, [kind]: s.removed![kind]!.filter((r) => r.id !== id) },
+        };
+      },
+      (api) => this.apiFor(kind, api).restore(id),
+    );
   }
   private currentInvoice(s: ClinicData, original: Invoice) {
     this.requireAccess('invoices');
@@ -127,67 +141,83 @@ export class RecordCorrections {
     return current;
   }
   async insurance(original: Invoice, share: number) {
-    await this.store.mutate((s) => {
-      const invoice = this.currentInvoice(s, original);
-      validateCoverage(s, invoice, share);
-      return {
-        ...s,
-        invoices: s.invoices.map((i) => (i.id === invoice.id ? { ...i, insurerShare: share } : i)),
-      };
-    });
+    await this.store.mutate(
+      (s) => {
+        const invoice = this.currentInvoice(s, original);
+        validateCoverage(s, invoice, share);
+        return {
+          ...s,
+          invoices: s.invoices.map((i) =>
+            i.id === invoice.id ? { ...i, insurerShare: share } : i,
+          ),
+        };
+      },
+      (api) => api.invoices.coverage(original.id, share),
+    );
   }
   async editInvoice(original: Invoice, draft: Invoice, terms: InvoiceCommission, expected: string) {
-    await this.store.mutate((s) => {
-      const current = this.currentInvoice(s, original);
-      if (hasPostedEarnings(s, current))
-        throw new Error('This invoice has posted doctor earnings.');
-      if (
-        (current.payments.length || s.claims.some((c) => c.invoiceId === current.id)) &&
-        (current.patientId !== draft.patientId || current.planId !== draft.planId)
-      )
-        throw new Error('The patient and plan must match the recorded payments or claim.');
-      validateInvoiceDraft(s, draft, current);
-      const updated = {
-        ...current,
-        patientId: draft.patientId,
-        planId: draft.planId,
-        items: draft.items,
-        discount: draft.discount,
-        insurerShare: draft.insurerShare,
-        doctorCommission: draft.doctorCommission,
-      };
-      validateCoverage(s, updated, updated.insurerShare);
-      return applyInvoiceCommission(
-        s,
-        updated,
-        terms,
-        this.store.today(),
-        'Invoice corrected',
-        expected,
-      );
-    });
+    await this.store.mutate(
+      (s) => {
+        const current = this.currentInvoice(s, original);
+        if (hasPostedEarnings(s, current))
+          throw new Error('This invoice has posted doctor earnings.');
+        if (
+          (current.payments.length || s.claims.some((c) => c.invoiceId === current.id)) &&
+          (current.patientId !== draft.patientId || current.planId !== draft.planId)
+        )
+          throw new Error('The patient and plan must match the recorded payments or claim.');
+        validateInvoiceDraft(s, draft, current);
+        const updated = {
+          ...current,
+          patientId: draft.patientId,
+          planId: draft.planId,
+          items: draft.items,
+          discount: draft.discount,
+          insurerShare: draft.insurerShare,
+          doctorCommission: draft.doctorCommission,
+        };
+        validateCoverage(s, updated, updated.insurerShare);
+        return applyInvoiceCommission(
+          s,
+          updated,
+          terms,
+          this.store.today(),
+          'Invoice corrected',
+          expected,
+        );
+      },
+      (api, next) =>
+        api.invoices.save(
+          next.invoices.find((i) => i.id === original.id)!,
+          true,
+        ),
+    );
   }
   async remove(kind: RecordKind, original: ClinicRecord) {
-    await this.store.mutate((s) => {
-      this.requireAccess(kind);
-      const id = original.id;
-      const current = s[kind].find((row) => row.id === id);
-      if (!current || JSON.stringify(current) !== JSON.stringify(original)) throw new Error(stale);
-      const block = this.removalBlock(kind, current, s);
-      if (block) throw new Error(block);
-      if (kind === 'labOrders') {
-        const order = current as LabOrder;
-        if (
-          this.store.role() === 'Dentist' &&
-          !s.plans.some((p) => p.id === order.planId && p.dentistId === this.store.profile().id)
-        )
-          throw new Error('This action is unavailable in your workspace.');
-      }
-      return {
-        ...s,
-        [kind]: s[kind].filter((row) => row.id !== id),
-        removed: { ...s.removed, [kind]: [...(s.removed?.[kind] ?? []), current] },
-      };
-    });
+    await this.store.mutate(
+      (s) => {
+        this.requireAccess(kind);
+        const id = original.id;
+        const current = s[kind].find((row) => row.id === id);
+        if (!current || JSON.stringify(current) !== JSON.stringify(original))
+          throw new Error(stale);
+        const block = this.removalBlock(kind, current, s);
+        if (block) throw new Error(block);
+        if (kind === 'labOrders') {
+          const order = current as LabOrder;
+          if (
+            this.store.role() === 'Dentist' &&
+            !s.plans.some((p) => p.id === order.planId && p.dentistId === this.store.profile().id)
+          )
+            throw new Error('This action is unavailable in your workspace.');
+        }
+        return {
+          ...s,
+          [kind]: s[kind].filter((row) => row.id !== id),
+          removed: { ...s.removed, [kind]: [...(s.removed?.[kind] ?? []), current] },
+        };
+      },
+      (api) => this.apiFor(kind, api).remove(original.id),
+    );
   }
 }

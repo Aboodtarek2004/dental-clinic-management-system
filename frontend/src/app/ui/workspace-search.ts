@@ -1,23 +1,13 @@
+import { QueryStatus } from './query-status';
 import { Component, computed, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../core/clinic-store';
 import { LanguageService } from '../core/i18n/language';
 import { patientMatcher, searchText } from '../core/i18n/search';
-import type { MessageKey } from '../core/i18n/arabic';
+import { searchQuery, type SearchGroup } from '../features/search/search.api';
+type SearchResult = SearchGroup['records'][number];
 import { Dialog } from './dialog';
 import { Icon } from './icon';
-
-interface SearchResult {
-  title: string;
-  detail: string;
-  path: string[];
-  params?: Record<string, string>;
-}
-interface SearchGroup {
-  label: MessageKey;
-  icon: string;
-  records: SearchResult[];
-}
 
 function matching<T>(
   rows: readonly T[],
@@ -34,7 +24,7 @@ function matching<T>(
 
 @Component({
   selector: 'ui-workspace-search',
-  imports: [Dialog, Icon, RouterLink],
+  imports: [QueryStatus, Dialog, Icon, RouterLink],
   templateUrl: './workspace-search.html',
   styleUrl: './workspace-search.css',
 })
@@ -44,7 +34,9 @@ export class WorkspaceSearch {
   readonly dismissed = output<void>();
   readonly query = signal('');
   readonly term = computed(() => searchText(this.query()));
+  readonly remote = searchQuery(this.term, this.i18n.language);
   readonly groups = computed(() => {
+    if (this.remote) return this.remote.hasValue() ? this.remote.value() : [];
     const groups: SearchGroup[] = [];
     const q = this.term();
     if (!q) return groups;

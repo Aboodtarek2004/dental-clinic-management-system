@@ -28,6 +28,14 @@
             "styles": ["src/styles.css"]
           },
           "configurations": {
+            "api": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/data-source.ts",
+                  "with": "src/environments/data-source.api.ts"
+                }
+              ]
+            },
             "production": {
               "budgets": [
                 {
@@ -55,6 +63,10 @@
           "builder": "@angular/build:dev-server",
           "options": { "host": "127.0.0.1", "port": 4201 },
           "configurations": {
+            "api": {
+              "buildTarget": "dental-clinic:build:development,api",
+              "proxyConfig": "proxy.api.json"
+            },
             "production": {
               "buildTarget": "dental-clinic:build:production"
             },

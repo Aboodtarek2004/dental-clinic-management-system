@@ -84,16 +84,19 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
     void this.submit(
       this.form.valid && !this.preview().error && (!this.adjustment() || !!reason.trim()),
       () =>
-        this.store.mutate((s) =>
-          postProcedures(
-            s,
-            this.plan().id,
-            this.changes(),
-            this.day,
-            reason,
-            expected,
-            this.next(),
-          ),
+        this.store.mutate(
+          (s) =>
+            postProcedures(
+              s,
+              this.plan().id,
+              this.changes(),
+              this.day,
+              reason,
+              expected,
+              this.next(),
+            ),
+          (api) =>
+            api.plans.postProcedures(this.plan().id, this.changes(), this.day, reason, this.next()),
         ),
       this.preview().rows.some((q) => q.rate === null && q.value > 0)
         ? 'Treatment saved. Commission will post when the invoice rate is set.'

@@ -1,0 +1,345 @@
+import { financialSummary } from '../accounts';
+import { provideRouter } from '@angular/router';
+import { Reports } from '../../features/operations/reports';
+import { WorkspaceSearch } from '../../ui/workspace-search';
+import { Overview } from '../../features/overview/overview';
+import { FinanceOverview } from '../../features/finance/finance-overview';
+import { WorkspaceHeader } from '../../ui/workspace-header';
+import { ClinicResources } from './clinic-resources';
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ClinicStore } from '../clinic-store';
+import { ClinicFiles } from '../attachments';
+import { API_BASE, reloadWorkspace } from './api-client';
+import { RecordCorrections } from '../record-corrections';
+import type { Patient, Staff, Invoice, Claim } from '../models';
+
+const person: Staff = {
+  id: 'server-staff',
+  role: 'Clinic administrator',
+  active: true,
+  name: 'Reception',
+  email: '',
+  start: '08:00',
+  end: '17:00',
+};
+const patient: Patient = {
+  id: 'p1',
+  name: 'Test',
+  phone: '',
+  email: '',
+  dentistId: '',
+  birthDate: '',
+  allergies: '',
+  medications: '',
+  history: '',
+  registered: '2026-01-01',
+};
+describe('connected clinic workspace', () => {
+  let store: ClinicStore;
+  let http: HttpTestingController;
+  const me = '/api/me';
+  const patients = '/api/patients';
+  const etag = { ETag: '"v1"' };
+  const updated = { ETag: '"v2"' };
+  // Resume the callbacks scheduled by the HTTP promise and the serialized save queue.
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  beforeEach(() => {
+    localStorage.setItem('dental-clinic-os.v1', 'demo-sentinel');
+    sessionStorage.setItem('dental-profile', 'salma');
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: API_BASE, useValue: '/api' },
+      ],
+    });
+    store = TestBed.inject(ClinicStore);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => {
+    http.verify();
+    expect(localStorage.getItem('dental-clinic-os.v1')).toBe('demo-sentinel');
+    localStorage.removeItem('dental-clinic-os.v1');
+    sessionStorage.removeItem('dental-profile');
+  });
+  async function load(staff: Staff[] = [person], collections: Record<string, object[]> = {}) {
+    const pending = store.initialize();
+    http.expectOne({ method: 'GET', url: me }).flush({ profileId: person.id }, { headers: etag });
+    await tick();
+    const requests = http.match((r) => r.method === 'GET');
+    expect(requests.some((r) => r.request.url === patients)).toBe(true);
+    for (const req of requests) {
+      expect(req.request.headers.get('If-Match')).toBe(etag.ETag);
+      req.flush(
+        req.request.url === patients
+          ? [patient]
+          : req.request.url === '/api/staff'
+            ? staff
+            : (collections[req.request.url] ?? []),
+      );
+    }
+    return pending;
+  }
+  it('requests the selected report and disables export after a failed filter change', async () => {
+    await load();
+    const fixture = TestBed.createComponent(Reports);
+    const report = fixture.componentInstance;
+    report.period.set('Day');
+    report.date.set('2026-12-02');
+    fixture.detectChanges();
+    await tick();
+    const req = http.expectOne((r) => r.url === '/api/reports');
+    expect(req.request.params.get('start')).toBe('2026-12-02');
+    expect(req.request.params.get('end')).toBe('2026-12-02');
+    expect(req.request.headers.get('If-Match')).toBe(etag.ETag);
+    req.flush({
+      metrics: [],
+      sections: [{ title: 'Clinic activity', columns: ['Count'], rows: [[75]] }],
+    });
+    await tick();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('75');
+    report.date.set('2026-12-03');
+    fixture.detectChanges();
+    await tick();
+    http
+      .expectOne((r) => r.url === '/api/reports')
+      .flush({}, { status: 503, statusText: 'Offline' });
+    await tick();
+    fixture.detectChanges();
+    expect(report.ready()).toBe(false);
+    expect(report.sections()).toEqual([]);
+    expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
+  });
+  it('cancels superseded searches and only displays the new results', async () => {
+    await load();
+    const search = TestBed.runInInjectionContext(() => new WorkspaceSearch());
+    search.query.set('First');
+    TestBed.tick();
+    await tick();
+    const first = http.expectOne((r) => r.url === '/api/search');
+    search.query.set('Second');
+    TestBed.tick();
+    await tick();
+    expect(first.cancelled).toBe(true);
+    const req = http.expectOne((r) => r.url === '/api/search');
+    expect(req.request.params.get('q')).toBe(search.term());
+    req.flush([
+      {
+        label: 'Patients',
+        icon: 'users',
+        records: [{ title: 'Second result', detail: 'P2', path: ['/patients', 'P2'] }],
+      },
+    ]);
+    await tick();
+    TestBed.tick();
+    expect(search.groups()[0].records[0].title).toBe('Second result');
+  });
+  it('loads the two dashboards and alert counts through their feature endpoints', async () => {
+    await load();
+    const overview = TestBed.createComponent(Overview);
+    const finance = TestBed.createComponent(FinanceOverview);
+    const header = TestBed.createComponent(WorkspaceHeader);
+    header.componentRef.setInput('title', 'Overview');
+    overview.detectChanges();
+    finance.detectChanges();
+    header.detectChanges();
+    await tick();
+    http
+      .expectOne((r) => r.url === '/api/overview')
+      .flush({
+        appointments: [],
+        claims: [],
+        stock: [],
+        deliveries: [],
+        receipts: {},
+        obligations: { suppliers: 0, doctors: 0, unpaidExpenses: 0 },
+        totals: {
+          patients: 243,
+          monthRegistrations: 0,
+          openInvoices: 0,
+          patientBalance: 0,
+          pendingClaims: 0,
+          requested: 0,
+          lowStock: 0,
+        },
+      });
+    http
+      .expectOne((r) => r.url === '/api/finance/overview')
+      .flush({ summary: { ...financialSummary(store.data()), revenue: 123000 }, receipts: {} });
+    http
+      .expectOne((r) => r.url === '/api/alerts')
+      .flush({ labFollowUp: 0, pendingClaims: 5, lowStock: 0, pendingVisits: 0 });
+    await tick();
+    overview.detectChanges();
+    finance.detectChanges();
+    header.detectChanges();
+    expect(overview.componentInstance.cards()[1].value).toBe('243');
+    expect(finance.componentInstance.summary().revenue).toBe(123000);
+    expect(header.componentInstance.alerts()[0].count).toBe(5);
+  });
+  it('requires a signed-in session before requesting records', async () => {
+    const pending = store.initialize();
+    http.expectOne(me).flush({}, { status: 401, statusText: 'Unauthorized' });
+    await expect(pending).rejects.toThrow('Sign in');
+    http.expectNone(patients);
+    expect(store.data().patients).toEqual([]);
+  });
+  it('requires an active staff record for the employee', async () => {
+    await expect(load([])).rejects.toThrow('invalid employee');
+    expect(store.data().patients).toEqual([]);
+  });
+  it('creates a patient with a plain JSON body and publishes the server record', async () => {
+    await load();
+    const pending = store.savePatient({ ...patient, id: '' });
+    await tick();
+    const post = http.expectOne({ method: 'POST', url: patients });
+    const id = post.request.body.id;
+    expect(post.request.body).toEqual({ ...patient, id });
+    expect(post.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(store.patient(id)).toBeUndefined();
+    post.flush(null, { status: 201, statusText: 'Created', headers: updated });
+    await tick();
+    const get = http.expectOne({ method: 'GET', url: patients });
+    expect(get.request.headers.get('If-Match')).toBe(updated.ETag);
+    get.flush([{ ...patient, id, name: 'Canonical' }]);
+    expect(await pending).toBe(id);
+    expect(store.patient(id)?.name).toBe('Canonical');
+  });
+  it('queues a soft delete after an edit and refreshes both patient lists', async () => {
+    await load();
+    const canonical = { ...patient, name: 'Renamed' };
+    const edit = store.savePatient(canonical);
+    const deleted = TestBed.inject(RecordCorrections).remove('patients', canonical);
+    await tick();
+    http.expectOne({ method: 'PUT', url: patients + '/p1' }).flush(null, { headers: updated });
+    await tick();
+    http.expectOne(patients).flush([canonical]);
+    await edit;
+    await tick();
+    const del = http.expectOne({ method: 'DELETE', url: patients + '/p1' });
+    expect(del.request.headers.get('If-Match')).toBe(updated.ETag);
+    del.flush(null, { headers: { ETag: '"v3"' } });
+    await tick();
+    http.expectOne(patients).flush([]);
+    http.expectOne(patients + '?deleted=true').flush([canonical]);
+    await deleted;
+    expect(store.data().removed?.patients).toEqual([canonical]);
+  });
+  it('posts an insurer payment once and refreshes the invoice and claim from the server', async () => {
+    const invoice: Invoice = {
+      id: 'i1',
+      patientId: 'p1',
+      planId: null,
+      date: '2026-01-01',
+      items: [{ label: 'Exam', fee: 10000, tooth: null }],
+      discount: 0,
+      insurerShare: 5000,
+      payments: [],
+    };
+    const claim: Claim = {
+      id: 'c1',
+      invoiceId: 'i1',
+      provider: 'Test',
+      member: 'M1',
+      requested: 5000,
+      approved: 5000,
+      status: 'Approved',
+    };
+    await load([person], { '/api/invoices': [invoice], '/api/insurance/claims': [claim] });
+    const payment = { payer: 'Insurer' as const, amount: 5000, method: 'Cash', date: '2026-01-02' };
+    const saved = store.recordPayment(invoice.id, payment, 'payment-1');
+    await tick();
+    const post = http.expectOne({ method: 'POST', url: '/api/invoices/i1/payments' });
+    expect(post.request.body).toEqual({ ...payment, requestId: 'payment-1' });
+    post.flush(null, { headers: updated });
+    await tick();
+    http
+      .expectOne('/api/invoices')
+      .flush([{ ...invoice, payments: [{ ...payment, id: 'receipt-1', requestId: 'payment-1' }] }]);
+    http.expectOne('/api/insurance/claims').flush([{ ...claim, status: 'Paid' }]);
+    await saved;
+    expect(store.invoices()[0].payments[0].id).toBe('receipt-1');
+    expect(store.data().claims[0].status).toBe('Paid');
+    await store.recordPayment(invoice.id, payment, 'payment-1');
+  });
+  it('books a waiting-list patient with one server transaction', async () => {
+    await load();
+    const booking = TestBed.inject(ClinicResources).appointments.save(
+      {
+        id: 'v1',
+        patientId: 'p1',
+        dentistId: 'd1',
+        date: '2026-01-02',
+        start: '09:00',
+        minutes: 30,
+        type: 'Visit',
+        status: 'Pending',
+        notes: '',
+      },
+      false,
+      'w/1',
+    );
+    const pending = booking.send(etag.ETag);
+    const req = http.expectOne({ method: 'POST', url: '/api/appointments?waitingId=w%2F1' });
+    expect(req.request.body.patientId).toBe('p1');
+    req.flush(null, { headers: updated });
+    expect(await pending).toBe(updated.ETag);
+    http.expectNone('/api/waiting-list/w%2F1');
+  });
+  it.each([409, 503])(
+    'blocks further writes after conflict or uncertain commit (%s)',
+    async (status) => {
+      await load();
+      const pending = store.savePatient({ ...patient, name: 'Edit' });
+      await tick();
+      http.expectOne(patients + '/p1').flush({}, { status, statusText: 'Failed' });
+      await expect(pending).rejects.toThrow();
+      expect(store.patient('p1')).toEqual(patient);
+      await expect(store.savePatient(patient)).rejects.toThrow(reloadWorkspace);
+    },
+  );
+  it('requires reconciliation when re-reading after an accepted edit fails', async () => {
+    await load();
+    const pending = store.savePatient({ ...patient, name: 'Edit' });
+    await tick();
+    http.expectOne(patients + '/p1').flush(null, { headers: updated });
+    await tick();
+    http.expectOne(patients).flush({}, { status: 403, statusText: 'Forbidden' });
+    await expect(pending).rejects.toThrow(reloadWorkspace);
+    expect(store.storageNotice()).toBe(reloadWorkspace);
+  });
+  it('keeps the editor usable after rejected validation', async () => {
+    await load();
+    const pending = store.savePatient({ ...patient, name: 'Edit' });
+    await tick();
+    http
+      .expectOne(patients + '/p1')
+      .flush({ detail: 'Invalid name.' }, { status: 422, statusText: 'Invalid' });
+    await expect(pending).rejects.toThrow('Invalid name.');
+    expect(store.storageNotice()).toBe('');
+  });
+  it('routes patient files over HTTP and waits for a lab upload before linking it', async () => {
+    const files = TestBed.inject(ClinicFiles);
+    const file = new File(['test'], 'scan.txt');
+    const patientUpload = files.uploadPatientFile('P/1', file);
+    const request = http.expectOne({ method: 'POST', url: '/api/patients/P%2F1/files' });
+    expect(request.request.body.get('file').name).toBe('scan.txt');
+    request.flush(null);
+    await patientUpload;
+    let saved = false;
+    const pending = files.withLabFiles(
+      [{ file, category: 'Supporting document' }],
+      async ([meta]) => {
+        saved = true;
+        return meta.id;
+      },
+    );
+    expect(saved).toBe(false);
+    http.expectOne({ method: 'POST', url: '/api/lab-files' }).flush({ id: 'blob1' });
+    expect(await pending).toBe('blob1');
+  });
+});
