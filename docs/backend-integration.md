@@ -4,6 +4,34 @@ The frontend has two build modes. From `frontend/`, run `npm start` for the brow
 
 For deployment, run `npm run build:api`, serve `dist/dental-clinic/browser/`, and route `/api/**` on the same origin to ASP.NET Core before the SPA fallback. The ordinary `npm run build` builds the demo. The connected build reads the workspace before routing and keeps clinic data in memory. Language and appearance are browser preferences. Existing demo records and files stay in the demo.
 
+## Startup requests
+
+Start with the browser's Network tab. [SessionApi](../frontend/src/app/core/api/session.api.ts) reads the employee ID and revision. [ClinicResources.load()](../frontend/src/app/core/api/clinic-resources.ts) then requests all 26 lists in parallel. The router waits for those requests to finish.
+
+| What to inspect | Expected response |
+| --- | --- |
+| `GET /api/me` | HTTP 200 with `{"profileId":"employee-1"}` and a strong, quoted `ETag` such as `"r41"`. |
+| `GET /api/staff` with `If-Match: "r41"` | A JSON array containing the active employee with that exact ID and a [recognized role](../frontend/src/app/core/models.ts). Include the dentists available for assignment. |
+| The other 25 list requests with the same `If-Match` | JSON arrays, including the three `?deleted=true` lists. Return `[]` for an empty list. A 404, a wrapped object such as `{"items":[]}` or an HTML fallback prevents startup. |
+| Requests after the shell opens | [View queries](#dashboards-reports-search-and-alerts) also send `If-Match`. For example, an administrator on the dashboard needs the overview and alert responses. |
+
+For a test clinic with an administrator and one dentist, the staff list can look like this.
+
+```json
+[
+  {
+    "id": "employee-1", "name": "Demo Admin", "role": "Clinic administrator",
+    "active": true, "email": "admin@example.test", "start": "08:00", "end": "18:00"
+  },
+  {
+    "id": "dentist-1", "name": "Demo Dentist", "role": "Dentist",
+    "active": true, "email": "dentist@example.test", "start": "08:00", "end": "18:00"
+  }
+]
+```
+
+If the app fails before showing a page, inspect the first failed list and confirm the response body, status and revision. If all lists succeed, compare `profileId` with the staff row's `id`, `active` and `role`. See [session and revisions](#session-and-revisions) for conflict handling.
+
 ## Where to connect each feature
 
 Each Angular service next to its feature owns the HTTP paths, verbs and payloads for that area. To wire up a patients controller, open [patients.api.ts](../frontend/src/app/features/patients/patients.api.ts). Its `listPatients`, `create`, `update`, `remove` and `restore` methods correspond to the operations below. The shared [API client](../frontend/src/app/core/api/api-client.ts) supplies the base URL, revision headers and HTTP transport. The store calls the appropriate feature method when a form is submitted.
@@ -49,7 +77,7 @@ The ETag identifies the revision of the clinic data visible to that session. Tre
 
 Use HTTP 401 for an expired session, 403 for a denied action, and 400 or 422 with a user-facing Problem Details `detail` for validation. On conflict (409 or 412), a lost response, or a failed read after a commit, the client asks for a reload before another save. Configure ASP.NET Core to issue and validate Angular's same-origin `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header alongside the HTTP-only session cookie.
 
-## Example: create a patient
+## Create a patient
 
 The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`. Angular sends this patient directly as JSON in `POST /api/patients` with `If-Match: "r41"`.
 
@@ -57,7 +85,7 @@ The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`
 {
   "id": "P-902863ef-bede-44c5-b959-6cb8a23b1de1",
   "name": "Test Patient", "phone": "0700000000", "email": "",
-  "birthDate": "1995-04-20", "dentistId": "", "allergies": "",
+  "birthDate": "1995-04-20", "dentistId": "dentist-1", "allergies": "",
   "medications": "", "history": "", "registered": "2026-12-02"
 }
 ```
@@ -89,3 +117,26 @@ File transport is session-authorized separately from the revisioned record lists
 5. Upload and download a patient attachment, then attach a file to a lab order and reopen it.
 
 The [HTTP tests](../frontend/src/app/core/api/clinic-resources.spec.ts) exercise the client contract using simulated responses. Run the checks above against the team's .NET service before deploying.
+
+## Inspect a SQL Server schema
+
+The optional [Dental SQL Explorer](../output/Dental-SQL-Explorer.html) is a standalone HTML file with an Arabic interface. Open it from your clone in a browser. It reads table definitions locally without connecting to SQL Server or executing the script. It runs independently of Angular and the API.
+
+Choose **لصق السكربت** (paste script), paste this example and select **عرض المخطط** (show diagram).
+
+```sql
+CREATE TABLE dbo.Patients (
+    Id nvarchar(64) NOT NULL PRIMARY KEY
+);
+
+CREATE TABLE dbo.Appointments (
+    Id nvarchar(64) NOT NULL PRIMARY KEY,
+    PatientId nvarchar(64) NOT NULL,
+    CONSTRAINT FK_Appointments_Patients
+        FOREIGN KEY (PatientId) REFERENCES dbo.Patients (Id)
+);
+```
+
+Expect two tables and one relationship from `Appointments.PatientId` to `Patients.Id`. This example illustrates the viewer. It omits the fields and constraints needed for a clinic database.
+
+To inspect your own design, export a **Schema only** script with foreign keys enabled in SQL Server Management Studio. Choose **اختيار ملف SQL** (choose SQL file) and open the exported file. Keep database exports, patient data and connection strings out of Git.

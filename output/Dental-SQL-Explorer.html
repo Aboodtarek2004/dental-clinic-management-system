@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>أطلس قاعدة البيانات | عارض SQL Server</title>
+<style>
+:root{color-scheme:light;--ink:#182f35;--muted:#51686c;--line:#cddbd9;--teal:#006858;--pale:#e3f3ed;--bg:#f4f7f5;--white:#fff;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);line-height:1.6}button,input,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #228cce;outline-offset:3px}[hidden]{display:none!important}
+header{background:#133a3d;color:white}.frame{max-width:1250px;margin:auto;padding-inline:clamp(16px,4vw,54px)}.top{min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:10px;font-weight:700}.brand svg{color:#9bdec5}.top small{font-family:Consolas,monospace;color:#cae1db}.hero{padding-block:42px 40px}.hero h1{font-size:clamp(30px,4vw,53px);line-height:1.2;letter-spacing:-.025em;margin:0}.hero p{margin:10px 0 0;color:#c8ded7;max-width:66ch}.workspace{padding-block:25px 60px}.card{background:#fff;border:1px solid var(--line);border-radius:15px}.import{padding:clamp(24px,5vw,54px);display:grid;grid-template-columns:auto 1fr;gap:15px 25px;align-items:start}.import.over{border:2px dashed var(--teal);background:#f0fbf5}.import h2,.pane h2{margin:0;font-size:23px}.import p,.muted{color:var(--muted)}.import p{margin:5px 0 18px}.fileicon{border:1px solid #bedbd1;border-radius:13px;padding:13px;background:var(--pale);color:var(--teal);display:grid;place-items:center}.actions,.tabs,.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bar{justify-content:space-between}
+.btn,.tab,.object,.edge-object{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 15px}.btn:hover,.object:hover,.edge-object:hover{border-color:#6e9e91;background:#f2f9f5}.primary,.primary:hover,.tab[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}.pane{padding:clamp(16px,3vw,30px)}.pane h3{margin:18px 0 8px}.pane>p{margin:5px 0 15px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:17px 0}.metric{padding:15px 20px}.metric span{display:block;color:var(--muted);font-size:14px}.metric strong{font:600 32px/1.4 "Segoe UI",sans-serif}.tabs{margin:18px 0 13px}.tab{font-weight:600}.search{padding:8px 12px;width:min(100%,300px);border:1px solid var(--line);border-radius:8px;background:white}.objects{display:grid;grid-template-columns:minmax(190px,26%) minmax(0,1fr);gap:13px}.objlist{padding:10px;max-height:620px;overflow:auto;align-self:start}.object{display:block;text-align:start;width:100%;margin:2px 0;border:1px solid transparent;overflow-wrap:anywhere}.object.selected{background:var(--pale);color:var(--teal);border-color:#aed5c6}.code,.object,.edge-object{font-family:Consolas,"Courier New",monospace;direction:ltr;unicode-bidi:isolate;overflow-wrap:anywhere}.code{display:inline-block;max-width:100%}.tag{display:inline-flex;direction:ltr;font:600 12px/1.5 Consolas,monospace;background:#e2f4e9;color:#0a6244;border-radius:4px;padding:1px 6px;margin:1px 2px}.tag.fk{background:#e5eef9;color:#245082}
+.tablebox{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:start;border-bottom:1px solid #e0e8e5;padding:9px 8px;vertical-align:top}th{color:#496263;background:#f3f7f5}.edges{display:grid;gap:10px}.edge{border:1px solid var(--line);border-radius:10px;padding:12px 14px}.edge-name{font-size:12px;color:var(--muted);margin-bottom:6px}.route{display:grid;grid-template-columns:minmax(0,1fr) 37px minmax(0,1fr);align-items:center;gap:7px}.end{min-width:0}.end small{display:block;font-size:12px;color:var(--muted)}.edge-object{display:inline-block;font-size:14px;padding:3px 8px;text-align:start;max-width:100%}.end .fields{display:block;font-size:13px;margin:3px 0;color:#3a5658}.arrow{text-align:center;color:var(--teal);font-size:25px}.notice{padding:11px 15px;background:#fff4d8;color:#604713;border:1px solid #e7d6a6;border-radius:9px;margin:12px 0}.quiet{margin:15px 0;color:var(--muted)}.titleline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.titleline h2{font-size:21px}details{margin-top:14px;padding:13px 17px}summary{cursor:pointer;font-weight:600}details p{margin:8px 0}.paste{margin-top:16px}textarea{width:100%;min-height:135px;resize:vertical;direction:ltr;text-align:left;border:1px solid var(--line);border-radius:8px;padding:10px;margin:5px 0;background:#fafcfb;font-family:Consolas,monospace}.global-status:empty{display:none}.global-status{margin:10px 0;color:var(--teal)}.wide{grid-column:1/-1}.sub{font-size:13px}.keys{margin-block:9px;color:var(--muted);font-size:13px}.no{color:var(--muted);padding:8px 0}.crumb{margin:0;font-size:13px;color:var(--muted)}#dataTitle{margin:0;font-size:23px}footer{font-size:13px;color:var(--muted);margin-top:16px}
+@media(max-width:700px){.objects{grid-template-columns:1fr}.objlist{max-height:175px}.top{min-height:50px}.hero{padding-block:23px}.metric{padding:9px}.metrics{gap:6px}.import{grid-template-columns:1fr}.fileicon{width:max-content}.route{grid-template-columns:1fr 22px 1fr}.top small{font-size:10px}.btn,.tab{padding:6px 10px}.frame{padding-inline:12px}}
+@media print{body{background:white}header{background:white;color:#142f34}.hero{padding:0}.top,.hero p,.actions,.tabs,.search,.objlist,#replacePanel,#help,.global-status,footer,.screen-only{display:none!important}.workspace{padding:6px 0}.objects{display:block}.card{box-shadow:none}.frame{max-width:none;padding-inline:0}.edge,tr{break-inside:avoid}.tablebox{overflow:visible}.pane{padding:9px}.metrics{margin:5px 0}.metric{padding:3px 10px}.edge-object{border:0;padding:0}.code,.object,.edge-object{word-break:break-word}}
+.diagram{border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:56vh;background-color:#f7faf8;background-image:radial-gradient(#d4dfda 1px, transparent 1px);background-size:16px 16px;direction:ltr;margin:12px 0 17px}.diagram svg{display:block;margin-inline:auto}.diagram .node rect{fill:white;stroke:#91b3a8;stroke-width:1.3}.diagram .node:hover rect,.diagram .node:focus rect{stroke:#006858;stroke-width:2.5;fill:#eff9f4}.diagram .node[role=button]{cursor:pointer}.diagram .unresolved rect{stroke-dasharray:5 3}.diagram .node text{fill:#203e3a;font:13px Consolas,monospace}.diagram .line{fill:none;stroke:#547d70;stroke-width:1.65}.diagram .line:hover{stroke:#135c47;stroke-width:3}.focus-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:14px}.focus-label select{color:var(--ink);background:white;font:inherit;border:1px solid var(--line);border-radius:7px;padding:5px;max-width:100%}@media print{.diagram{max-height:none;background:none}.diagram svg{max-width:100%;height:auto}.focus-label{display:none}}
+</style>
+<header><div class="frame"><div class="top"><div class="brand"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/></svg><span>أطلس قاعدة البيانات</span></div><small dir="ltr">SQL Server / T-SQL</small></div><div class="hero"><h1>مخطط قاعدة البيانات</h1><p>استكشف الجداول، وتتبّع كل مفتاح أجنبي من العمود الذي يحمله إلى الجدول الذي يشير إليه.</p></div></div></header>
+<main class="frame workspace">
+<input id="file" type="file" accept=".sql,.txt" hidden>
+<section id="replacePanel" class="card import"><div class="fileicon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M5 3h9l5 5v13H5zM14 3v6h5M10 12l-3 3 3 3m4-6 3 3-3 3"/></svg></div><div><h2>افتح سكربت SQL Server</h2><p>اسحب ملف <bdi class="code">.sql</bdi> إلى هنا أو اختره من جهازك. تتم قراءة التعريفات محلياً دون تنفيذ أوامر السكربت.</p><div class="actions"><button class="btn primary" id="choose">اختيار ملف SQL</button><button class="btn" id="togglePaste" aria-controls="pasteArea" aria-expanded="false">لصق السكربت</button><button class="btn" id="cancel" hidden>رجوع للعرض</button></div><div hidden id="pasteArea" class="paste"><label for="paste">نص السكربت</label><textarea id="paste" spellcheck="false" placeholder="CREATE TABLE ..."></textarea><button class="btn primary" id="openPaste">عرض المخطط</button></div></div></section>
+<div id="status" class="global-status" role="status" aria-live="polite"></div>
+<section id="result" hidden><div class="bar"><div><p id="db" class="crumb"></p><h2 id="dataTitle" class="code"></h2></div><div class="actions"><button class="btn" id="change">فتح سكربت آخر</button><button class="btn" id="print">طباعة العرض الحالي</button></div></div><div id="metrics" class="metrics"></div><div id="notes" aria-live="polite"></div><div class="bar"><div id="tabs" class="tabs" role="group" aria-label="أقسام العرض"></div><input type="search" class="search" id="search" aria-label="بحث في القسم الحالي"></div><div id="view"></div></section>
+<details id="help" class="card"><summary>كيف أصدّر مخطط القاعدة من SSMS؟</summary><p>من <bdi>Object Explorer</bdi> اضغط بزر الماوس الأيمن على قاعدة العيادة، ثم اختر <bdi>Tasks → Generate Scripts</bdi>. اختر الجداول المطلوبة. من <bdi>Advanced</bdi> اضبط <bdi>Types of data to script</bdi> على <bdi>Schema only</bdi> وفعّل <bdi>Script Foreign Keys</bdi>. احفظ السكربت كملف واحد وافتحه هنا.</p><a href="https://learn.microsoft.com/en-us/ssms/scripting/generate-and-publish-scripts-wizard" target="_blank" rel="noopener noreferrer">دليل Microsoft لتصدير السكربت</a></details>
+<footer>يُبنى المخطط من تعريفات الجداول وقيود المفاتيح المكتوبة في الملف. تُعرض أسماء الجداول والأعمدة كما وردت في SQL.</footer>
+</main>
+<script id="parser">
+"use strict";
+// Tokenize quoted identifiers and keep literals opaque, including GO text inside strings.
+function* tokenize(sql){
+  let batch=[];
+  const pattern=/\/\*|--[^\r\n]*|^\s*GO(?:[ \t]+\d+)?[ \t]*(?:--[^\r\n]*)?\r?$(?![^\n\r])|N?'(?:''|[^'])*'|\[(?:\]\]|[^\]])*\]|"(?:""|[^"])*"|[\p{L}\p{N}_@#$]+|[^\s]/gimu;
+  let match;
+  while((match=pattern.exec(sql))){
+    const raw=match[0];
+    if(raw==="/*"){
+      const ends=/\/\*|\*\//g;ends.lastIndex=pattern.lastIndex;let depth=1,mark;
+      while(depth&&(mark=ends.exec(sql))) depth+=mark[0]==="/*"?1:-1;
+      pattern.lastIndex=depth?sql.length:ends.lastIndex;continue;
+    }
+    if(raw.startsWith("--"))continue;
+    if(/^\s*GO(?:\s|$)/i.test(raw)&&/^\s*GO(?:[ \t]+\d+)?[ \t]*(?:--[^\r\n]*)?\r?$/i.test(raw)){
+      const lineStart=Math.max(sql.lastIndexOf("\n",match.index-1),sql.lastIndexOf("\r",match.index-1))+1;
+      const rest=sql.slice(pattern.lastIndex).match(/^[^\n\r]*/)[0];
+      if(!sql.slice(lineStart,match.index).trim()&&!rest.trim()){if(batch.length)yield batch;batch=[];continue;}
+    }
+    const string=/^(?:N)?'/i.test(raw),quoted=raw[0]==="["||raw[0]==='"';
+    const value=string?"":quoted?raw.slice(1,-1).replace(raw[0]==="["?/\]\]/g:/""/g,raw[0]==="["?"]":'"'):raw;
+    batch.push({v:value,k:string?"L":quoted?"Q":/^[\p{L}\p{N}_@#$]/u.test(raw)?"W":"P",u:string||quoted?"":raw.toUpperCase()});
+  }
+  if(batch.length)yield batch;
+}
+const is=(a,i,w)=>a[i]?.u===w;
+const ident=t=>t&&(t.k==="Q"||t.k==="W");
+const lower=s=>s.toLowerCase();
+const signature=parts=>JSON.stringify(parts.map(lower));
+function readName(a,i){
+  if(!ident(a[i]))return null;
+  const p=[a[i++].v];
+  while(is(a,i,".")&&ident(a[i+1])){p.push(a[i+1].v);i+=2;}
+  return {p,end:i};
+}
+function closing(a,i){
+  let d=0;
+  for(let j=i;j<a.length;j++){if(is(a,j,"("))d++;if(is(a,j,")")&&--d===0)return j;}
+  return -1;
+}
+function parts(a){
+  const out=[];let start=0,d=0;
+  for(let i=0;i<a.length;i++){if(is(a,i,"("))d++;else if(is(a,i,")"))d--;else if(!d&&is(a,i,",")){out.push(a.slice(start,i));start=i+1;}}
+  if(start<a.length)out.push(a.slice(start));return out;
+}
+function namesInList(a,i){
+  if(!is(a,i,"("))return [];
+  const end=closing(a,i);
+  return end<0?[]:parts(a.slice(i+1,end)).filter(x=>ident(x[0])).map(x=>x[0].v);
+}
+function readType(a,i){
+  const n=readName(a,i);if(!n)return {value:"—",end:i};
+  let end=n.end,value=n.p.join(".");
+  if(is(a,end,"(")){const last=closing(a,end);if(last>=0){value+="("+a.slice(end+1,last).map(x=>x.v).join("").replace(/,/g,", ")+")";end=last+1;}}
+  return {value,end};
+}
+function position(a,start,word){let d=0;for(let i=start;i<a.length;i++){if(is(a,i,"("))d++;else if(is(a,i,")"))d--;else if(!d&&is(a,i,word))return i;}return -1;}
+function parseSchema(sql){
+  const tables=[],byKey=new Map(),relations=[],routines=[],inserts=new Map(),dbNames=new Set(),unhandled=new Set();
+  let db="",partial=false;
+  const key=(d,p)=>signature([d,...p]);
+  function table(p,defined){
+    const id=key(db,p);
+    let t=byKey.get(id);if(!t){t={id,p,db,defined:false,cols:[],pk:[]};byKey.set(id,t);tables.push(t);}
+    if(defined)t.defined=true;return t;
+  }
+  function parsePart(t,a){
+    if(!a.length)return;
+    let i=0,constraint="";
+    if(is(a,i,"CONSTRAINT")){constraint=a[i+1]?.v||"";i+=2;}
+    if(!ident(a[i]))return;
+    const isColumn=!["PRIMARY","FOREIGN","UNIQUE","CHECK","DEFAULT","INDEX","PERIOD"].includes(a[i].u);
+    const col=isColumn?a[i].v:null;
+    if(isColumn){
+      const computed=is(a,i+1,"AS"),type=computed?{value:"عمود محسوب",end:i+2}:readType(a,i+1);
+      const nullable=position(a,type.end,"NULL"),defaultAt=position(a,type.end,"DEFAULT");
+      const explicitNull=nullable>=0&&(nullable===0||!is(a,nullable-1,"DEFAULT"));
+      const allowed=explicitNull?(is(a,nullable-1,"NOT")?"لا":"نعم"):"غير محدد";
+      if(!t.cols.some(x=>lower(x.name)===lower(col)))t.cols.push({name:col,type:type.value,nullable:allowed,identity:position(a,type.end,"IDENTITY")>=0,hasDefault:defaultAt>=0});
+      const nc=position(a,type.end,"CONSTRAINT");if(nc>=0)constraint=a[nc+1]?.v||"";
+    }
+    const pk=position(a,i,"PRIMARY");
+    if(pk>=0&&is(a,pk+1,"KEY")){
+      const open=a.findIndex((x,n)=>n>pk&&x.u==="(");
+      const columns=isColumn?[col]:namesInList(a,open);
+      for(const name of columns)if(!t.pk.some(x=>lower(x)===lower(name)))t.pk.push(name);
+    }
+    const ref=position(a,i,"REFERENCES");if(ref<0)return;
+    const target=readName(a,ref+1);if(!target)return;
+    const foreign=position(a,i,"FOREIGN");
+    const from=isColumn?[col]:foreign>=0?namesInList(a,foreign+2):[];
+    if(!from.length)return;
+    relations.push({from:t,toParts:target.p,sourceCols:from,targetCols:namesInList(a,target.end),name:constraint});
+  }
+  for(const a of tokenize(sql)){
+    for(let i=0;i<a.length;i++){
+      if(is(a,i,"USE")&&ident(a[i+1])){db=a[++i].v;continue;}
+      const create=is(a,i,"CREATE"),alter=is(a,i,"ALTER");
+      if(!create&&!alter){
+        if(is(a,i,"INSERT")){
+          let j=i+1;if(is(a,j,"INTO"))j++;
+          const n=readName(a,j);if(n&&!is(a,j,"TOP"))inserts.set(signature(n.p),n.p.join("."));
+        }
+        if(is(a,i,"DROP")&&is(a,i+1,"TABLE")||is(a,i,"SP_RENAME"))partial=true;
+        continue;
+      }
+      let j=i+1;if(create&&is(a,j,"OR")&&is(a,j+1,"ALTER"))j+=2;
+      if(["PROC","PROCEDURE","VIEW","FUNCTION","TRIGGER"].includes(a[j]?.u)){
+        const n=readName(a,j+1);
+        if(n){
+          let kind=a[j].u;if(kind==="PROC")kind="PROCEDURE";
+          const params=[];
+          if(kind==="PROCEDURE"||kind==="FUNCTION"){
+            for(let k=n.end;k<a.length&&!is(a,k,"AS")&&!is(a,k,"RETURNS");k++){
+              if(a[k].k==="W"&&a[k].v.startsWith("@")){let ti=k+1;if(is(a,ti,"AS"))ti++;const type=readType(a,ti);params.push({name:a[k].v,type:type.value});k=Math.max(k,type.end-1);}
+            }
+          }
+          routines.push({p:n.p,db,kind,params});
+        }
+        break; // An object's body is not a schema declaration for a persistent table.
+      }
+      if(!is(a,j,"TABLE"))continue;
+      const n=readName(a,j+1);if(!n||n.p.at(-1).startsWith("#"))continue;
+      let k=n.end;
+      if(create&&is(a,k,"(")){
+        const end=closing(a,k);if(end<0){partial=true;continue;}
+        const t=table(n.p,true);if(db)dbNames.add(db);
+        parts(a.slice(k+1,end)).forEach(x=>parsePart(t,x));i=end;
+      }else if(alter){
+        if(is(a,k,"WITH")&&(is(a,k+1,"CHECK")||is(a,k+1,"NOCHECK")))k+=2;
+        if(!is(a,k,"ADD")){if(is(a,k,"DROP")||is(a,k,"ALTER")||is(a,k,"SWITCH"))partial=true;continue;}
+        let end=k+1,d=0;
+        while(end<a.length){const w=a[end].u;if(!d&&[";","ALTER","CREATE","GO","INSERT","USE","DROP"].includes(w))break;if(w==="(")d++;if(w===")")d--;end++;}
+        const t=table(n.p,false);if(db)dbNames.add(db);
+        parts(a.slice(k+1,end)).forEach(x=>parsePart(t,x));i=end-1;
+      }else if(create){unhandled.add(n.p.join("."));}
+    }
+  }
+  for(const r of relations){
+    let candidates=[r.toParts];
+    if(r.toParts.length===1&&r.from.p.length>1)candidates=[[...r.from.p.slice(0,-1),...r.toParts],r.toParts];
+    r.to=candidates.map(p=>byKey.get(key(r.from.db,p))).find(Boolean)||null;
+    if(!r.targetCols.length&&r.to?.pk.length)r.targetCols=r.to.pk.slice();
+  }
+  return {tables,relations,routines,inserts:[...inserts.values()],dbNames:[...dbNames],partial,unhandled:[...unhandled]};
+}
+</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const create=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
+const code=s=>create("bdi","code",s);
+const counts=n=>n.toLocaleString("ar-JO");
+const btn=(label,fn,cls="btn")=>{const el=create("button",cls,label);el.type="button";el.addEventListener("click",fn);return el;};
+const messages={edges:"خريطة العلاقات",tables:"دليل الجداول",objects:"كائنات SQL"};
+const kinds={PROCEDURE:"إجراء مخزّن",VIEW:"عرض",FUNCTION:"دالة",TRIGGER:"مشغّل"};
+let schema=null,section="edges",selected="",graphFocus="",readVersion=0;
+const nameOf=t=>(schema.dbNames.length>1&&t.db?t.db+".":"")+t.p.join(".");
+const includes=(text,query)=>String(text).toLocaleLowerCase().includes(query);
+function notice(parent,msg){parent.append(create("p","notice",msg));}
+function setImport(show){
+  $("replacePanel").hidden=!show;$("cancel").hidden=!schema;$("result").hidden=!schema||show;
+  if(show)$("choose").focus();
+}
+function renderData(data,label){
+  schema=data;selected=data.tables[0]?.id||"";graphFocus="";
+  if(data.tables.length>24&&data.relations.length){const degree=new Map();for(const r of data.relations){for(const t of [r.from,r.to])if(t)degree.set(t.id,(degree.get(t.id)||0)+1);}graphFocus=[...degree].sort((a,b)=>b[1]-a[1])[0]?.[0]||"";}
+  section=data.relations.length?"edges":data.tables.length?"tables":data.routines.length?"objects":"edges";
+  $("dataTitle").textContent=label;
+  $("db").textContent=data.dbNames.length?"قاعدة البيانات • "+data.dbNames.join("، "):"ملخص السكربت";
+  $("metrics").replaceChildren();
+  [[data.tables.filter(t=>t.defined).length,"جداول معرّفة"],[data.relations.length,"علاقات بمفتاح أجنبي"],[data.routines.length,"إجراءات وعروض ودوال ومشغّلات"]].forEach(([n,s])=>{
+    const metric=create("div","card metric");metric.append(create("span","",s),create("strong","",counts(n)));$("metrics").append(metric);
+  });
+  const notes=$("notes");notes.replaceChildren();
+  if(!data.tables.some(t=>t.defined))notice(notes,"لم يظهر تعريف CREATE TABLE في السكربت. لعرض بنية القاعدة كاملة، افتح سكربت Schema only للجداول. خطوات تصديره موجودة أسفل الصفحة.");
+  if(data.inserts.length&&!data.tables.length){
+    const div=create("div","card pane");div.append(create("strong","","جداول وردت في أوامر INSERT"),create("p","muted","هذه أسماء وجهات إدخال البيانات في السكربت. تحتاج تفاصيل الأعمدة والمفاتيح إلى تعريفات الجداول."));
+    data.inserts.forEach((name,i)=>{if(i)div.append(document.createTextNode("، "));div.append(code(name));});notes.append(div);
+  }
+  if(data.tables.some(t=>!t.defined))notice(notes,"وردت تعديلات على جدول لم يرد تعريفه الكامل. يعرض دليل الجداول فقط التفاصيل المتاحة في السكربت.");
+  if(data.partial||data.unhandled.length)notice(notes,"يتضمن الملف تغييرات أو تعريفات لا يمكن إعادة بناء نتيجتها كاملة هنا. لعرض البنية الحالية بدقّة، صدّر مخططاً جديداً من SSMS.");
+  $("search").value="";$("paste").value="";$("status").textContent="";setImport(false);draw();
+  $("dataTitle").setAttribute("tabindex","-1");$("dataTitle").focus();
+}
+function selectTable(t){
+  section="tables";selected=t.id;$("search").value="";draw();
+  const heading=$("detailTitle");if(heading)heading.focus();
+}
+function drawRelation(r){
+  const wrap=create("div","edge"),heading=create("div","edge-name");
+  if(r.name)heading.append(code(r.name));else heading.textContent="علاقة بمفتاح أجنبي";
+  const route=create("div","route");
+  const endpoint=(t,parts,fields,role)=>{
+    const div=create("div","end");div.append(create("small","",role));
+    if(t){const b=btn(nameOf(t),()=>selectTable(t),"edge-object");b.dir="ltr";div.append(b);}
+    else div.append(code(parts.join(".")),create("small","","تعريف الجدول غير موجود في الملف"));
+    if(fields.length){const line=create("span","fields");fields.forEach((f,i)=>{if(i)line.append(document.createTextNode("، "));line.append(code(f));});div.append(line);}
+    else div.append(create("small","","المفتاح الأساسي للجدول المشار إليه"));
+    return div;
+  };
+  const arrow=create("span","arrow","←");arrow.setAttribute("aria-hidden","true");
+  route.append(endpoint(r.from,r.from.p,r.sourceCols,"الجدول الحامل للمفتاح الأجنبي"),arrow,endpoint(r.to,r.toParts,r.targetCols,"الجدول المُشار إليه"));
+  wrap.append(heading,route);return wrap;
+}
+function edgeSection(parent,list){
+  const edges=create("div","edges");list.forEach(r=>edges.append(drawRelation(r)));parent.append(edges);
+}
+function drawDiagram(relations,standalone){
+  const wrap=create("div","diagram"),ns="http://www.w3.org/2000/svg";
+  const svg=(tag,attrs={})=>{const el=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);return el;};
+  const svgText=(tag,value)=>{const el=svg(tag);el.textContent=value;return el;};
+  const nodes=new Map(),adj=new Map(),edges=[];
+  function add(id,label,table){if(!nodes.has(id)){nodes.set(id,{id,label,table});adj.set(id,new Set());}}
+  standalone.forEach(t=>add(t.id,nameOf(t),t));
+  for(const r of relations){
+    const a=r.from.id,b=r.to?.id??"unresolved:"+signature([r.from.db,...r.toParts]);
+    add(a,nameOf(r.from),r.from);add(b,r.to?nameOf(r.to):r.toParts.join("."),r.to);
+    adj.get(a).add(b);adj.get(b).add(a);edges.push({a,b,r});
+  }
+  const base=[...nodes.keys()].sort((a,b)=>adj.get(b).size-adj.get(a).size||nodes.get(a).label.localeCompare(nodes.get(b).label));
+  if(graphFocus&&nodes.has(graphFocus))base.unshift(graphFocus);
+  const placed=new Set();let yStart=28,maxX=0;
+  for(const id of base){
+    if(placed.has(id))continue;
+    const levels=[[id]];placed.add(id);
+    for(let j=0;j<levels.length;j++){
+      const next=[];
+      for(const k of levels[j])for(const n of adj.get(k))if(!placed.has(n)){placed.add(n);next.push(n);}
+      if(next.length)levels.push(next);
+    }
+    const count=Math.max(...levels.map(level=>level.length));
+    levels.forEach((level,col)=>level.forEach((k,row)=>{
+      const node=nodes.get(k);node.x=52+col*264;node.y=yStart+((count-level.length)/2+row)*69;maxX=Math.max(maxX,node.x);
+    }));
+    yStart+=count*69+18;
+  }
+  const width=maxX+260,height=yStart+6;
+  const canvas=svg("svg",{width,height,viewBox:"0 0 "+width+" "+height,role:"group","aria-label":"مخطط الجداول. يشير رأس السهم إلى الجدول المرجعي."});
+  const defs=svg("defs"),marker=svg("marker",{id:"fkTip",viewBox:"0 0 10 10",refX:9,refY:5,markerWidth:7,markerHeight:7,orient:"auto"});
+  marker.append(svg("path",{d:"M 0 0 L 10 5 L 0 10 z",fill:"#547d70"}));defs.append(marker);canvas.append(defs);
+  const grouped=new Map();
+  for(const e of edges){const id=JSON.stringify([e.a,e.b]);if(!grouped.has(id))grouped.set(id,[]);grouped.get(id).push(e);}
+  for(const group of grouped.values()){
+    const {a,b}=group[0],s=nodes.get(a),t=nodes.get(b);let d;
+    if(a===b)d="M "+(s.x+160)+" "+s.y+" c 20 -26 67 -19 61 7 Q "+(s.x+220)+" "+(s.y+15)+" "+(s.x+192)+" "+(s.y+15);
+    else if(s.x===t.x){const x=s.x,sgn=s.y<t.y?1:-1;d="M "+x+" "+(s.y+20+sgn*5)+" C "+(x-37)+" "+(s.y+20)+" "+(x-37)+" "+(t.y+20)+" "+x+" "+(t.y+20-sgn*5);}
+    else{const sign=s.x<t.x?1:-1,ax=s.x+(sign>0?192:0),bx=t.x+(sign>0?0:192),ay=s.y+20+sign*5,by=t.y+20+sign*5;d="M "+ax+" "+ay+" C "+(ax+sign*40)+" "+ay+" "+(bx-sign*40)+" "+by+" "+bx+" "+by;}
+    const line=svg("path",{d,class:"line","marker-end":"url(#fkTip)"});line.append(svgText("title",group.map(e=>e.r.name||e.r.sourceCols.join(", ")).join(" / ")));canvas.append(line);
+  }
+  for(const n of nodes.values()){
+    const group=svg("g",{class:"node"+(n.table?"":" unresolved"),transform:"translate("+n.x+" "+n.y+")"});
+    if(n.table){group.setAttribute("role","button");group.setAttribute("tabindex","0");group.setAttribute("aria-label","تفاصيل "+n.label);group.addEventListener("click",()=>selectTable(n.table));group.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectTable(n.table);}});}
+    group.append(svgText("title",n.label),svg("rect",{width:192,height:40,rx:8}));
+    const display=svg("text",{x:96,y:25,"text-anchor":"middle",direction:"ltr"});display.textContent=n.label.length>24?n.label.slice(0,10)+"…"+n.label.slice(-13):n.label;group.append(display);canvas.append(group);
+  }
+  wrap.append(canvas);return wrap;
+}
+function graphPicker(){
+  const label=create("label","focus-label","نطاق الخريطة"),select=create("select");select.setAttribute("aria-label","نطاق الخريطة");
+  const all=create("option","","كل الجداول");all.value="";select.append(all);
+  const ids=new Set(schema.relations.flatMap(r=>r.to?[r.from.id,r.to.id]:[r.from.id]));
+  schema.tables.filter(t=>ids.has(t.id)).sort((a,b)=>nameOf(a).localeCompare(nameOf(b))).forEach(t=>{const option=create("option","",nameOf(t));option.value=t.id;select.append(option);});
+  select.value=graphFocus;select.onchange=()=>{graphFocus=select.value;draw();$("view").querySelector("select")?.focus();};label.append(select);return label;
+}
+function grid(headers,rows){
+  const container=create("div","tablebox"),t=create("table"),head=t.createTHead().insertRow(),body=t.createTBody();
+  headers.forEach(label=>{const th=create("th","",label);th.scope="col";head.append(th);});
+  rows.forEach(row=>{const tr=body.insertRow();row.forEach(value=>{const td=tr.insertCell();if(value instanceof Node)td.append(value);else td.textContent=value;});});
+  container.append(t);return container;
+}
+function empty(p,message){p.append(create("p","no",message));}
+function tableDetails(t,parent){
+  const pane=create("section","pane card"),title=create("h2","code",nameOf(t));title.id="detailTitle";title.tabIndex=-1;pane.append(title);
+  if(!t.defined)notice(pane,"تعريف الجدول جزئي. مصدر هذه التفاصيل أوامر ALTER TABLE الموجودة في الملف.");
+  const linked=schema.relations.filter(r=>r.from===t||r.to===t);
+  const outbound=linked.filter(r=>r.from===t);
+  const pkSet=new Set(t.pk.map(lower)),fkSet=new Set(outbound.flatMap(r=>r.sourceCols.map(lower)));
+  const summary=create("p","keys");summary.append(document.createTextNode("المفتاح الأساسي: "));
+  if(t.pk.length)summary.append(code(t.pk.join(", ")));else summary.append("غير معرّف في السكربت");pane.append(summary);
+  if(t.cols.length){
+    pane.append(grid(["العمود","نوع البيانات","يقبل NULL","المفاتيح"],t.cols.map(c=>{
+      const tagBox=create("span");
+      if(pkSet.has(lower(c.name)))tagBox.append(create("span","tag","PK"));
+      if(fkSet.has(lower(c.name)))tagBox.append(create("span","tag fk","FK"));
+      if(!tagBox.childNodes.length)tagBox.textContent="—";
+      const type=code(c.type+(c.identity?" IDENTITY":""));
+      return [code(c.name),type,pkSet.has(lower(c.name))?"لا":c.nullable,tagBox];
+    })));
+  }else empty(pane,"لم ترد أعمدة معرّفة لهذا الجدول في الملف.");
+  pane.append(create("h3","","العلاقات المرتبطة بالجدول"));
+  if(linked.length)edgeSection(pane,linked);else empty(pane,"لا توجد علاقة بمفتاح أجنبي لهذا الجدول في السكربت.");
+  parent.append(pane);
+}
+function draw(){
+  const q=$("search").value.trim().toLocaleLowerCase(),out=$("view");out.replaceChildren();$("tabs").replaceChildren();
+  const enabled=["edges","tables",...(schema.routines.length?["objects"]:[])];
+  enabled.forEach(k=>{const b=btn(messages[k],()=>{section=k;$("search").value="";draw();$("tabs").querySelector('[aria-pressed="true"]').focus();},"tab");b.setAttribute("aria-pressed",String(section===k));$("tabs").append(b);});
+  $("search").placeholder=section==="tables"?"ابحث باسم جدول أو عمود":section==="edges"?"ابحث بجدول أو عمود أو قيد":"ابحث باسم الكائن أو نوعه";
+  if(section==="edges"){
+    const pane=create("section","card pane");pane.append(create("h2","","خريطة العلاقات"));
+    if(schema.relations.length){
+      pane.append(create("p","muted","يشير رأس السهم إلى الجدول المرجعي. اضغط على أي جدول لعرض أعمدته، أو اختر جدولاً لعرض علاقاته فقط."),graphPicker());
+      const list=schema.relations.filter(r=>(!graphFocus||r.from.id===graphFocus||r.to?.id===graphFocus)&&[r.name,nameOf(r.from),r.to?nameOf(r.to):r.toParts.join("."),...r.sourceCols,...r.targetCols].some(x=>includes(x,q)));
+      if(list.length){
+        pane.append(drawDiagram(list,graphFocus||q?[]:schema.tables),create("h3","","الأعمدة المرتبطة"),create("p","muted sub","الجدول على اليمين يحمل المفتاح الأجنبي. في المفتاح المركّب تتطابق الأعمدة حسب ترتيبها."));edgeSection(pane,list);
+      }else empty(pane,"لا توجد علاقة تطابق البحث ضمن النطاق المحدد.");
+    }else empty(pane,"لم يظهر قيد FOREIGN KEY أو REFERENCES يربط جدولين في السكربت.");
+    out.append(pane);return;
+  }
+  if(section==="objects"){
+    const pane=create("section","card pane");pane.append(create("h2","","كائنات SQL"),create("p","muted","التعريفات البرمجية الموجودة في الملف ومعاملاتها المعلنة."));
+    const list=schema.routines.filter(r=>[r.p.join("."),r.kind,kinds[r.kind]].some(s=>includes(s,q)));
+    if(list.length)pane.append(grid(["الكائن","النوع","المعاملات"],list.map(r=>[code(r.p.join(".")),kinds[r.kind],r.params.length?code(r.params.map(x=>x.name+" "+x.type).join(", ")):"—"])));
+    else empty(pane,"لا يوجد كائن يطابق البحث.");out.append(pane);return;
+  }
+  const list=schema.tables.filter(t=>includes(nameOf(t),q)||[...t.cols.map(c=>c.name),...t.pk,...schema.relations.filter(r=>r.from===t).flatMap(r=>r.sourceCols)].some(x=>includes(x,q))).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
+  if(!list.length){const pane=create("div","pane card");empty(pane,q?"لا يوجد جدول أو عمود يطابق البحث.":"لم يظهر تعريف جدول في السكربت.");out.append(pane);return;}
+  if(!list.some(t=>t.id===selected))selected=list[0].id;
+  const wrap=create("div","objects"),nav=create("nav","card objlist");nav.setAttribute("aria-label","الجداول");
+  list.forEach(t=>{const b=btn(nameOf(t),()=>{selected=t.id;draw();$("detailTitle")?.focus();},"object"+(selected===t.id?" selected":""));if(selected===t.id)b.setAttribute("aria-current","true");nav.append(b);});
+  wrap.append(nav);tableDetails(list.find(t=>t.id===selected),wrap);out.append(wrap);
+}
+function decode(bytes){
+  const u=new Uint8Array(bytes);
+  if((u[0]===255&&u[1]===254)||(u[1]===0&&u[3]===0))return new TextDecoder("utf-16le").decode(bytes);
+  if((u[0]===254&&u[1]===255)||(u[0]===0&&u[2]===0))return new TextDecoder("utf-16be").decode(bytes);
+  try{return new TextDecoder("utf-8",{fatal:true}).decode(bytes);}catch{return new TextDecoder("windows-1256").decode(bytes);}
+}
+async function loadFile(file){
+  if(!file)return;
+  const version=++readVersion;$("status").textContent="تجري قراءة السكربت…";
+  try{
+    if(!/\.(sql|txt)$/i.test(file.name))throw Error("اختر سكربتاً نصياً بامتداد .sql أو .txt.");
+    const source=decode(await file.arrayBuffer());
+    if(version!==readVersion)return;
+    if(!source.trim()||source.includes("\u0000"))throw Error("تعذّرت قراءة نص SQL. اختر سكربتاً نصياً محفوظاً من SSMS.");
+    renderData(parseSchema(source),file.name);
+  }catch(error){if(version===readVersion)$("status").textContent=error.message||"تعذّرت قراءة الملف.";}
+}
+$("choose").onclick=()=>$("file").click();
+$("file").onchange=e=>{loadFile(e.target.files[0]);e.target.value="";};
+$("change").onclick=()=>{setImport(true);$("status").textContent="";};
+$("cancel").onclick=()=>{readVersion++;setImport(false);$("status").textContent="";};
+$("print").onclick=()=>window.print();$("search").oninput=draw;
+$("togglePaste").onclick=()=>{const p=$("pasteArea");p.hidden=!p.hidden;$("togglePaste").setAttribute("aria-expanded",String(!p.hidden));if(!p.hidden)$("paste").focus();};
+$("openPaste").onclick=()=>{const text=$("paste").value;if(!text.trim()){$("status").textContent="الصق نص السكربت أولاً.";$("paste").focus();return;}readVersion++;renderData(parseSchema(text),"سكربت ملصوق");};
+const drop=$("replacePanel");
+drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("over");});
+drop.addEventListener("dragleave",()=>drop.classList.remove("over"));
+drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("over");loadFile(e.dataTransfer.files[0]);});
+</script>
+</html>
