@@ -29,19 +29,24 @@ export class PlanEditor implements OnInit {
     patientId: ['', Validators.required],
     title: ['', Validators.required],
     dentistId: ['', Validators.required],
+    expectedSessions: [
+      1,
+      [Validators.required, Validators.min(1), Validators.max(999), Validators.pattern(/^\d+$/)],
+    ],
   });
   ngOnInit(): void {
     this.form.patchValue({
       patientId: this.patientId(),
-      dentistId:
-        this.store.role() === 'Dentist'
-          ? this.store.profile().id
-          : (this.store.patient(this.patientId())?.dentistId ?? this.store.dentists()[0]?.id ?? ''),
+      dentistId: this.store.role() === 'Dentist' ? this.store.profile().id : '',
     });
     this.items.set([blankProcedure(this.tooth())]);
   }
   async save(): Promise<void> {
     const value = this.form.getRawValue();
+    if (this.form.controls.expectedSessions.invalid) {
+      this.error.set('Enter a whole number of sessions from 1 to 999.');
+      return;
+    }
     if (this.form.invalid || !value.title.trim() || !validRows(this.items())) {
       this.error.set(
         'Select a patient and dentist, name the plan, and enter a procedure. Use a valid FDI number when a tooth is specified.',

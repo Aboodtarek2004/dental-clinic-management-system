@@ -5,6 +5,7 @@ import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { balances, paymentLimit, toFils } from '../../core/finance';
 import { newId } from '../../core/date';
+import { policiesOn } from '../../core/policies';
 import { Invoice, Payment } from '../../core/models';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
@@ -43,6 +44,14 @@ export class InvoiceDetail {
   private readonly corrections = inject(RecordCorrections);
   readonly editing = signal<Invoice | null>(null);
   readonly editingInsurance = signal<Invoice | null>(null);
+  readonly policyId = signal('');
+  readonly policies = computed(() => {
+    const i = this.invoice();
+    return i ? policiesOn(this.store.data(), i.patientId, i.date) : [];
+  });
+  readonly linkedPolicy = computed(() =>
+    this.policies().find((p) => p.id === (this.claim()?.policyId || this.invoice()?.policyId)),
+  );
   readonly insuranceAmount = signal<number | null>(null);
   readonly insuranceBusy = signal(false);
   readonly lockedItems = computed(
@@ -55,6 +64,7 @@ export class InvoiceDetail {
   readonly error = signal('');
   openInsurance(invoice: Invoice) {
     this.insuranceAmount.set(invoice.insurerShare / 1000);
+    this.policyId.set(invoice.policyId ?? '');
     this.error.set('');
     this.editingInsurance.set(invoice);
   }
@@ -62,7 +72,7 @@ export class InvoiceDetail {
     if (this.insuranceBusy() || this.insuranceAmount() === null) return;
     this.insuranceBusy.set(true);
     try {
-      await this.corrections.insurance(original, toFils(this.insuranceAmount()!));
+      await this.corrections.insurance(original, toFils(this.insuranceAmount()!), this.policyId());
       this.editingInsurance.set(null);
       this.feedback.show('Insurance allocation saved.');
     } catch (e) {

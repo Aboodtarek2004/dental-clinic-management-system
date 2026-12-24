@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { ClinicResources } from './api/clinic-resources';
+import { verifyPolicy } from './policies';
 import { ClinicStore } from './clinic-store';
 import { balances, validateInvoiceDraft } from './finance';
 import {
@@ -140,15 +141,17 @@ export class RecordCorrections {
     if (!current || JSON.stringify(current) !== JSON.stringify(original)) throw new Error(stale);
     return current;
   }
-  async insurance(original: Invoice, share: number) {
+  async insurance(original: Invoice, share: number, policyId = original.policyId) {
     await this.store.mutate(
       (s) => {
         const invoice = this.currentInvoice(s, original);
         validateCoverage(s, invoice, share);
+        const selected = share > 0 ? policyId || undefined : undefined;
+        verifyPolicy(s, { ...invoice, policyId: selected }, invoice);
         return {
           ...s,
           invoices: s.invoices.map((i) =>
-            i.id === invoice.id ? { ...i, insurerShare: share } : i,
+            i.id === invoice.id ? { ...i, insurerShare: share, policyId: selected } : i,
           ),
         };
       },
@@ -174,6 +177,7 @@ export class RecordCorrections {
           items: draft.items,
           discount: draft.discount,
           insurerShare: draft.insurerShare,
+          policyId: draft.policyId,
           doctorCommission: draft.doctorCommission,
         };
         validateCoverage(s, updated, updated.insurerShare);

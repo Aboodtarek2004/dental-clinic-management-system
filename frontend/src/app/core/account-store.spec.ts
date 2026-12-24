@@ -316,7 +316,7 @@ describe('inventory and finance postings', () => {
     expect(supplierAccount(TestBed.inject(ClinicStore).data(), 'SUP-0001').balance).toBe(0);
     TestBed.resetTestingModule();
     localStorage.setItem(
-      'dental-clinic-os.v1',
+      'dental-clinic-os.v2',
       JSON.stringify({ version: 2, anchor: day, changes: {} }),
     );
     const old = TestBed.inject(ClinicStore);

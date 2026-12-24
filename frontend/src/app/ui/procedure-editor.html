@@ -1,5 +1,13 @@
 <div class="stack">
   <h3>{{ i18n.t('Procedures') }}</h3>
+  <small>{{
+    i18n.t('Leave the tooth blank for cleaning, orthodontics or other general care.')
+  }}</small>
+  <datalist id="procedure-options">
+    @for (type of general; track type) {
+      <option [value]="i18n.label(type)"></option>
+    }
+  </datalist>
   @for (item of items(); track $index; let index = $index) {
     <div class="procedure-row">
       <label
@@ -8,16 +16,17 @@
           [attr.aria-label]="i18n.t('Procedure name')"
           [placeholder]="i18n.t('e.g. Composite filling')"
           maxlength="100"
+          list="procedure-options"
           [ngModel]="item.label"
           [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="change(index, { label: $event })"
       /></label>
       <label
-        >{{ i18n.t('Tooth') }}
+        >{{ i18n.t('Tooth (optional)') }}
         <input
           dir="ltr"
           type="number"
-          placeholder="FDI"
+          [placeholder]="i18n.t('No specific tooth')"
           [ngModel]="item.tooth"
           [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="change(index, { tooth: $event })"

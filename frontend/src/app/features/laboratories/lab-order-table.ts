@@ -1,13 +1,14 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
-import { LabOrder, labDeadline } from '../../core/laboratory';
+import { LabOrderAction } from './order-action';
+import { LabOrder, labDeadline, labActionLabels, nextLabStatuses } from '../../core/laboratory';
 import { Badge } from '../../ui/badge';
 
 @Component({
   selector: 'lab-order-table',
-  imports: [RouterLink, Badge],
+  imports: [RouterLink, Badge, LabOrderAction],
   templateUrl: './lab-order-table.html',
   styleUrl: './lab-order-table.css',
 })
@@ -18,4 +19,7 @@ export class LabOrderTable {
   readonly showPatient = input(true);
   readonly showLaboratory = input(true);
   readonly deadline = labDeadline;
+  readonly updating = signal<LabOrder | null>(null);
+  readonly labels = labActionLabels;
+  readonly next = nextLabStatuses;
 }

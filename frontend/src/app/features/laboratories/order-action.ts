@@ -5,7 +5,13 @@ import { ClinicStore, errorText } from '../../core/clinic-store';
 import { newId } from '../../core/date';
 import { toFils } from '../../core/finance';
 import { LanguageService } from '../../core/i18n/language';
-import { LabOrder, LabStatus, labPaid, nextLabStatuses } from '../../core/laboratory';
+import {
+  LabOrder,
+  LabStatus,
+  labPaid,
+  nextLabStatuses,
+  labActionLabels,
+} from '../../core/laboratory';
 import { LaboratoryStore } from '../../core/laboratory-store';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
@@ -34,6 +40,7 @@ export class LabOrderAction implements OnInit {
   readonly action = input.required<LabAction>();
   readonly dismissed = output<void>();
   readonly labels = labActions;
+  readonly steps = labActionLabels;
   readonly pending = signal<PendingLabFile[]>([]);
   readonly busy = signal(false);
   readonly error = signal('');

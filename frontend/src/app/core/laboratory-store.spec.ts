@@ -167,7 +167,7 @@ describe('laboratory workflow', () => {
     const anchor = clinic.today();
     const patient = { ...clinic.data().patients[0], name: 'Existing patient' };
     localStorage.setItem(
-      'dental-clinic-os.v1',
+      'dental-clinic-os.v2',
       JSON.stringify({ anchor, changes: { patients: [patient, clinic.data().patients[1]] } }),
     );
     TestBed.resetTestingModule();

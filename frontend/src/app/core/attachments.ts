@@ -9,7 +9,7 @@ let database: Promise<IDBDatabase> | undefined;
 function openFiles(): Promise<IDBDatabase> {
   if (database) return database;
   database = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('dental-clinic-files', 1);
+    const request = indexedDB.open('dental-clinic-files-v2', 1);
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore('files', { keyPath: 'id' });
       store.createIndex('patientId', 'patientId');

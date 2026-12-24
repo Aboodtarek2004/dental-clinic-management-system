@@ -11,12 +11,19 @@ import { Feedback } from '../../ui/feedback';
 import { Dialog } from '../../ui/dialog';
 import { DentalChart } from './dental-chart';
 import { PatientFiles } from './files';
+import { AllergyList } from './allergy-list';
+import { AllergyAlert } from '../../ui/allergy-alert';
+import { Coverage } from '../operations/coverage';
+import { VisitTime } from '../../ui/visit-time';
 import { PatientEditor } from './patient-editor';
 import { LabOrderTable } from '../laboratories/lab-order-table';
 import { LabFiles } from '../laboratories/lab-files';
 import { DeleteRecord } from '../../ui/delete-record';
 const recordSections: Record<string, string> = {
   overview: 'Overview',
+  allergies: 'Allergies',
+  appointments: 'Appointments',
+  insurance: 'Insurance',
   chart: 'Dental chart',
   plans: 'Treatment plans',
   laboratories: 'Laboratory orders',
@@ -31,6 +38,10 @@ const recordSections: Record<string, string> = {
     Icon,
     Dialog,
     PatientEditor,
+    AllergyList,
+    AllergyAlert,
+    Coverage,
+    VisitTime,
     DeleteRecord,
     DentalChart,
     PatientFiles,
@@ -51,17 +62,21 @@ export class PatientRecord {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly section = input<string>();
-  readonly tab = computed(() =>
-    this.store.clinical()
-      ? (recordSections[this.section() ?? 'overview'] ?? 'Overview')
-      : 'Overview',
-  );
+  readonly tab = computed(() => {
+    const key = recordSections[this.section() ?? 'overview'];
+    return this.tabs().includes(key) ? key : 'Overview';
+  });
   readonly editing = signal(false);
   readonly addingNote = signal(false);
   readonly note = signal('');
   readonly error = signal('');
   readonly tabs = computed(() =>
-    this.store.clinical() ? Object.values(recordSections) : ['Overview'],
+    Object.values(recordSections).filter(
+      (t) =>
+        t === 'Overview' ||
+        t === 'Appointments' ||
+        (t === 'Insurance' ? this.store.intake() : this.store.clinical()),
+    ),
   );
   readonly visits = computed(() =>
     this.store
@@ -86,7 +101,11 @@ export class PatientRecord {
       id: v.id,
       at: v.date + 'T' + v.start,
       title: this.i18n.label(v.type) + ' · ' + this.i18n.label(v.status),
-      note: this.store.staffName(v.dentistId),
+      note: [
+        this.i18n.time(v.start),
+        this.store.staffName(v.dentistId),
+        this.store.roomName(v.roomId),
+      ].join(' · '),
     }));
     if (this.store.clinical()) {
       for (const order of this.labOrders()) {

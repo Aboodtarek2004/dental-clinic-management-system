@@ -6,6 +6,7 @@ import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { balances, toFils } from '../../core/finance';
+import { policiesOn } from '../../core/policies';
 import { Claim, claimStatuses, ClaimStatus } from '../../core/models';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
@@ -70,6 +71,7 @@ export class Insurance {
   );
   readonly form = inject(FormBuilder).nonNullable.group({
     invoiceId: ['', Validators.required],
+    policyId: [''],
     provider: ['', Validators.required],
     member: ['', Validators.required],
     requested: [0, [Validators.required, Validators.min(0.001)]],
@@ -96,6 +98,7 @@ export class Insurance {
     else this.form.controls.invoiceId.enable();
     this.form.reset({
       invoiceId: claim?.invoiceId ?? invoiceId,
+      policyId: claim?.policyId ?? '',
       provider: claim?.provider ?? '',
       member: claim?.member ?? '',
       requested: (claim?.requested ?? this.invoiceMap().get(invoiceId)?.insurerShare ?? 0) / 1000,
@@ -105,20 +108,28 @@ export class Insurance {
     if (!claim && invoiceId) this.chooseInvoice();
     this.editing.set(true);
   }
+  lockedPolicy() {
+    return (
+      !!this.invoiceMap().get(this.form.controls.invoiceId.value)?.policyId ||
+      this.store.data().claims.some((c) => c.id === this.selected() && !!c.policyId)
+    );
+  }
+  policies() {
+    const invoice = this.invoiceMap().get(this.form.controls.invoiceId.value);
+    return invoice ? policiesOn(this.store.data(), invoice.patientId, invoice.date) : [];
+  }
   chooseInvoice(): void {
     const invoice = this.invoiceMap().get(this.form.controls.invoiceId.value);
-    const policy = this.store
-      .data()
-      .policies.find(
-        (p) =>
-          p.patientId === invoice?.patientId && p.start <= invoice.date && p.end >= invoice.date,
-      );
-    const provider = this.store.data().providers.find((p) => p.id === policy?.providerId);
+    const policies = this.policies();
     this.form.patchValue({
       requested: (invoice?.insurerShare ?? 0) / 1000,
-      provider: provider?.name ?? '',
-      member: policy?.member ?? '',
+      policyId: invoice?.policyId || (policies.length === 1 ? policies[0].id : ''),
     });
+    this.choosePolicy();
+  }
+  choosePolicy(): void {
+    const policy = this.policies().find((p) => p.id === this.form.controls.policyId.value);
+    this.form.patchValue({ provider: policy?.provider ?? '', member: policy?.member ?? '' });
   }
   async save(): Promise<void> {
     if (this.form.invalid) {

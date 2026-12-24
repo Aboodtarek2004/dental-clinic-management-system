@@ -1,5 +1,8 @@
 # Connect Angular to ASP.NET Core
 
+> **V2 integration status**
+> Use `npm start` to try V2 with local data. The existing HTTP adapter covers the earlier workflows. Before using V2 with a server, support the [updated models](../frontend/src/app/core/models.ts), add room management and enforce booking conflicts on the server. Entry and exit must update the visit and any linked plan session atomically. The API build alone does not verify a backend.
+
 The frontend has two build modes. From `frontend/`, run `npm start` for the browser demo or `npm run start:api` for the connected app. Both use `http://127.0.0.1:4201`. In API mode the development server forwards `/api/**` to `http://localhost:5080`. Set the target in [proxy.api.json](../frontend/proxy.api.json) to your ASP.NET Core listener and restart Angular. Use a trusted certificate if the target uses HTTPS.
 
 For deployment, run `npm run build:api`, serve `dist/dental-clinic/browser/`, and route `/api/**` on the same origin to ASP.NET Core before the SPA fallback. The ordinary `npm run build` builds the demo. The connected build reads the workspace before routing and keeps clinic data in memory. Language and appearance are browser preferences. Existing demo records and files stay in the demo.
@@ -85,7 +88,7 @@ The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`
 {
   "id": "P-902863ef-bede-44c5-b959-6cb8a23b1de1",
   "name": "Test Patient", "phone": "0700000000", "email": "",
-  "birthDate": "1995-04-20", "dentistId": "dentist-1", "allergies": "",
+  "birthDate": "1995-04-20", "allergies": [],
   "medications": "", "history": "", "registered": "2026-12-02"
 }
 ```

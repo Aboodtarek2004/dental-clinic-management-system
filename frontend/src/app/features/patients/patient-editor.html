@@ -15,20 +15,12 @@
         >{{ i18n.t('Date of birth')
         }}<input type="date" formControlName="birthDate" [max]="store.today()"
       /></label>
-      <label
-        >{{ i18n.t('Assigned dentist')
-        }}<select formControlName="dentistId">
-          @for (d of store.dentists(); track d.id) {
-            <option [value]="d.id">{{ d.name }}</option>
-          }
-        </select></label
-      >
     </div>
     @if (store.clinical()) {
+      @if (!patient()) {
+        <patient-allergies [(entries)]="allergies" />
+      }
       <label
-        >{{ i18n.t('Allergies')
-        }}<input dir="auto" formControlName="allergies" maxlength="400" /></label
-      ><label
         >{{ i18n.t('Current medications')
         }}<input dir="auto" formControlName="medications" maxlength="500"
       /></label>

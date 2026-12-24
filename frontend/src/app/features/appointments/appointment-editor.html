@@ -1,70 +1,209 @@
 <ui-dialog
+  [wide]="true"
   [heading]="i18n.t(visit() ? 'Appointment details' : 'New appointment')"
   (dismissed)="dismissed.emit()"
 >
-  <form [formGroup]="form" (ngSubmit)="save()">
-    <ui-patient-picker
-      [value]="form.controls.patientId.value"
-      (valueChange)="form.controls.patientId.setValue($event)"
-    />
+  <div class="stack">
     @if (visit(); as item) {
-      <a class="row-link" [routerLink]="['/patients', item.patientId]">{{
-        i18n.t('Open patient record')
-      }}</a>
+      <div class="ticket">
+        <div>
+          <a class="row-link" [routerLink]="['/patients', item.patientId]">{{
+            store.patientName(item.patientId)
+          }}</a>
+          <small
+            >{{ i18n.label(item.status) }} · {{ store.roomName(item.roomId) }} ·
+            {{ store.staffName(item.dentistId) }}</small
+          >
+        </div>
+        @if (!archived()) {
+          <ui-visit-control
+            [visit]="item"
+            [disabled]="form.dirty"
+            [note]="note()"
+            (done)="saved.emit(item.date)"
+          />
+        }
+        @if (form.dirty && canBegin(item, store.today())) {
+          <small>{{ i18n.t('Save changes before starting the session.') }}</small>
+        }
+        @if (item.actualStart) {
+          <ui-visit-time [visit]="item" />
+        }
+      </div>
     }
-    <div class="form-grid">
-      <label
-        >{{ i18n.t('Dentist')
-        }}<select formControlName="dentistId">
-          @for (d of dentists(); track d.id) {
-            <option [value]="d.id">{{ d.name }}</option>
+    <ui-allergy-alert [patientId]="form.controls.patientId.value" />
+    @if (readOnly()) {
+      @if (visit(); as v) {
+        <div>
+          <h3>{{ i18n.label(v.type) }}</h3>
+          <p>
+            {{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> ·
+            {{ i18n.t('{count} minutes', { count: i18n.number(v.minutes) }) }}
+          </p>
+        </div>
+        @if (v.notes) {
+          <p dir="auto">{{ v.notes }}</p>
+        }
+        @if (v.planId && store.clinical()) {
+          <a class="row-link" routerLink="/plans" [queryParams]="{ plan: v.planId }"
+            >{{ i18n.t('Treatment plan') }} · {{ v.planId }}</a
+          >
+          @if (running(v)) {
+            <label class="field"
+              >{{ i18n.t('Session note')
+              }}<textarea
+                #memo
+                dir="auto"
+                rows="3"
+                maxlength="4000"
+                (input)="note.set(memo.value)"
+              ></textarea
+              ><small>{{ i18n.t('The session note is saved on exit.') }}</small></label
+            >
           }
-        </select></label
-      >
-      <label
-        >{{ i18n.t('Visit type')
-        }}<select formControlName="type">
-          @for (type of types; track type) {
-            <option [value]="type">{{ i18n.label(type) }}</option>
-          }
-        </select></label
-      >
-      <label>{{ i18n.t('Date') }}<input type="date" required formControlName="date" /></label
-      ><label
-        >{{ i18n.t('Start time')
-        }}<input dir="ltr" type="time" required formControlName="start" step="300"
-      /></label>
-      <label
-        >{{ i18n.t('Duration')
-        }}<select formControlName="minutes">
-          @for (n of [15, 30, 45, 60, 90, 120]; track n) {
-            <option [ngValue]="n">
-              {{ i18n.t('{count} minutes', { count: i18n.number(n) }) }}
-            </option>
-          }
-        </select></label
-      >
-      <label
-        >{{ i18n.t('Status')
-        }}<select formControlName="status">
-          @for (status of statuses; track status) {
-            <option [value]="status">{{ i18n.label(status) }}</option>
-          }
-        </select></label
-      >
-    </div>
-    <label
-      >{{ i18n.t('Visit notes')
-      }}<textarea dir="auto" formControlName="notes" maxlength="2000" rows="2"></textarea>
-    </label>
-    @if (error()) {
-      <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+        }
+        @if (v.startedBy) {
+          <small
+            >{{ i18n.t('Entry') }} · {{ store.staffName(v.startedBy) }}
+            @if (v.endedBy) {
+              · {{ i18n.t('Exit') }} · {{ store.staffName(v.endedBy) }}
+            }
+          </small>
+        }
+        <div class="form-actions">
+          <button class="btn" (click)="dismissed.emit()">{{ i18n.t('Close') }}</button>
+        </div>
+      }
+    } @else {
+      <form [formGroup]="form" (ngSubmit)="save()">
+        @if (waiting()) {
+          <strong>{{ store.patientName(form.controls.patientId.value) }}</strong>
+        } @else {
+          <ui-patient-picker
+            [value]="form.controls.patientId.value"
+            (valueChange)="choosePatient($event)"
+          />
+        }
+        @if (plans().length) {
+          <div class="dual">
+            <label
+              >{{ i18n.t('Treatment plan')
+              }}<select formControlName="planId" (change)="choosePlan()">
+                <option value="">{{ i18n.t('Standalone visit') }}</option>
+                @for (p of plans(); track p.id) {
+                  <option [value]="p.id">
+                    {{ p.id }} · {{ store.clinical() ? p.title : store.staffName(p.dentistId) }}
+                  </option>
+                }
+              </select></label
+            >
+            @if (store.clinical() && procedures().length) {
+              <label
+                >{{ i18n.t('Procedure')
+                }}<select formControlName="procedureId">
+                  <option value="">{{ i18n.t('General session') }}</option>
+                  @for (row of procedures(); track row.id) {
+                    <option [value]="row.id">
+                      {{ row.label }}
+                      @if (row.tooth) {
+                        · {{ row.tooth }}
+                      }
+                    </option>
+                  }
+                </select></label
+              >
+            }
+          </div>
+        }
+        <div class="form-grid booking-grid">
+          <label
+            >{{ i18n.t('Dentist')
+            }}<select formControlName="dentistId" (change)="chooseDentist()">
+              @for (d of dentists(); track d.id) {
+                <option [value]="d.id">{{ d.name }}</option>
+              }
+            </select></label
+          >
+          @let occupied = busyRooms();
+          <label
+            >{{ i18n.t('Room')
+            }}<select formControlName="roomId">
+              @for (r of store.rooms(); track r.id) {
+                <option [value]="r.id">
+                  {{ store.roomName(r.id) }}{{ occupied.has(r.id) ? ' · ' + i18n.t('Booked') : '' }}
+                </option>
+              }
+            </select></label
+          >
+          <label
+            >{{ i18n.t('Date')
+            }}<input type="date" required formControlName="date" [min]="store.today()"
+          /></label>
+          <label
+            >{{ i18n.t('Start time')
+            }}<input dir="ltr" type="time" required formControlName="start" step="300"
+          /></label>
+          <label
+            >{{ i18n.t('Visit type')
+            }}<select formControlName="type">
+              @for (type of types; track type) {
+                <option [value]="type">{{ i18n.label(type) }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ i18n.t('Duration')
+            }}<select formControlName="minutes">
+              @for (n of [15, 30, 45, 60, 75, 90, 105, 120, 150, 180]; track n) {
+                <option [ngValue]="n">
+                  {{ i18n.t('{count} minutes', { count: i18n.number(n) }) }}
+                </option>
+              }
+            </select></label
+          >
+        </div>
+        <div class="inline">
+          <button class="row-link" type="button" (click)="suggest()">
+            {{ i18n.t('Find first available time and room') }}
+          </button>
+        </div>
+        @let stats = history();
+        @if (stats.count) {
+          <p class="hint">
+            {{
+              i18n.t(
+                'This dentist averaged {duration} min for this visit type ({count} timed visits).',
+                { duration: i18n.number(stats.duration), count: i18n.number(stats.count) }
+              )
+            }}
+          </p>
+        }
+        <div class="dual">
+          <label
+            >{{ i18n.t('Status')
+            }}<select formControlName="status">
+              @for (status of statuses; track status) {
+                <option [value]="status">{{ i18n.label(status) }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ i18n.t('Visit notes')
+            }}<textarea dir="auto" formControlName="notes" maxlength="2000" rows="1"></textarea>
+          </label>
+        </div>
+        @if (error()) {
+          <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+        }
+        <div class="form-actions">
+          <button class="btn" type="button" (click)="dismissed.emit()">
+            {{ i18n.t('Close') }}
+          </button>
+          <button class="btn primary" type="submit">
+            {{ i18n.t(visit() ? 'Save changes' : 'Book appointment') }}
+          </button>
+        </div>
+      </form>
     }
-    <div class="form-actions">
-      <button class="btn" type="button" (click)="dismissed.emit()">{{ i18n.t('Close') }}</button>
-      <button class="btn primary" type="submit">
-        {{ i18n.t(visit() ? 'Save changes' : 'Book appointment') }}
-      </button>
-    </div>
-  </form>
+  </div>
 </ui-dialog>

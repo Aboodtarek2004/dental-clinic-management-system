@@ -3,11 +3,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { Patient } from '../../core/models';
+import { AllergyList } from './allergy-list';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'patient-editor',
-  imports: [ReactiveFormsModule, Dialog],
+  imports: [ReactiveFormsModule, Dialog, AllergyList],
   templateUrl: './patient-editor.html',
 })
 export class PatientEditor implements OnInit {
@@ -19,18 +20,18 @@ export class PatientEditor implements OnInit {
   readonly dismissed = output<void>();
   readonly saved = output<string>();
   readonly error = signal('');
+  readonly allergies = signal<Patient['allergies']>([]);
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
     phone: ['', Validators.required],
     email: ['', Validators.email],
     birthDate: [''],
-    dentistId: ['', Validators.required],
-    allergies: [''],
+
     medications: [''],
     history: [''],
   });
   ngOnInit(): void {
-    this.form.patchValue({ dentistId: this.store.dentists()[0]?.id ?? '', ...this.patient() });
+    this.form.patchValue(this.patient() ?? {});
   }
   async save(): Promise<void> {
     const v = this.form.getRawValue();
@@ -40,7 +41,7 @@ export class PatientEditor implements OnInit {
       !v.phone.trim() ||
       v.birthDate > this.store.today()
     ) {
-      this.error.set('Enter a name, phone, valid contact details and an assigned dentist.');
+      this.error.set('Enter the patient name, phone and valid contact details.');
       return;
     }
     if (this.saving) return;
@@ -48,6 +49,7 @@ export class PatientEditor implements OnInit {
     try {
       const id = await this.store.savePatient({
         ...v,
+        allergies: this.patient()?.allergies ?? this.allergies(),
         name: v.name.trim(),
         id: this.patient()?.id ?? '',
         registered: this.patient()?.registered ?? this.store.today(),

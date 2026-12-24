@@ -6,14 +6,18 @@ When two screens disagree, first identify the record and the event each screen c
 
 | Start with | Follow these fields | What they explain |
 | --- | --- | --- |
-| Patient and staff | Appointments, waiting entries and plans carry `patientId` and `dentistId`. Findings and clinical notes carry `patientId`. | The calendar groups visits by date and dentist. The patient record collects history across visits. A finding also identifies the tooth by its FDI number. |
-| Treatment plan | `Plan.procedures` holds treatment lines and fees. `Plan.sessions` holds progress notes. A plan-linked invoice carries `planId`. | A plan can be billed once. An invoice can also be issued directly to a patient with `planId: null`. |
+| Patient and staff | Appointments, waiting entries and plans carry `patientId` and `dentistId`. Findings and clinical notes carry `patientId`. | Visits also carry a `roomId`. The calendar groups visits by room or dentist. The patient record collects history across visits. A finding also identifies the tooth by its FDI number. |
+| Treatment plan | `Plan.procedures` holds treatment lines and fees. `Plan.sessions` holds progress notes and links completed visits by `appointmentId`. A procedure can have `tooth: null`. A plan-linked invoice carries `planId`. | A plan can be billed once. An invoice can also be issued directly to a patient with `planId: null`. |
 | Patient invoice and claim | `Invoice.items` contains billed procedures. `Invoice.payments` holds receipts with payer, amount and date. A claim points to the invoice through `invoiceId`. | The invoice can have one claim. The approved amount limits how much the insurer can pay. Policies independently connect a patient and a provider through `patientId` and `providerId`. |
 | Laboratory order | `patientId`, `planId` and `laboratoryId` connect the order to its clinical and supplier records. The order holds status history, attachment references, cost and payments. | The order detail, patient record and lab profile can show different views of the same job. Recording a fitting also adds a session with `labOrderId` to the plan. |
 | Material purchase | A purchase names a `supplierId` and each line has a `materialId`. A goods receipt references `purchaseId`. The resulting inventory movement references `receiptId`. | An invoice creates a payable, a delivery adds stock and a supplier payment settles part or all of the payable. |
 | Doctor and clinic accounts | An invoice's `doctorCommission` identifies the doctor and terms. Earnings and payouts carry `doctorId`. Expense payments carry `expenseId`. | Doctor balances come from earnings and adjustments less payouts. A clinic bill can have several payments. |
 
 Money is stored in integer fils. For example, an input of 12.500 JOD becomes `12500`. Convert once at the form boundary with `toFils()`. Display through the language service so English and Arabic screens use the same underlying value. See [finance.ts](../frontend/src/app/core/finance.ts) and [language.ts](../frontend/src/app/core/i18n/language.ts).
+
+## Follow a timed visit
+
+An appointment keeps its planned `date`, `start` and `minutes`. Patient entry records `actualStart` and `startedBy`. Exit records `actualEnd` and `endedBy`. The [timing helpers](../frontend/src/app/core/visit-timing.ts) compare the actual interval with the booking. If a visit has a `planId`, completing the visit also records a session for that plan.
 
 ## Follow an insured invoice
 
@@ -23,7 +27,7 @@ A patient pays **30 JOD** toward a **100 JOD** invoice. Later, reception learns 
 | --- | ---: | ---: | ---: |
 | Issue invoice with the patient responsible for all charges | 100 JOD | 0 JOD | 0 JOD |
 | Record the patient's receipt | 70 JOD | 0 JOD | 30 JOD |
-| Open the invoice and choose **Add insurance**. Set the share to 40 JOD. | 30 JOD | 40 JOD | 30 JOD |
+| Open the invoice and choose **Add insurance**. Choose a policy valid on the invoice date and set the share to 40 JOD. | 30 JOD | 40 JOD | 30 JOD |
 | In Insurance, approve a claim for the full 40 JOD. | 30 JOD | 40 JOD | 30 JOD |
 | Record the insurer's 40 JOD payment on the invoice. | 30 JOD | 0 JOD | 70 JOD |
 

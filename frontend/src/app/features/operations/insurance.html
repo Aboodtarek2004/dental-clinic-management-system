@@ -102,12 +102,39 @@
           }
         </select></label
       >
+      @if (policies().length) {
+        <label
+          >{{ i18n.t('Patient policy')
+          }}<select
+            formControlName="policyId"
+            (change)="choosePolicy()"
+            [attr.disabled]="lockedPolicy() ? true : null"
+          >
+            <option value="">{{ i18n.t('Select policy or enter details') }}</option>
+            @for (p of policies(); track p.id) {
+              <option [value]="p.id">
+                {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }}
+              </option>
+            }
+          </select></label
+        >
+      }
       <div class="form-grid">
         <label
           >{{ i18n.t('Provider')
-          }}<input dir="auto" formControlName="provider" required maxlength="100" /></label
+          }}<input
+            dir="auto"
+            formControlName="provider"
+            [readOnly]="!!form.controls.policyId.value"
+            required
+            maxlength="100" /></label
         ><label
-          >{{ i18n.t('Membership ID') }}<input formControlName="member" required maxlength="80"
+          >{{ i18n.t('Membership ID')
+          }}<input
+            formControlName="member"
+            [readOnly]="!!form.controls.policyId.value"
+            required
+            maxlength="80"
         /></label>
         <label
           >{{ i18n.t('Requested (JOD)')

@@ -93,6 +93,18 @@ export interface LabOrder extends LabOrderSpecs {
   history: LabEvent[];
   payments: LabPayment[];
 }
+export const labStages = labStatuses.slice(0, 7);
+export const labActionLabels: Record<LabStatus, string> = {
+  Draft: 'Draft',
+  'Sent to laboratory': 'Mark as sent',
+  Accepted: 'Confirm acceptance',
+  'In Progress': 'Start work',
+  'Ready for delivery': 'Mark ready',
+  'Delivered to clinic': 'Receive at clinic',
+  'Fitted / completed': 'Confirm fitting',
+  'Revision required': 'Request revision',
+  Cancelled: 'Cancel order',
+};
 const transitions: Record<LabStatus, LabStatus[]> = {
   Draft: ['Sent to laboratory', 'Cancelled'],
   'Sent to laboratory': ['Accepted', 'Cancelled'],

@@ -1,0 +1,99 @@
+<section class="stack" [class.panel]="patientId()" [class.pad]="patientId()">
+  <div class="inline">
+    <h3>{{ i18n.t('Allergies') }}</h3>
+    <button type="button" class="btn push" (click)="open()">
+      <ui-icon name="plus" />{{ i18n.t('Add allergy') }}
+    </button>
+  </div>
+  @for (a of entries(); track a.id) {
+    <article
+      class="allergy-row"
+      [class.active]="a.status === Status.Active"
+      [class.urgent]="
+        a.severity === Severity.Severe &&
+        (a.status === Status.Active || a.status === Status.Unknown)
+      "
+    >
+      <div class="inline">
+        <strong
+          ><bdi>{{ a.allergen }}</bdi></strong
+        >
+        · {{ i18n.label(Type[a.type]) }} · {{ i18n.label(Severity[a.severity]) }}
+        <span class="badge">{{ i18n.label(Status[a.status]) }}</span>
+        <button class="row-link push" type="button" (click)="open(a)">{{ i18n.t('Edit') }}</button>
+      </div>
+      @if (a.reaction) {
+        <p dir="auto">{{ a.reaction }}</p>
+      }
+      <small
+        >{{ i18n.date(dateOf(a.updatedAt)) }} · <bdi>{{ a.author }}</bdi></small
+      >
+    </article>
+  } @empty {
+    <p class="muted">{{ i18n.t('No allergies recorded.') }}</p>
+  }
+</section>
+@if (draft(); as a) {
+  <ui-dialog
+    [heading]="i18n.t(a.id ? 'Edit allergy' : 'Add allergy')"
+    (dismissed)="draft.set(null)"
+  >
+    <div class="stack" (keydown.enter)="$event.stopPropagation()">
+      <label class="field"
+        >{{ i18n.t('Allergen')
+        }}<input
+          dir="auto"
+          required
+          maxlength="120"
+          [(ngModel)]="a.allergen"
+          [ngModelOptions]="{ standalone: true }"
+          (keydown.enter)="$event.preventDefault(); save()"
+      /></label>
+      <label class="field"
+        >{{ i18n.t('Allergy type')
+        }}<select [(ngModel)]="a.type" [ngModelOptions]="{ standalone: true }">
+          @for (t of types; track t) {
+            <option [ngValue]="t">{{ i18n.label(Type[t]) }}</option>
+          }
+        </select></label
+      >
+      <div class="form-grid">
+        <label class="field"
+          >{{ i18n.t('Severity')
+          }}<select [(ngModel)]="a.severity" [ngModelOptions]="{ standalone: true }">
+            @for (s of severities; track s) {
+              <option [ngValue]="s">{{ i18n.label(Severity[s]) }}</option>
+            }
+          </select></label
+        >
+        <label class="field"
+          >{{ i18n.t('Status')
+          }}<select [(ngModel)]="a.status" [ngModelOptions]="{ standalone: true }">
+            @for (s of statuses; track s) {
+              <option [ngValue]="s">{{ i18n.label(Status[s]) }}</option>
+            }
+          </select></label
+        >
+      </div>
+      <label class="field"
+        >{{ i18n.t('Reaction or notes')
+        }}<textarea
+          dir="auto"
+          rows="3"
+          maxlength="1000"
+          [(ngModel)]="a.reaction"
+          [ngModelOptions]="{ standalone: true }"
+        ></textarea>
+      </label>
+      @if (error()) {
+        <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="draft.set(null)">{{ i18n.t('Cancel') }}</button>
+        <button class="btn primary" type="button" [disabled]="saving()" (click)="save()">
+          {{ i18n.t('Save allergy') }}
+        </button>
+      </div>
+    </div>
+  </ui-dialog>
+}

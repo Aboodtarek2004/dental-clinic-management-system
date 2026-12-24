@@ -33,6 +33,21 @@
         >
       }
       <procedure-editor [(items)]="items" />
+      @if (policies().length) {
+        <label
+          >{{ i18n.t('Patient policy')
+          }}<select name="policy" [(ngModel)]="policyId" [disabled]="lockedOwner()">
+            <option value="">{{ i18n.t('No policy selected') }}</option>
+            @for (p of policies(); track p.id) {
+              <option [value]="p.id">
+                {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }} ·
+                {{ i18n.money(p.limit) }} {{ i18n.t('JOD') }}
+              </option>
+            }
+          </select></label
+        >
+      }
+
       <div class="form-grid">
         <label
           >{{ i18n.t('Discount (JOD)')

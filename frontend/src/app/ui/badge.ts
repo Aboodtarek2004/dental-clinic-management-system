@@ -13,6 +13,16 @@ export class Badge {
     const value = this.value();
     if (
       [
+        'With dentist',
+        'Completed',
+        'Ready for delivery',
+        'Fitted / completed',
+        'Delivered to clinic',
+      ].includes(value)
+    )
+      return 'mint';
+    if (
+      [
         'Pending',
         'Unpaid',
         'Partially paid',

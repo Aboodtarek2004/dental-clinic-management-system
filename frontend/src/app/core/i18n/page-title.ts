@@ -12,7 +12,7 @@ export class ClinicPageTitle extends TitleStrategy {
   constructor() {
     super();
     effect(() => {
-      const product = this.i18n.t('Dental Clinic OS');
+      const product = this.i18n.t('Dental Clinic OS') + ' V2';
       const page = this.page();
       this.title.setTitle(page ? this.i18n.label(page) + ' · ' + product : product);
     });

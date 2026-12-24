@@ -16,6 +16,7 @@ describe('clinic workflows', () => {
   function visit(start: string, overrides: Partial<Appointment> = {}): Appointment {
     return {
       id: 'test-visit',
+      roomId: 'R1',
       patientId: 'P-1042',
       dentistId: 'lina',
       type: 'Restoration',

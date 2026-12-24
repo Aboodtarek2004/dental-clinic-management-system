@@ -9,6 +9,9 @@ import { balances } from '../../core/finance';
 import { financialSummary } from '../../core/accounts';
 import { labDeadline } from '../../core/laboratory';
 import { Icon } from '../../ui/icon';
+import { AllergyAlert } from '../../ui/allergy-alert';
+import { VisitTime } from '../../ui/visit-time';
+import { VisitControl } from '../../ui/visit-control';
 import { Badge } from '../../ui/badge';
 import { RevenueChart } from './revenue-chart';
 import { receiptsByDay } from './revenue-series';
@@ -16,7 +19,17 @@ import { SummaryCards, SummaryCard } from './summary-cards';
 
 @Component({
   selector: 'app-overview',
-  imports: [QueryStatus, RouterLink, Icon, Badge, RevenueChart, SummaryCards],
+  imports: [
+    QueryStatus,
+    RouterLink,
+    Icon,
+    Badge,
+    VisitControl,
+    AllergyAlert,
+    VisitTime,
+    RevenueChart,
+    SummaryCards,
+  ],
   templateUrl: './overview.html',
   styleUrl: './overview.css',
 })
@@ -35,7 +48,11 @@ export class Overview {
           .filter((v) => v.date === this.date())
           .sort((a, b) => a.start.localeCompare(b.start)),
   );
-  readonly visibleVisits = computed(() => this.day().slice(0, 5));
+  readonly visibleVisits = computed(() =>
+    [...this.day()]
+      .sort((a, b) => Number(b.status === 'With dentist') - Number(a.status === 'With dentist'))
+      .slice(0, 5),
+  );
   readonly receipts = computed(() =>
     this.remote
       ? new Map(Object.entries(this.remote.value()!.receipts))

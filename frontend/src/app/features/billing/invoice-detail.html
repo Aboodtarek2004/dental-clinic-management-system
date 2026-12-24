@@ -69,7 +69,7 @@
               @for (row of i.items; track $index) {
                 <tr>
                   <td>{{ row.label }}</td>
-                  <td>{{ row.tooth ?? '—' }}</td>
+                  <td>{{ row.tooth ?? i18n.t('No specific tooth') }}</td>
                   <td class="amount">{{ i18n.money(row.fee) }} {{ i18n.t('JOD') }}</td>
                 </tr>
               }
@@ -160,6 +160,12 @@
               <dd>{{ i18n.money(b.insurerBalance) }} {{ i18n.t('JOD') }}</dd>
             </div>
           </dl>
+          @if (linkedPolicy(); as p) {
+            <p>
+              <strong>{{ i18n.t('Patient policy') }}</strong> ·
+              <bdi>{{ p.provider }} · {{ p.member }}</bdi>
+            </p>
+          }
           @if (i.insurerShare > 0) {
             <a
               class="row-link no-print"
@@ -212,6 +218,19 @@
         (dismissed)="!insuranceBusy() && editingInsurance.set(null)"
       >
         <form ngNativeValidate (ngSubmit)="saveInsurance(original)">
+          @if (!claim() && policies().length) {
+            <label
+              >{{ i18n.t('Patient policy')
+              }}<select name="policy" [(ngModel)]="policyId">
+                <option value="">{{ i18n.t('No policy selected') }}</option>
+                @for (p of policies(); track p.id) {
+                  <option [value]="p.id">
+                    {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }}
+                  </option>
+                }
+              </select></label
+            >
+          }
           <p>
             <bdi>{{ original.id }}</bdi> · <bdi>{{ store.patientName(original.patientId) }}</bdi>
           </p>

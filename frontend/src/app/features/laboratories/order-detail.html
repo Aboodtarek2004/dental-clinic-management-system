@@ -13,7 +13,9 @@
       </div>
     </div>
     <div class="actions">
-      @if (o.status === 'Draft') { <ui-delete-record kind="labOrders" [record]="o" /> }
+      @if (o.status === 'Draft') {
+        <ui-delete-record kind="labOrders" [record]="o" />
+      }
       @if (store.clinical() && open(o)) {
         <a class="btn" [routerLink]="['/laboratories/orders', o.id, 'edit']"
           ><ui-icon name="edit" />{{ i18n.t('Edit specifications') }}</a
@@ -21,12 +23,42 @@
       }
       @if (nextStatuses(o.status, store.role()).length) {
         <button class="btn primary" (click)="action.set('status')">
-          <ui-icon name="activity" />{{ i18n.t('Update order status') }}
+          <ui-icon name="activity" />{{
+            i18n.label(labels[nextStatuses(o.status, store.role())[0]])
+          }}
         </button>
       }
     </div>
   </header>
   <div class="stack">
+    <section class="panel pad stack">
+      <div class="inline">
+        <h3>{{ i18n.t('Order progress') }}</h3>
+        <ui-badge [value]="o.status" />
+        @if (nextStatuses(o.status, store.role()).length) {
+          <button class="row-link push no-print" (click)="action.set('status')">
+            {{ i18n.t('Update order status') }}
+          </button>
+        }
+      </div>
+      @if (o.status !== 'Cancelled') {
+        <ol class="lab-stages">
+          @for (s of stages; track s; let i = $index) {
+            <li
+              [class.complete]="i < stages.indexOf(o.status)"
+              [attr.aria-current]="o.status === s ? 'step' : null"
+            >
+              <b>{{ i18n.number(i + 1) }}</b>{{ i18n.label(s) }}
+            </li>
+          }
+        </ol>
+      }
+      @if (o.status === 'Revision required') {
+        <p class="message">
+          {{ i18n.t('After revision, resume work to track the new delivery.') }}
+        </p>
+      }
+    </section>
     <div class="two-col">
       <section class="panel pad">
         <h2>{{ i18n.t('Order details') }}</h2>

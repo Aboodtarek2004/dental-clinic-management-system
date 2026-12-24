@@ -116,8 +116,10 @@ export class LanguageService {
   }
   time(value: string): string {
     if (this.current() === 'en') return value;
-    const [hour, minute] = value.split(':').map(Number);
     const { clockPart } = this.formats();
-    return clockPart.format(hour) + ':' + clockPart.format(minute);
+    return value
+      .split(':')
+      .map((part) => clockPart.format(Number(part)))
+      .join(':');
   }
 }

@@ -17,6 +17,7 @@
     [conditions]="current()"
     (picked)="tooth.set($event)"
   />
+  <small>{{ i18n.t('Schematic view. Root anatomy can vary.') }}</small>
   <div class="legend" [attr.aria-label]="i18n.t('Chart legend')">
     @for (c of conditions; track c) {
       <span [attr.data-condition]="c"><i></i>{{ i18n.label(c) }}</span>

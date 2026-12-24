@@ -5,7 +5,9 @@
   [attr.aria-label]="i18n.t('Select a tooth by FDI number')"
 >
   <div class="orientation">
-    <span>{{ i18n.t('Patient’s right') }}</span><span>{{ i18n.t('Patient’s left') }}</span>
+    <b class="notation">FDI</b> <span>{{ i18n.t('Patient’s right') }}</span><span>{{
+      i18n.t('Patient’s left')
+    }}</span>
   </div>
   @for (arch of arches(); track $index; let lower = $last) {
     <div class="arch" [class.lower]="lower">
@@ -23,7 +25,7 @@
           type="button"
           (click)="picked.emit(t)"
         >
-          <svg viewBox="0 0 48 68" aria-hidden="true">
+          <svg [class.mirrored]="$index >= arch.length / 2" viewBox="0 0 48 68" aria-hidden="true">
             <use [attr.href]="'dentition.svg#' + glyph(t)" /></svg
           ><b>{{ t }}</b>
         </button>

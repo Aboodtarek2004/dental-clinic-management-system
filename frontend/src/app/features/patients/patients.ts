@@ -19,16 +19,21 @@ export class Patients {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly query = signal('');
-  readonly dentist = signal('');
+  readonly policyCounts = computed(() => {
+    const counts = new Map<string, number>();
+    for (const p of this.store.data().policies) {
+      if (p.start <= this.store.today() && p.end >= this.store.today())
+        counts.set(p.patientId, (counts.get(p.patientId) ?? 0) + 1);
+    }
+    return counts;
+  });
   readonly current = signal(1);
   readonly adding = signal(this.store.intake() && this.route.snapshot.queryParamMap.has('new'));
   readonly initials = initials;
   readonly size = 12;
   readonly filtered = computed(() => {
     const matches = patientMatcher(this.query());
-    return this.store
-      .patients()
-      .filter((p) => (!this.dentist() || p.dentistId === this.dentist()) && matches(p));
+    return this.store.patients().filter(matches);
   });
   readonly pages = computed(() => Math.max(1, Math.ceil(this.filtered().length / this.size)));
   readonly page = computed(() => Math.min(this.current(), this.pages()));

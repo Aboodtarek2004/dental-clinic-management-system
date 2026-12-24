@@ -1,4 +1,15 @@
-import { Appointment, Claim, ClinicData, Invoice, Patient, Staff, StockItem } from './models';
+import {
+  AllergySeverity,
+  AllergyStatus,
+  AllergyType,
+  Appointment,
+  Claim,
+  ClinicData,
+  Invoice,
+  Patient,
+  Staff,
+  StockItem,
+} from './models';
 import { shiftDay } from './date';
 import { demoAccounts } from './account-seed';
 
@@ -17,6 +28,7 @@ export const visitTypes = [
   'Consultation',
   'Crown review',
   'Follow-up',
+  'Orthodontics',
 ];
 const starts = [
   '09:00',
@@ -60,8 +72,21 @@ function makePatients(today: string): Patient[] {
       phone: '+962 7 0000 ' + String(i).padStart(4, '0'),
       email: first.toLowerCase() + '.' + (1042 + i) + '@example.test',
       birthDate: 1972 + (i % 31) + '-04-12',
-      dentistId: ['lina', 'omar', 'noor'][i % 3],
-      allergies: i === 0 ? 'Penicillin' : '',
+      allergies:
+        i === 0
+          ? [
+              {
+                id: 'demo-1',
+                allergen: 'Penicillin',
+                type: AllergyType.Drug,
+                severity: AllergySeverity.Severe,
+                status: AllergyStatus.Active,
+                reaction: '',
+                updatedAt: new Date(shiftDay(today, -1) + 'T09:00:00').toISOString(),
+                author: 'Dr. Lina Saleh',
+              },
+            ]
+          : [],
       medications: '',
       history: '',
       registered: shiftDay(today, -(i % 365)),
@@ -89,6 +114,25 @@ export function createDemo(today: string): ClinicData {
         patientId: patient.id,
         dentistId: staff[1 + (i % 3)].id,
         type: visitTypes[i % visitTypes.length],
+        roomId: 'R' + (1 + (i % 3)),
+        ...(day === 2 && [1, 2].includes(i)
+          ? {
+              planId: i === 1 ? 'PL-0103' : 'PL-0104',
+              procedureId: i === 1 ? 'PL-0103-01' : 'PL-0104-01',
+            }
+          : {}),
+        ...(day < 2 && i !== 6 && i !== 9
+          ? {
+              actualStart: new Date(
+                +new Date(date + 'T' + starts[i]) + 60000 * (i % 6),
+              ).toISOString(),
+              actualEnd: new Date(
+                +new Date(date + 'T' + starts[i]) + 60000 * (25 + (i % 13) + (i % 6)),
+              ).toISOString(),
+              startedBy: 'salma',
+              endedBy: 'salma',
+            }
+          : {}),
         start: starts[i],
         minutes: 30,
         status:
@@ -136,6 +180,7 @@ export function createDemo(today: string): ClinicData {
               fee: total * 1000,
             },
           ],
+    policyId: 'POL-' + (6402 + i),
     insurerShare: insurer * 1000,
     discount: 0,
     payments: [
@@ -152,6 +197,7 @@ export function createDemo(today: string): ClinicData {
     id: 'CL-0' + (320 + i),
     invoiceId: invoice.id,
     provider: ['Horizon Health', 'Cedar Assurance'][i % 2],
+    policyId: 'POL-' + (6402 + i),
     member: 'POL-' + (6402 + i),
     requested: invoice.insurerShare,
     approved: i === 0 ? 40000 : 0,
@@ -184,6 +230,7 @@ export function createDemo(today: string): ClinicData {
   );
   return {
     ...demoAccounts(today),
+    rooms: [1, 2, 3].map((n) => ({ id: 'R' + n, name: 'Room ' + n, active: true })),
     patients,
     staff,
     appointments,
@@ -268,20 +315,32 @@ export function createDemo(today: string): ClinicData {
         phone: '+962 6 000 0102',
       },
     ],
-    policies: claims.map((claim, i) => ({
-      id: 'POL-' + (6402 + i),
-      patientId: patients[i].id,
-      providerId: i % 2 ? 'cedar' : 'horizon',
-      member: claim.member,
-      start: shiftDay(today, -90),
-      end: shiftDay(today, 275),
-      percent: 60,
-      limit: 1500000,
-    })),
+    policies: [
+      {
+        id: 'POL-6407',
+        patientId: patients[0].id,
+        providerId: 'cedar',
+        member: 'C-8450',
+        start: shiftDay(today, -30),
+        end: shiftDay(today, 160),
+        percent: 35,
+        limit: 800000,
+      },
+      ...claims.map((claim, i) => ({
+        id: 'POL-' + (6402 + i),
+        patientId: patients[i].id,
+        providerId: i % 2 ? 'cedar' : 'horizon',
+        member: claim.member,
+        start: shiftDay(today, -90),
+        end: shiftDay(today, 275),
+        percent: 60,
+        limit: 1500000,
+      })),
+    ],
     waiting: [6, 7, 8].map((i) => ({
       id: 'W-' + i,
       patientId: patients[i].id,
-      dentistId: patients[i].dentistId,
+      dentistId: staff[1 + (i % 3)].id,
       type: 'Checkup',
       date: today,
     })),
@@ -321,6 +380,7 @@ export function createDemo(today: string): ClinicData {
         patientId: patients[1].id,
         dentistId: 'omar',
         title: 'Crown restoration',
+        expectedSessions: 3,
         status: 'In Progress',
         date: shiftDay(today, -3),
         procedures: [
@@ -334,6 +394,7 @@ export function createDemo(today: string): ClinicData {
         patientId: patients[2].id,
         dentistId: 'noor',
         title: 'Preventive care',
+        expectedSessions: 2,
         status: 'Planned',
         date: today,
         procedures: [{ label: 'Cleaning', tooth: null, fee: 35000 }],

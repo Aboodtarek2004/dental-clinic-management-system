@@ -6,6 +6,7 @@ import { procedureRef } from '../../core/accounts';
 import { newId } from '../../core/date';
 import { InvoiceCommissionDialog } from './invoice-commission-dialog';
 import { subtotal, toFils } from '../../core/finance';
+import { policiesOn } from '../../core/policies';
 import { Invoice, Procedure } from '../../core/models';
 import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
 import { PatientPicker } from '../../ui/patient-picker';
@@ -26,6 +27,10 @@ export class InvoiceEditor implements OnInit {
   readonly store = inject(ClinicStore);
   readonly patient = signal('');
   readonly plan = signal('');
+  readonly policyId = signal('');
+  readonly policies = computed(() =>
+    policiesOn(this.store.data(), this.patient(), this.original()?.date ?? this.store.today()),
+  );
   readonly discount = signal(0);
   readonly insurer = signal(0);
   readonly items = signal<Procedure[]>([blankProcedure()]);
@@ -59,6 +64,7 @@ export class InvoiceEditor implements OnInit {
     const original = this.original();
     if (original) {
       this.patient.set(original.patientId);
+      this.policyId.set(original.policyId ?? '');
       this.plan.set(original.planId ?? '');
       this.items.set(original.items.map((row) => ({ ...row })));
       this.discount.set(original.discount / 1000);
@@ -73,6 +79,8 @@ export class InvoiceEditor implements OnInit {
   }
   choosePatient(id: string): void {
     this.patient.set(id);
+    this.policyId.set('');
+    this.insurer.set(0);
     this.choosePlan('');
   }
   choosePlan(id: string): void {
@@ -109,6 +117,7 @@ export class InvoiceEditor implements OnInit {
       date: this.original()?.date ?? this.store.today(),
       items: this.items(),
       discount: toFils(this.discount()),
+      policyId: this.insurer() > 0 ? this.policyId() || undefined : undefined,
       insurerShare: toFils(this.insurer()),
       payments: [],
     });

@@ -35,14 +35,14 @@
   place-items: center;
   border-radius: 11px;
   color: white;
-  background: linear-gradient(145deg, #40bbef, #1672df 85%);
+  background: linear-gradient(145deg, #3bd3bb, #047869 85%);
   box-shadow: inset 0 1px #ffffff55;
 }
 .brand-mark ui-icon {
   width: 29px;
   height: 29px;
 }
-.brand > span:last-child {
+.brand > span:nth-child(2) {
   font-size: clamp(1.07rem, 1.22vw, 1.27rem);
   line-height: 1.06;
   letter-spacing: -0.035em;

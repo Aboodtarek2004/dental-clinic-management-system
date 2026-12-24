@@ -5,7 +5,15 @@
   padding: 13px 10px;
   overflow-x: auto;
 }
+.notation {
+  position: absolute;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  letter-spacing: 1px;
+  color: #4e6a88;
+}
 .orientation {
+  position: relative;
   display: flex;
   justify-content: space-between;
   color: var(--muted);
@@ -19,6 +27,18 @@
   grid-template-columns: repeat(var(--count), minmax(24px, 1fr));
   min-width: calc(var(--count) * 25px);
   gap: 2px;
+}
+.arch {
+  position: relative;
+}
+.arch::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #a2b9c9;
+  pointer-events: none;
 }
 .arch + .arch {
   border-top: 1px dashed #bdcada;
@@ -47,6 +67,16 @@
   color: #2d435b;
   font-size: 0.86rem;
 }
+.arch svg.mirrored {
+  transform: scaleX(-1);
+}
+.arch.lower svg.mirrored {
+  transform: scale(-1, -1);
+}
+.arch button[data-condition]:not([data-condition='Sound']) b {
+  box-shadow: inset 0 -3px var(--swatch);
+  padding-inline: 5px;
+}
 .arch button:hover {
   background: #e9f2ff;
 }
@@ -61,7 +91,7 @@
   flex-direction: column-reverse;
 }
 .arch.lower svg {
-  transform: rotate(180deg);
+  transform: scaleY(-1);
 }
 [data-condition='Decay'] {
   --tooth-fill: #ffdab2 !important;

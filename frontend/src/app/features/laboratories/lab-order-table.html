@@ -11,6 +11,9 @@
         }
         <th>{{ i18n.t('Status') }}</th>
         <th>{{ i18n.t('Expected delivery') }}</th>
+        @if (store.role() !== 'Accountant') {
+          <th>{{ i18n.t('Next step') }}</th>
+        }
       </tr>
     </thead>
     <tbody>
@@ -46,12 +49,28 @@
               }}</small>
             }
           </td>
+          @if (store.role() !== 'Accountant') {
+            <td [attr.data-label]="i18n.t('Next step')">
+              @if (next(order.status, store.role())[0]; as status) {
+                <button class="btn step-btn" (click)="updating.set(order)">
+                  {{ i18n.label(labels[status]) }}
+                </button>
+              } @else {
+                —
+              }
+            </td>
+          }
         </tr>
       } @empty {
         <tr>
           <td
             class="empty"
-            [attr.colspan]="3 + (showPatient() ? 1 : 0) + (showLaboratory() ? 1 : 0)"
+            [attr.colspan]="
+              3 +
+              (store.role() === 'Accountant' ? 0 : 1) +
+              (showPatient() ? 1 : 0) +
+              (showLaboratory() ? 1 : 0)
+            "
           >
             {{ i18n.t('No matching laboratory orders.') }}
           </td>
@@ -60,3 +79,6 @@
     </tbody>
   </table>
 </div>
+@if (updating(); as current) {
+  <lab-order-action [order]="current" action="status" (dismissed)="updating.set(null)" />
+}

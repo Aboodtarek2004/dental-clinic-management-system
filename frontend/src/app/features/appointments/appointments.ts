@@ -22,14 +22,28 @@ import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { PatientPicker } from '../../ui/patient-picker';
 import { Feedback } from '../../ui/feedback';
+import { Rooms } from './rooms';
+import { VisitList } from './visit-list';
+import { VisitTime } from '../../ui/visit-time';
+import { VisitControl } from '../../ui/visit-control';
 import { AppointmentEditor } from './appointment-editor';
 
-type View = 'Day' | 'Week' | 'Month';
+type View = 'Day' | 'Week' | 'Month' | 'Agenda' | 'History';
 const withinCalendar = (date: string) =>
   date.length === 10 && date >= '0001-01-01' && date <= '9999-12-31';
 @Component({
   selector: 'app-appointments',
-  imports: [Icon, Badge, Dialog, PatientPicker, AppointmentEditor],
+  imports: [
+    Icon,
+    Badge,
+    Dialog,
+    PatientPicker,
+    AppointmentEditor,
+    Rooms,
+    VisitList,
+    VisitTime,
+    VisitControl,
+  ],
   templateUrl: './appointments.html',
   styleUrl: './appointments.css',
 })
@@ -44,7 +58,30 @@ export class Appointments {
   readonly mode = signal<View>('Day');
   readonly previousPeriod = computed(() => this.periodDate(-1));
   readonly nextPeriod = computed(() => this.periodDate(1));
-  readonly views: View[] = ['Day', 'Week', 'Month'];
+  readonly views: View[] = ['Day', 'Agenda', 'Week', 'Month', 'History'];
+  readonly roomId = signal('');
+  readonly group = signal<'rooms' | 'dentists'>('rooms');
+  readonly managing = signal(false);
+  readonly planPreset = signal('');
+  readonly waitDentist = signal('');
+  readonly filtered = computed(() =>
+    this.store
+      .visits()
+      .filter(
+        (v) =>
+          (!this.roomId() || v.roomId === this.roomId()) &&
+          (!this.dentistId() || v.dentistId === this.dentistId()),
+      ),
+  );
+  readonly filterDentists = computed(() =>
+    this.store.role() === 'Dentist'
+      ? [this.store.profile()]
+      : this.store
+          .data()
+          .staff.filter(
+            (d) => d.role === 'Dentist' || this.store.visits().some((v) => v.dentistId === d.id),
+          ),
+  );
   readonly dentistId = signal('');
   readonly editing = signal(false);
   readonly selected = signal<Appointment | undefined>(undefined);
@@ -62,10 +99,8 @@ export class Appointments {
     this.store.role() === 'Dentist' ? [this.store.profile()] : this.store.dentists(),
   );
   private readonly visitsByDate = computed(() => {
-    const dentistId = this.dentistId();
     const byDate = new Map<string, Appointment[]>();
-    for (const visit of this.store.visits()) {
-      if (dentistId && visit.dentistId !== dentistId) continue;
+    for (const visit of this.filtered()) {
       const day = byDate.get(visit.date);
       if (day) day.push(visit);
       else byDate.set(visit.date, [visit]);
@@ -78,19 +113,38 @@ export class Appointments {
     ),
   );
   readonly outside = computed(() => this.list().filter((a) => !occupiesSlot(a.status)));
-  readonly columns = computed(() =>
-    this.dentists()
-      .filter((d) => !this.dentistId() || d.id === this.dentistId())
+  readonly columns = computed(() => {
+    const rows = this.list().filter((v) => occupiesSlot(v.status));
+    if (this.group() === 'rooms')
+      return this.store
+        .data()
+        .rooms.filter((r) =>
+          this.roomId() ? r.id === this.roomId() : r.active || rows.some((v) => v.roomId === r.id),
+        )
+        .map((r) => ({
+          id: r.id,
+          name: this.store.roomName(r.id),
+          detail: this.i18n.visits(rows.filter((v) => v.roomId === r.id).length),
+          visits: rows.filter((v) => v.roomId === r.id),
+        }));
+    return this.filterDentists()
+      .filter((d) =>
+        this.dentistId()
+          ? d.id === this.dentistId()
+          : d.active || rows.some((v) => v.dentistId === d.id),
+      )
       .map((d) => ({
-        dentist: d,
-        visits: this.list().filter((a) => a.dentistId === d.id && occupiesSlot(a.status)),
-      })),
-  );
+        id: d.id,
+        name: d.name,
+        detail: this.i18n.time(d.start) + ' – ' + this.i18n.time(d.end),
+        visits: rows.filter((v) => v.dentistId === d.id),
+      }));
+  });
   readonly startHour = computed(() =>
     Math.floor(
       Math.min(
         480,
-        ...this.columns().map((c) => minutesAt(c.dentist.start)),
+        ...this.dentists().map((c) => minutesAt(c.start)),
         ...this.list().map((a) => minutesAt(a.start)),
       ) / 60,
     ),
@@ -99,7 +153,7 @@ export class Appointments {
     Math.ceil(
       Math.max(
         1080,
-        ...this.columns().map((c) => minutesAt(c.dentist.end)),
+        ...this.dentists().map((c) => minutesAt(c.end)),
         ...this.list().map((a) => minutesAt(a.start) + a.minutes),
       ) / 60,
     ),
@@ -108,13 +162,15 @@ export class Appointments {
     Array.from({ length: this.endHour() - this.startHour() }, (_, i) => this.startHour() + i),
   );
   readonly label = computed(() =>
-    this.mode() === 'Month'
-      ? this.i18n.date(this.date(), 'month')
-      : this.mode() === 'Week'
-        ? this.i18n.date(startOfWeek(this.date())) +
-          ' – ' +
-          this.i18n.date(shiftDay(startOfWeek(this.date()), 6))
-        : this.i18n.date(this.date(), 'long'),
+    this.mode() === 'History'
+      ? this.i18n.t('Past appointments')
+      : this.mode() === 'Month'
+        ? this.i18n.date(this.date(), 'month')
+        : this.mode() === 'Week'
+          ? this.i18n.date(startOfWeek(this.date())) +
+            ' – ' +
+            this.i18n.date(shiftDay(startOfWeek(this.date()), 6))
+          : this.i18n.date(this.date(), 'long'),
   );
   readonly tiles = computed(() => {
     const isMonth = this.mode() === 'Month';
@@ -147,10 +203,15 @@ export class Appointments {
       if (date && withinCalendar(date) && dateKey(localDay(date)) === date) this.pickDay(date);
       const visitId = params.get('visit');
       const visit = visitId && this.store.visits().find((a) => a.id === visitId);
-      if (visit) this.edit(visit);
-      else if (params.has('new')) {
+      if (params.has('history')) this.mode.set('History');
+      this.waitingEntry.set(undefined);
+      if (visit) {
+        this.pickDay(visit.date);
+        this.edit(visit);
+      } else if (params.has('new')) {
         this.newVisit();
         this.patientPreset.set(params.get('patient') ?? '');
+        this.planPreset.set(params.get('plan') ?? '');
       } else this.editing.set(false);
     });
   }
@@ -171,6 +232,7 @@ export class Appointments {
   }
   newVisit(waiting?: WaitEntry): void {
     this.selected.set(undefined);
+    this.planPreset.set('');
     this.waitingEntry.set(waiting);
     this.patientPreset.set('');
     this.waitOpen.set(false);
@@ -183,16 +245,26 @@ export class Appointments {
   }
   close(): void {
     this.editing.set(false);
+    this.selected.set(undefined);
     const query = this.route.snapshot.queryParamMap;
     if (query.has('new') || query.has('visit'))
-      void this.router.navigate([], { queryParams: { date: this.date() }, replaceUrl: true });
+      void this.router.navigate([], {
+        queryParams: this.mode() === 'History' ? { history: 1 } : { date: this.date() },
+        replaceUrl: true,
+      });
   }
   booked(date: string): void {
-    this.pickDay(date);
+    if (this.mode() !== 'Agenda' || this.date() !== date) this.pickDay(date);
+    this.roomId.set('');
+    this.dentistId.set('');
     this.close();
   }
   async addWait(): Promise<void> {
     const patientId = this.waitPatient();
+    if (!this.waitDentist()) {
+      this.waitError.set('Choose a dentist.');
+      return;
+    }
     if (!patientId) {
       this.waitError.set('Select a patient.');
       return;
@@ -212,7 +284,7 @@ export class Appointments {
                 id: newId(),
                 patientId,
                 type: this.waitType(),
-                dentistId: this.store.patient(patientId)!.dentistId,
+                dentistId: this.waitDentist(),
                 date: dateKey(),
               },
             ],

@@ -30,7 +30,7 @@ Use **Appointments → New appointment** as an example of where a change belongs
 | 1. Open the form | The appointments page chooses the date, opens the editor and handles its saved or dismissed event. This interaction belongs to the scheduling feature. | [Page template](src/app/features/appointments/appointments.html) |
 | 2. Choose a patient | The shared picker searches patients visible to the active profile. Selecting a result emits its ID through `valueChange`. The editor copies that ID into its `patientId` form control. The same picker works on the insurance policy form. | [Picker](src/app/ui/patient-picker.ts) · [Booking form binding](src/app/features/appointments/appointment-editor.html) · [Policy form](src/app/features/operations/coverage.html) |
 | 3. Submit | `AppointmentEditor.save()` checks the form, builds an appointment and passes it, plus an optional waiting-list ID, to `ClinicStore.saveAppointment()`. A failed save leaves an error in the editor. | [Editor](src/app/features/appointments/appointment-editor.ts) |
-| 4. Check and save | The store checks the patient and calls `scheduleError()` with the latest visits and dentist. On success it saves the visit and removes the linked waiting entry in the same update. | [Store](src/app/core/clinic-store.ts) · [Scheduling rule](src/app/core/scheduling.ts) |
+| 4. Check and save | The store checks the patient and calls `scheduleError()` to check the current schedule for patient, dentist and room conflicts. On success it saves the visit and removes the linked waiting entry in the same update. | [Store](src/app/core/clinic-store.ts) · [Scheduling rule](src/app/core/scheduling.ts) |
 | 5. Refresh the calendar | The editor emits the saved date. The page reads the visits signal and displays the booking for that day. | [Calendar](src/app/features/appointments/appointments.ts) · [Booking tests](src/app/features/appointments/appointments.spec.ts) |
 
 If a ticket changes how patient suggestions look in every form, start in `ui/patient-picker.html`. If it changes which fields appear when booking, start in `features/appointments/appointment-editor.html`. If it changes what counts as an overlap, start in `core/scheduling.ts`.
@@ -88,7 +88,7 @@ Consider an invoice for ten units at 18 JOD each. The UI exposes three actions b
 
 | Workflow | Start at the screen | Follow the business rule |
 | --- | --- | --- |
-| Appointments and waiting list | [Booking editor](src/app/features/appointments/appointment-editor.ts) | `ClinicStore.saveAppointment()` calls [scheduleError()](src/app/core/scheduling.ts) to check dentist hours and overlaps. A successful booking also removes the linked waiting-list entry. |
+| Appointments and waiting list | [Booking editor](src/app/features/appointments/appointment-editor.ts) | `ClinicStore.saveAppointment()` calls [scheduleError()](src/app/core/scheduling.ts) to check dentist hours and prevent double-booking the patient, dentist or room. A successful booking also removes the linked waiting-list entry. |
 | Dental chart and treatment plans | [Dental chart](src/app/features/patients/dental-chart.ts) and [plan editor](src/app/features/plans/plan-editor.ts) | The chart passes the patient ID and FDI tooth number to the plan editor. [dentition.ts](src/app/core/dentition.ts) contains tooth definitions and FDI validation. |
 | Patient billing and insurance | [Billing](src/app/features/billing/billing.ts) and [insurance](src/app/features/operations/insurance.ts) | [finance.ts](src/app/core/finance.ts) calculates invoice totals, payer balances and payment limits. `ClinicStore.recordPayment()` records patient and insurer receipts. |
 | Doctor compensation | [Invoice commission form](src/app/features/billing/invoice-commission-dialog.ts), [procedure completion](src/app/features/plans/procedure-posting.ts) and [doctor accounts](src/app/features/finance/doctors.ts) | Each patient invoice has its own doctor and commission, entered as a percentage or a fixed JOD amount. Staff profiles can suggest a percentage. [Invoice commission rules](src/app/core/invoice-commission.ts) post earnings once the terms and treatment completion are confirmed. A change to posted earnings creates an adjustment. A completed 150 JOD procedure at 30% earns 45 JOD regardless of patient collections. |
@@ -101,10 +101,10 @@ Demo records, selected employee and attachments use the stores below. In API mod
 
 | Storage | Contents |
 | --- | --- |
-| Local storage, `dental-clinic-os.v1` | Versioned snapshot containing the seed date and changed clinic collections. |
+| Local storage, `dental-clinic-os.v2` | Versioned snapshot containing the seed date and changed clinic collections. |
 | Session storage, `dental-profile` | Selected demo employee for the current tab. |
 | Local storage, `dental-clinic.language` and `dental-clinic.appearance.<staff-id>` | Browser language preference and each profile's appearance. |
-| IndexedDB, `dental-clinic-files`, object store `files` | Patient files and laboratory attachment blobs. [attachments.ts](src/app/core/attachments.ts) manages the database. Laboratory records hold attachment IDs. |
+| IndexedDB, `dental-clinic-files-v2`, object store `files` | Patient files and laboratory attachment blobs. [attachments.ts](src/app/core/attachments.ts) manages the database. Laboratory records hold attachment IDs. |
 
 An existing browser keeps its seed date and overlays saved collections. When adding a collection, check both a fresh seed and an older snapshot in `readSnapshot()`. If local storage fills up, the shell displays a notice and new changes last for the current session. For a fresh demo without disturbing saved work, open the app in a separate browser profile.
 

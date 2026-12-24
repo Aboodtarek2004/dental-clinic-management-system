@@ -8,14 +8,22 @@
         <p>
           {{ i18n.t('Current status') }} · <strong>{{ i18n.label(initial.status) }}</strong>
         </p>
-        <label
-          >{{ i18n.t('New status')
-          }}<select name="status" required [(ngModel)]="status">
-            @for (s of statuses; track s) {
-              <option [value]="s">{{ i18n.label(s) }}</option>
-            }
-          </select></label
-        >
+        <div class="step-choices" role="group" [attr.aria-label]="i18n.t('New status')">
+          @for (s of statuses; track s) {
+            <button
+              type="button"
+              class="btn"
+              [class.danger]="s === 'Cancelled'"
+              [attr.aria-pressed]="status === s"
+              (click)="status = s"
+            >
+              <span>{{ i18n.label(steps[s]) }}</span><small>{{ i18n.label(s) }}</small>
+            </button>
+          }
+        </div>
+        @if (status === 'Cancelled') {
+          <p class="message error">{{ i18n.t('Cancelling closes this order.') }}</p>
+        }
         @if (status === 'Delivered to clinic') {
           <label
             >{{ i18n.t('Actual delivery date')
@@ -110,7 +118,7 @@
           editor.invalid || busy() || (action() === 'note' && !note.trim() && !pending().length)
         "
       >
-        {{ i18n.t('Save changes') }}
+        {{ action() === 'status' && status ? i18n.label(steps[status]) : i18n.t('Save changes') }}
       </button>
     </div>
   </form>

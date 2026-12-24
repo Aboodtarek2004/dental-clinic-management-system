@@ -12,14 +12,47 @@ export interface Staff {
   start: string;
   end: string;
 }
+export enum AllergyType {
+  Drug = 1,
+  Food = 2,
+  Material = 3,
+  Environmental = 4,
+  Other = 5,
+}
+export enum AllergySeverity {
+  Unknown = 0,
+  Mild = 1,
+  Moderate = 2,
+  Severe = 3,
+}
+export enum AllergyStatus {
+  Unknown = 0,
+  Active = 1,
+  Inactive = 2,
+  Resolved = 3,
+}
+export interface Allergy {
+  id: string;
+  allergen: string;
+  type: AllergyType;
+  severity: AllergySeverity;
+  status: AllergyStatus;
+  reaction: string;
+  updatedAt: string;
+  author: string;
+}
+export interface Room {
+  id: string;
+  name: string;
+  active: boolean;
+}
 export interface Patient {
   id: string;
   name: string;
   phone: string;
   email: string;
   birthDate: string;
-  dentistId: string;
-  allergies: string;
+  allergies: Allergy[];
   medications: string;
   history: string;
   registered: string;
@@ -27,12 +60,20 @@ export interface Patient {
 export const appointmentStatuses = [
   'Pending',
   'Confirmed',
+  'With dentist',
   'Completed',
   'Cancelled',
   'No-Show',
 ] as const;
 export type AppointmentStatus = (typeof appointmentStatuses)[number];
 export interface Appointment {
+  roomId: string;
+  planId?: string;
+  procedureId?: string;
+  actualStart?: string;
+  actualEnd?: string;
+  startedBy?: string;
+  endedBy?: string;
   id: string;
   patientId: string;
   dentistId: string;
@@ -80,11 +121,13 @@ export interface Procedure {
 export interface PlanSession {
   id: string;
   labOrderId?: string;
+  appointmentId?: string;
   at: string;
   note: string;
   author: string;
 }
 export interface Plan {
+  expectedSessions?: number;
   id: string;
   patientId: string;
   dentistId: string;
@@ -109,6 +152,7 @@ export interface InvoiceCommission {
   fixed?: { amount: number; shares: Record<string, number> };
 }
 export interface Invoice {
+  policyId?: string;
   doctorCommission?: InvoiceCommission;
   requestId?: string;
   id: string;
@@ -131,6 +175,7 @@ export const claimStatuses = [
 ] as const;
 export type ClaimStatus = (typeof claimStatuses)[number];
 export interface Claim {
+  policyId?: string;
   id: string;
   invoiceId: string;
   provider: string;
@@ -179,6 +224,7 @@ export interface StockItem {
   movements: StockMovement[];
 }
 export interface ClinicData extends Accounts {
+  rooms: Room[];
   removed?: { patients?: Patient[]; invoices?: Invoice[]; labOrders?: LabOrder[] };
   laboratories: Laboratory[];
   labOrders: LabOrder[];

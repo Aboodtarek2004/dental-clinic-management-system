@@ -1,10 +1,10 @@
-# Dental Clinic OS
+# Dental Clinic OS V2
 
 Dental Clinic OS is an English and Arabic Angular 22 app for a single dental practice. Follow a patient from booking through charting, treatment planning and payment. The same workspace tracks lab orders, stock, supplier invoices and doctor compensation.
 
 **The demo runs locally with fictional records.** You can try every role without a server account or database. Use fictional names and files only. Anyone with access to the same browser profile can switch demo roles and view saved data.
 
-API mode requires a separately hosted ASP.NET Core service and database. This repository includes the frontend, its HTTP clients and the [API contract](docs/backend-integration.md).
+Use the browser demo for V2. It saves records and attachments separately from V1. The optional [API client](docs/backend-integration.md) requires a separately hosted ASP.NET Core service and additional integration for rooms and session timing.
 
 [Try a visit](#try-one-complete-visit) · [Documentation](#documentation) · [Troubleshooting](#troubleshooting-a-first-run) · [License](#license)
 
@@ -32,19 +32,27 @@ Run these commands in `frontend/` after `npm ci`. Stop the running development s
 
 For API mode, start the backend and sign in to a test employee session on the same origin. Angular first requests `GET /api/me` and then loads the [required lists](docs/backend-integration.md#startup-requests). The development proxy forwards `/api/**` to `http://localhost:5080`. Change the target in [proxy.api.json](frontend/proxy.api.json) if your API listens elsewhere. Switching modes leaves demo edits in the browser.
 
-![Dental Clinic OS dashboard](design-previews/blue/clinic-overview-live.jpg)
+![Dental Clinic OS dashboard in V1](design-previews/blue/clinic-overview-live.jpg)
+
+## Explore V2
+
+- Open **Maya Haddad** (`P-1042`) to see a severe allergy and two insurance policies. When billing, select one policy valid on the invoice date.
+- In **Appointments**, group visits by room or dentist. **Find first available time and room** checks the selected day for a slot that fits the patient, dentist and room.
+- Choose **Patient in** on a pending or confirmed visit today, then **Patient out** when treatment ends. **History** compares scheduled and recorded times. The sample data includes past visits.
+- In **Treatment plans**, open `PL-0103` and select **Schedule session**. Choose a specific procedure or a general session. A procedure can cover the whole mouth without a tooth number.
+- In **Laboratories**, use the order's next action or open its history to see the available stages.
 
 ## Try one complete visit
 
 Stay signed in as **Salma Ali** for this example. Note the amount in **Daily collections** for today before you begin.
 
-1. On the dashboard, choose **Add patient**. Enter a fictional name and phone number, assign a dentist and save. On the new patient record, select **Book visit** and choose an available time.
+1. On the dashboard, choose **Add patient**. Enter a fictional name and phone number and save. On the new patient record, select **Book visit** and choose a dentist, room and available time.
 2. Open **Dental chart** in the sidebar and find the patient. Select tooth **16**, use **Add finding** and save. Choose **Plan procedure**. The plan should already show the same patient and tooth.
 3. Give the plan a title, enter one procedure priced at **100 JOD** and save. Choose **Create invoice**, leave the discount and insurer share at zero, and confirm the treating doctor and commission.
 4. On the invoice, select **Record payment** and save a patient payment of **30 JOD**. The outstanding patient balance should be **70 JOD**. Today's **Daily collections** should increase by **30 JOD**.
 5. Reload the page and reopen the invoice to check that the payment persisted. To split the remaining balance with an insurer, continue with the [insured invoice example](docs/data-and-workflows.md#follow-an-insured-invoice).
 
-See the [calendar](design-previews/blue/appointment-calendar-live.jpg), [dental chart](design-previews/blue/patient-chart-live.jpg) and [invoice](design-previews/blue/invoice-live.jpg) screenshots.
+See the V1 [calendar](design-previews/blue/appointment-calendar-live.jpg), [dental chart](design-previews/blue/patient-chart-live.jpg) and [invoice](design-previews/blue/invoice-live.jpg) screenshots.
 
 ## Demo workspaces
 

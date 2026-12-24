@@ -5,7 +5,12 @@ import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { subtotal } from '../../core/finance';
-import { newId } from '../../core/date';
+import { VisitTime } from '../../ui/visit-time';
+import { VisitControl } from '../../ui/visit-control';
+import { AllergyAlert } from '../../ui/allergy-alert';
+import { procedureRef } from '../../core/accounts';
+import { Plan } from '../../core/models';
+import { newId, timestampDate } from '../../core/date';
 import { PlanStatus, planStatuses } from '../../core/models';
 import { Icon } from '../../ui/icon';
 import { Badge } from '../../ui/badge';
@@ -16,7 +21,18 @@ import { ProcedurePosting } from './procedure-posting';
 import { procedureStatus } from '../../core/doctor-accounting';
 @Component({
   selector: 'app-plans',
-  imports: [FormsModule, RouterLink, Icon, Badge, Dialog, PlanEditor, ProcedurePosting],
+  imports: [
+    FormsModule,
+    RouterLink,
+    Icon,
+    Badge,
+    Dialog,
+    PlanEditor,
+    ProcedurePosting,
+    VisitTime,
+    VisitControl,
+    AllergyAlert,
+  ],
   templateUrl: './plans.html',
 })
 export class Plans {
@@ -32,7 +48,32 @@ export class Plans {
   readonly selected = signal(this.params.get('plan') ?? '');
   readonly preset = this.params.get('patient') ?? '';
   readonly tooth = this.params.get('tooth') ? Number(this.params.get('tooth')) : null;
+  readonly dateOf = timestampDate;
   readonly note = signal('');
+  readonly noteDate = signal(this.store.today());
+  readonly writing = signal(false);
+  readonly procedureNames = computed(() => {
+    const p = this.plan();
+    return new Map(p?.procedures.map((row, i) => [row.id ?? procedureRef(p.id, i), row.label]));
+  });
+  readonly booked = computed(() =>
+    this.store
+      .visits()
+      .filter((v) => v.planId === this.selected())
+      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)),
+  );
+  readonly records = computed(() => this.plan()?.sessions.filter((s) => !s.appointmentId) ?? []);
+  readonly visitNotes = computed(
+    () =>
+      new Map(
+        (this.plan()?.sessions ?? [])
+          .filter((s) => s.appointmentId)
+          .map((s) => [s.appointmentId, s.note]),
+      ),
+  );
+  count(plan: Plan) {
+    return plan.sessions.filter((s) => !s.labOrderId).length;
+  }
   readonly error = signal('');
   readonly statuses = planStatuses;
   readonly procedureStatus = procedureStatus;
@@ -58,6 +99,8 @@ export class Plans {
   );
   open(id: string): void {
     this.selected.set(id);
+    this.writing.set(false);
+    this.noteDate.set(this.store.today());
     this.note.set('');
     this.error.set('');
   }
@@ -65,6 +108,10 @@ export class Plans {
     this.posting.set({ next: status });
   }
   async addSession(): Promise<void> {
+    if (!this.noteDate() || this.noteDate() > this.store.today()) {
+      this.error.set('Choose today or an earlier date.');
+      return;
+    }
     if (!this.note().trim()) {
       this.error.set('Enter a session note.');
       return;
@@ -82,7 +129,10 @@ export class Plans {
                   sessions: [
                     {
                       id: newId(),
-                      at: new Date().toISOString(),
+                      at:
+                        this.noteDate() === this.store.today()
+                          ? new Date().toISOString()
+                          : this.noteDate(),
                       note: this.note().trim(),
                       author: this.store.profile().name,
                     },
@@ -99,6 +149,7 @@ export class Plans {
       );
       this.note.set('');
       this.error.set('');
+      this.writing.set(false);
       this.feedback.show('Session recorded.');
     } catch (e) {
       this.error.set(errorText(e));

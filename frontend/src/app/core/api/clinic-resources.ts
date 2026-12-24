@@ -17,6 +17,7 @@ import { roles, type ClinicData } from '../models';
 
 export function emptyClinic(): ClinicData {
   return {
+    rooms: [],
     patients: [],
     staff: [],
     appointments: [],

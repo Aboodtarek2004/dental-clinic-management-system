@@ -1,3 +1,4 @@
+import { timings } from './visit-timing';
 import type { ReportSection } from './account-reports';
 import { sumAmount } from './accounts';
 import { balances } from './finance';
@@ -65,6 +66,20 @@ export function clinicActivityReport(
 
   const sections: ReportSection[] = [
     ...visitSections(visits, staffName, language),
+    {
+      title: 'Session timing',
+      columns: ['Visit type', 'Timed visits', 'Booked (min)', 'Actual (min)', 'Start offset (min)'],
+      rows: [...new Set(visits.filter((v) => v.actualEnd).map((v) => v.type))].map((type) => {
+        const stats = timings(visits.filter((v) => v.type === type));
+        return [
+          language.label(type),
+          stats.count,
+          stats.planned,
+          stats.duration,
+          stats.startOffset,
+        ];
+      }),
+    },
     {
       title: 'Payments received',
       columns: ['Payer', 'Receipts', 'Received (JOD)'],

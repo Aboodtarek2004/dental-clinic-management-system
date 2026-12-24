@@ -20,11 +20,7 @@
       >
     </div>
   </header>
-  @if (store.clinical() && p.allergies) {
-    <p class="message" style="background: #fff0d3; color: #754302; margin-bottom: 14px">
-      <strong>{{ i18n.t('Allergy') }}</strong> · {{ p.allergies }}
-    </p>
-  }
+  <ui-allergy-alert [patientId]="p.id" />
   <div class="tabs" [attr.aria-label]="i18n.t('Patient sections')">
     @for (t of tabs(); track t) {
       <button class="tab-button" [attr.aria-pressed]="tab() === t" (click)="selectTab(t)">
@@ -32,7 +28,33 @@
       </button>
     }
   </div>
-  @if (tab() === 'Dental chart' && store.clinical()) {
+  @if (tab() === 'Allergies' && store.clinical()) {
+    <patient-allergies [patientId]="p.id" [entries]="p.allergies" />
+  } @else if (tab() === 'Insurance' && store.intake()) {
+    <insurance-coverage view="Policies" [patientId]="p.id" />
+  } @else if (tab() === 'Appointments') {
+    <section class="panel pad">
+      <h2>{{ i18n.t('Appointments') }}</h2>
+      <ul class="note-list">
+        @for (v of visits(); track v.id) {
+          <li class="inline">
+            <div>
+              <a
+                class="row-link"
+                routerLink="/appointments"
+                [queryParams]="{ date: v.date, visit: v.id }"
+                >{{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> ·
+                {{ i18n.label(v.type) }}</a
+              ><small>{{ store.staffName(v.dentistId) }} · {{ store.roomName(v.roomId) }}</small>
+            </div>
+            <ui-visit-time [visit]="v" /><ui-badge class="push" [value]="v.status" />
+          </li>
+        } @empty {
+          <li class="empty">{{ i18n.t('No visits or clinical entries recorded yet.') }}</li>
+        }
+      </ul>
+    </section>
+  } @else if (tab() === 'Dental chart' && store.clinical()) {
     @defer (on immediate) {
       <dental-chart [patientId]="p.id" />
     } @loading (after 150ms) {
@@ -114,10 +136,7 @@
               <dt>{{ i18n.t('Date of birth') }}</dt>
               <dd>{{ p.birthDate ? i18n.date(p.birthDate) : i18n.t('Unrecorded') }}</dd>
             </div>
-            <div>
-              <dt>{{ i18n.t('Dentist') }}</dt>
-              <dd>{{ store.staffName(p.dentistId) }}</dd>
-            </div>
+
             <div>
               <dt>{{ i18n.t('Registered') }}</dt>
               <dd>{{ i18n.date(p.registered) }}</dd>
@@ -130,7 +149,13 @@
             <dl class="facts">
               <div>
                 <dt>{{ i18n.t('Allergies') }}</dt>
-                <dd>{{ p.allergies || i18n.t('None recorded') }}</dd>
+                <dd>
+                  <button class="row-link" (click)="selectTab('Allergies')">
+                    {{
+                      p.allergies.length ? i18n.number(p.allergies.length) : i18n.t('Add allergy')
+                    }}
+                  </button>
+                </dd>
               </div>
               <div>
                 <dt>{{ i18n.t('Medications') }}</dt>

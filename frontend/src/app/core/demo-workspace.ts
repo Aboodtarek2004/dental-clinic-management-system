@@ -3,7 +3,7 @@ import { dateKey } from './date';
 import type { ClinicData } from './models';
 import { createDemo } from './seed';
 
-const storageKey = 'dental-clinic-os.v1';
+const storageKey = 'dental-clinic-os.v2';
 interface Snapshot {
   version?: number;
   anchor: string;

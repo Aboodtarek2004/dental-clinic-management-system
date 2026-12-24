@@ -86,15 +86,13 @@ export class StaffPage {
           if (id === this.store.profile().id && (!v.active || v.role !== this.store.role()))
             throw new Error('Keep the current administrator profile active.');
           const assigned =
-            s.patients.some((p) => p.dentistId === id) || s.plans.some((p) => p.dentistId === id);
+            s.waiting.some((w) => w.dentistId === id) || s.plans.some((p) => p.dentistId === id);
           if (assigned && v.role !== 'Dentist')
-            throw new Error(
-              'Reassign this dentist’s patients and plans before changing their role.',
-            );
+            throw new Error('Reassign waiting visits and plans before changing this role.');
           const blocked = s.appointments.some(
             (a) =>
               a.dentistId === id &&
-              a.date >= this.store.today() &&
+              (a.date >= this.store.today() || a.status === 'With dentist') &&
               occupiesSlot(a.status) &&
               a.status !== 'Completed' &&
               (!v.active ||

@@ -11,19 +11,41 @@
         <thead>
           <tr>
             <th>{{ i18n.t('Membership') }}</th>
-            <th>{{ i18n.t('Patient') }}</th>
+            @if (!patientId()) {
+              <th>{{ i18n.t('Patient') }}</th>
+            }
+            <th>{{ i18n.t('Status') }}</th>
             <th>{{ i18n.t('Provider') }}</th>
             <th>{{ i18n.t('Coverage dates') }}</th>
             <th class="amount">{{ i18n.t('Coverage / limit') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (p of store.data().policies; track p.id) {
+          @for (p of policies(); track p.id) {
             <tr>
               <td>
                 <button class="row-link" (click)="openPolicy(p)">{{ p.member }}</button>
               </td>
-              <td>{{ store.patientName(p.patientId) }}</td>
+              @if (!patientId()) {
+                <td>{{ store.patientName(p.patientId) }}</td>
+              }
+              <td>
+                <span
+                  class="badge"
+                  [attr.data-tone]="
+                    p.end < store.today() ? 'rose' : p.start > store.today() ? 'amber' : 'blue'
+                  "
+                  >{{
+                    i18n.label(
+                      p.end < store.today()
+                        ? 'Expired'
+                        : p.start > store.today()
+                          ? 'Upcoming'
+                          : 'Active'
+                    )
+                  }}</span
+                >
+              </td>
               <td>{{ providerMap().get(p.providerId) }}</td>
               <td>{{ i18n.date(p.start) }} – {{ i18n.date(p.end) }}</td>
               <td class="amount">
@@ -86,10 +108,14 @@
   >
     @if (view() === 'Policies') {
       <form [formGroup]="policyForm" (ngSubmit)="savePolicy()">
-        <ui-patient-picker
-          [value]="policyForm.controls.patientId.value"
-          (valueChange)="policyForm.controls.patientId.setValue($event)"
-        />
+        @if (patientId() || selected()) {
+          <strong>{{ store.patientName(policyForm.controls.patientId.value) }}</strong>
+        } @else {
+          <ui-patient-picker
+            [value]="policyForm.controls.patientId.value"
+            (valueChange)="policyForm.controls.patientId.setValue($event)"
+          />
+        }
         <label
           >{{ i18n.t('Provider')
           }}<select formControlName="providerId">

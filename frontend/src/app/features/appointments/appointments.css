@@ -16,7 +16,7 @@
 }
 .day-grid {
   display: grid;
-  grid-template-columns: 64px repeat(var(--columns), minmax(165px, 1fr));
+  grid-template-columns: 64px repeat(var(--columns), minmax(225px, 1fr));
 }
 .cal-head {
   padding: 12px 9px;
@@ -81,6 +81,34 @@
   background: #fff0ce;
   border-color: #b57b20;
   color: #6b4510;
+}
+.live-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.live-strip article {
+  border-radius: 14px;
+  padding: 14px 18px;
+  background: #edfaf6;
+  border: 1px solid #abdfcd;
+}
+.live-strip small {
+  display: block;
+}
+.group-controls {
+  margin-bottom: 12px;
+}
+.event.running {
+  background: #0a6e61;
+  border-color: #0d5046;
+  color: white;
+}
+.event.finished {
+  background: #e8eeef;
+  border-color: #7b9196;
+  color: #364e51;
 }
 .event.compact small {
   display: none;
@@ -172,6 +200,9 @@
   }
   .day-panel,
   .outside {
+    display: none;
+  }
+  .group-controls {
     display: none;
   }
   .mobile-agenda {

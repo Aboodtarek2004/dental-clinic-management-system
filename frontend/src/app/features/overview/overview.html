@@ -77,15 +77,28 @@
                     }}</span
                     ><bdi>{{ store.patientName(v.patientId) }}</bdi></a
                   >
+                  <ui-allergy-alert [compact]="true" [patientId]="v.patientId" />
                   <small class="visit-context"
-                    >{{ i18n.label(v.type) }} · <bdi>{{ store.staffName(v.dentistId) }}</bdi></small
+                    >{{ i18n.label(v.type) }} · <bdi>{{ store.staffName(v.dentistId) }}</bdi> ·
+                    {{ store.roomName(v.roomId) }}</small
                   >
                 </td>
-                <td class="visit-detail">{{ i18n.label(v.type) }}</td>
+                <td class="visit-detail">
+                  {{ i18n.label(v.type) }}<small>{{ store.roomName(v.roomId) }}</small>
+                </td>
                 <td class="visit-detail">
                   <bdi>{{ store.staffName(v.dentistId) }}</bdi>
                 </td>
-                <td><ui-badge [value]="v.status" /></td>
+                <td>
+                  <div class="visit-actions">
+                    @if (v.actualStart) {
+                      <ui-visit-time [visit]="v" />
+                    } @else {
+                      <ui-badge [value]="v.status" />
+                    }
+                    <ui-visit-control [visit]="v" />
+                  </div>
+                </td>
               </tr>
             } @empty {
               <tr>
@@ -96,6 +109,9 @@
         </table>
       </div>
       <footer>
+        <a routerLink="/appointments" [queryParams]="{ history: 1 }">{{
+          i18n.t('Past appointments')
+        }}</a>
         <span>{{
           i18n.t('Showing {shown} of {total} appointments', {
             shown: i18n.number(visibleVisits().length),

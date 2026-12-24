@@ -1,0 +1,113 @@
+<div class="filters">
+  <div class="searchbox">
+    <ui-icon name="search" /><input
+      type="search"
+      [attr.aria-label]="i18n.t('Search patients')"
+      [placeholder]="i18n.t('Name, patient ID or phone')"
+      [(ngModel)]="query"
+    />
+  </div>
+  <select [(ngModel)]="type" [attr.aria-label]="i18n.t('Visit type')">
+    <option value="">{{ i18n.t('All visit types') }}</option>
+    @for (t of types; track t) {
+      <option [value]="t">{{ i18n.label(t) }}</option>
+    }
+  </select>
+  <select [(ngModel)]="status" [attr.aria-label]="i18n.t('Status')">
+    <option value="">{{ i18n.t('All statuses') }}</option>
+    @for (s of statuses; track s) {
+      <option [value]="s">{{ i18n.label(s) }}</option>
+    }
+  </select>
+  @if (past()) {
+    <label
+      >{{ i18n.t('From') }} <input type="date" [(ngModel)]="from" [max]="to() || store.today()"
+    /></label>
+    <label
+      >{{ i18n.t('To') }} <input type="date" [(ngModel)]="to" [min]="from()" [max]="store.today()"
+    /></label>
+  }
+  @if (query() || type() || status() || from() || to()) {
+    <button class="row-link" (click)="clear()">{{ i18n.t('Clear filters') }}</button>
+  }
+</div>
+@if (past() && stats().count) {
+  <div class="insights">
+    <div>
+      <small>{{ i18n.t('Timed visits') }}</small><b>{{ i18n.number(stats().count) }}</b>
+    </div>
+    <div>
+      <small>{{ i18n.t('Average booked duration') }}</small><b>{{
+        i18n.t('{count} minutes', { count: i18n.number(stats().planned) })
+      }}</b>
+    </div>
+    <div>
+      <small>{{ i18n.t('Average actual duration') }}</small><b>{{
+        i18n.t('{count} minutes', { count: i18n.number(stats().duration) })
+      }}</b>
+    </div>
+    <div>
+      <small>{{ i18n.t('Average start vs. schedule') }}</small><b>{{
+        i18n.t('{count} minutes', { count: i18n.number(stats().startOffset) })
+      }}</b>
+    </div>
+  </div>
+}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ i18n.t(past() ? 'Past appointments' : 'Day schedule') }}</h2>
+    <small>{{ i18n.visits(matches().length) }}</small>
+  </div>
+  @for (v of matches().slice(0, limit()); track v.id) {
+    <article>
+      <button class="row-link" (click)="edit.emit(v)">
+        <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi><small>{{
+          past() ? i18n.date(v.date) : i18n.t('{count} minutes', { count: i18n.number(v.minutes) })
+        }}</small>
+      </button>
+      <div>
+        <a class="row-link" [routerLink]="['/patients', v.patientId]">{{
+          store.patientName(v.patientId)
+        }}</a>
+        @if (!past()) {
+          <ui-allergy-alert [compact]="true" [patientId]="v.patientId" />
+        }
+        <small
+          >{{ i18n.label(v.type) }}
+          @if (v.planId) {
+            · <bdi>{{ v.planId }}</bdi>
+          }
+        </small>
+      </div>
+      <div>
+        <bdi>{{ store.staffName(v.dentistId) }}</bdi><small>{{ store.roomName(v.roomId) }}</small>
+      </div>
+      <div>
+        <ui-badge [value]="v.status" />
+        @if (past()) {
+          <small>{{ i18n.t('{count} minutes', { count: i18n.number(v.minutes) }) }}</small>
+        }
+      </div>
+      <div class="session">
+        <ui-visit-time [visit]="v" />
+        @if (!past()) {
+          <ui-visit-control [visit]="v" />
+        }
+      </div>
+      <button
+        class="icon-button"
+        [attr.aria-label]="i18n.t('Appointment details') + ' · ' + store.patientName(v.patientId)"
+        (click)="edit.emit(v)"
+      >
+        <ui-icon name="chevron-right" />
+      </button>
+    </article>
+  } @empty {
+    <p class="empty">{{ i18n.t('No matching appointments.') }}</p>
+  }
+  @if (matches().length > limit()) {
+    <div class="pad">
+      <button class="btn" (click)="limit.set(limit() + 40)">{{ i18n.t('Show more') }}</button>
+    </div>
+  }
+</section>

@@ -29,9 +29,8 @@ const patient: Patient = {
   name: 'Test',
   phone: '',
   email: '',
-  dentistId: '',
   birthDate: '',
-  allergies: '',
+  allergies: [],
   medications: '',
   history: '',
   registered: '2026-01-01',
@@ -46,7 +45,7 @@ describe('connected clinic workspace', () => {
   // Resume the callbacks scheduled by the HTTP promise and the serialized save queue.
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   beforeEach(() => {
-    localStorage.setItem('dental-clinic-os.v1', 'demo-sentinel');
+    localStorage.setItem('dental-clinic-os.v2', 'demo-sentinel');
     sessionStorage.setItem('dental-profile', 'salma');
     TestBed.configureTestingModule({
       providers: [
@@ -61,8 +60,8 @@ describe('connected clinic workspace', () => {
   });
   afterEach(() => {
     http.verify();
-    expect(localStorage.getItem('dental-clinic-os.v1')).toBe('demo-sentinel');
-    localStorage.removeItem('dental-clinic-os.v1');
+    expect(localStorage.getItem('dental-clinic-os.v2')).toBe('demo-sentinel');
+    localStorage.removeItem('dental-clinic-os.v2');
     sessionStorage.removeItem('dental-profile');
   });
   async function load(staff: Staff[] = [person], collections: Record<string, object[]> = {}) {
@@ -273,6 +272,7 @@ describe('connected clinic workspace', () => {
         id: 'v1',
         patientId: 'p1',
         dentistId: 'd1',
+        roomId: 'R1',
         date: '2026-01-02',
         start: '09:00',
         minutes: 30,

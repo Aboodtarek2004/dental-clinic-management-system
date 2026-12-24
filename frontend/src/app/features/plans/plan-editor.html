@@ -11,6 +11,7 @@
       ><label
         >{{ i18n.t('Responsible dentist')
         }}<select formControlName="dentistId">
+          <option value="">{{ i18n.t('Choose a dentist.') }}</option>
           @for (d of store.dentists(); track d.id) {
             @if (store.role() !== 'Dentist' || d.id === store.profile().id) {
               <option [value]="d.id">{{ d.name }}</option>
@@ -18,6 +19,16 @@
           }
         </select></label
       >
+      <label
+        >{{ i18n.t('Expected sessions')
+        }}<input
+          type="number"
+          dir="ltr"
+          min="1"
+          max="999"
+          step="1"
+          formControlName="expectedSessions"
+      /></label>
     </div>
     <procedure-editor [(items)]="items" />
     <div class="ledger-line">

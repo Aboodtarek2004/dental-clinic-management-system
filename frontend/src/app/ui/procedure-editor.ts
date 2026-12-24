@@ -27,12 +27,13 @@ export function validRows(items: readonly Procedure[]): boolean {
   imports: [FormsModule, Icon],
   templateUrl: './procedure-editor.html',
   styles:
-    '.procedure-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(63px,.6fr) minmax(75px,.7fr) auto;gap:8px;align-items:end}.procedure-row input{width:100%;min-width:0}.procedure-row label{font-size:.82rem;display:grid;gap:4px}@media(max-width:510px){.procedure-row{grid-template-columns:1fr 1fr auto}.procedure-row label:first-child{grid-column:1/-1}}',
+    '.procedure-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,.9fr) minmax(75px,.7fr) auto;gap:8px;align-items:end}.procedure-row input{width:100%;min-width:0}.procedure-row label{font-size:.82rem;display:grid;gap:4px}@media(max-width:510px){.procedure-row{grid-template-columns:1fr 1fr auto}.procedure-row label:first-child{grid-column:1/-1}}',
 })
 export class ProcedureEditor {
   readonly i18n = inject(LanguageService);
   readonly items = model.required<Procedure[]>();
   readonly fils = toFils;
+  readonly general = ['Cleaning', 'Orthodontics', 'Checkup', 'Consultation'];
   add(): void {
     this.items.update((items) => [...items, blankProcedure()]);
   }

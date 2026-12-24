@@ -1,4 +1,5 @@
 import { Claim, ClinicData, Invoice, Payment, Procedure } from './models';
+import { verifyPolicy } from './policies';
 import { isFdiTooth } from './dentition';
 export const toFils = (amount: number): number => Math.round(amount * 1000);
 export const subtotal = (items: readonly Procedure[]): number =>
@@ -9,6 +10,7 @@ export const netInvoiceTotal = (invoice: Invoice): number =>
 export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: Invoice): void {
   if (!s.patients.some((p) => p.id === draft.patientId))
     throw new Error('Select a registered patient.');
+  verifyPolicy(s, draft, original);
   if (draft.planId && s.invoices.some((i) => i.id !== original?.id && i.planId === draft.planId))
     throw new Error('This treatment plan already has an invoice.');
   if (

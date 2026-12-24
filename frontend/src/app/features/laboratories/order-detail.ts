@@ -3,7 +3,14 @@ import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
 import { pad, timestampDate } from '../../core/date';
 import { LanguageService } from '../../core/i18n/language';
-import { labDeadline, labPaid, nextLabStatuses, openLabOrder } from '../../core/laboratory';
+import {
+  labDeadline,
+  labPaid,
+  nextLabStatuses,
+  openLabOrder,
+  labStages,
+  labActionLabels,
+} from '../../core/laboratory';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
 import { LabFiles } from './lab-files';
@@ -69,6 +76,8 @@ export class LabOrderDetail {
   readonly paid = labPaid;
   readonly deadline = labDeadline;
   readonly nextStatuses = nextLabStatuses;
+  readonly stages = labStages;
+  readonly labels = labActionLabels;
   readonly open = openLabOrder;
   readonly day = timestampDate;
   print(): void {

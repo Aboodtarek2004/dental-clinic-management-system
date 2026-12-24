@@ -1,35 +1,45 @@
+import { v2Arabic } from './v2-ar';
 import { laboratoryArabic } from './laboratory-ar';
 import { accountArabic } from './accounts-ar';
 
 export const arabic = {
   'Try again': 'حاول مرة أخرى',
-  'Reload the workspace to check the latest records before saving.': 'أعد تحميل مساحة العمل لمراجعة آخر التغييرات قبل الحفظ.',
-  'Sign in to the clinic and reload the workspace.': 'سجّل الدخول إلى نظام العيادة ثم أعد تحميل مساحة العمل.',
+  'Reload the workspace to check the latest records before saving.':
+    'أعد تحميل مساحة العمل لمراجعة آخر التغييرات قبل الحفظ.',
+  'Sign in to the clinic and reload the workspace.':
+    'سجّل الدخول إلى نظام العيادة ثم أعد تحميل مساحة العمل.',
   'Could not reach the clinic server.': 'تعذّر الاتصال بخادم العيادة.',
   'The clinic server could not complete the request.': 'تعذّر على خادم العيادة إكمال الطلب.',
   'The server returned an invalid file ID.': 'أعاد الخادم معرّف ملف غير صالح.',
   ...accountArabic,
   ...laboratoryArabic,
-  'This section could not be loaded. Reload the page to try again.': 'تعذّر تحميل هذا القسم. أعد تحميل الصفحة للمحاولة مرة أخرى.',
-  'Enter either a percentage or a JOD amount. The other field updates automatically.': 'أدخل النسبة أو المبلغ بالدينار، وسيُحسب الحقل الآخر تلقائياً.',
-  'The patient and plan must match the recorded payments or claim.': 'يجب إبقاء المريض وخطة العلاج المرتبطين بالدفعات أو المطالبة المسجّلة.',
-  'Finance access is required to remove an order with a laboratory cost.': 'يتطلب حذف طلب عليه تكلفة مختبر صلاحية مالية.',
+  'This section could not be loaded. Reload the page to try again.':
+    'تعذّر تحميل هذا القسم. أعد تحميل الصفحة للمحاولة مرة أخرى.',
+  'Enter either a percentage or a JOD amount. The other field updates automatically.':
+    'أدخل النسبة أو المبلغ بالدينار، وسيُحسب الحقل الآخر تلقائياً.',
+  'The patient and plan must match the recorded payments or claim.':
+    'يجب إبقاء المريض وخطة العلاج المرتبطين بالدفعات أو المطالبة المسجّلة.',
+  'Finance access is required to remove an order with a laboratory cost.':
+    'يتطلب حذف طلب عليه تكلفة مختبر صلاحية مالية.',
   'Deletion unavailable': 'تعذّر حذف السجل',
   'Delete patient': 'حذف المريض',
   'Delete invoice': 'حذف الفاتورة',
   'Delete draft order': 'حذف مسودة الطلب',
   'Deleted records': 'السجلات المحذوفة',
-  'Restore': 'استعادة',
+  Restore: 'استعادة',
   'Record restored.': 'تمت استعادة السجل.',
   'Restore the patient first.': 'استعد ملف المريض أولاً.',
   'The original treatment plan is unavailable.': 'خطة العلاج الأصلية غير متاحة.',
-  'The treatment changed. Create an invoice to review the current earnings.': 'تغيّر العلاج بعد الحذف. أنشئ فاتورة لمراجعة الأتعاب الحالية.',
+  'The treatment changed. Create an invoice to review the current earnings.':
+    'تغيّر العلاج بعد الحذف. أنشئ فاتورة لمراجعة الأتعاب الحالية.',
   'Edit invoice': 'تعديل الفاتورة',
   'Invoice updated.': 'تم تعديل الفاتورة.',
   'Invoice corrected': 'تصحيح الفاتورة',
   'Doctor share (JOD)': 'حصة الطبيب (د.أ)',
-  'The fixed amount is split across billed services. Each share is earned when the service is completed.': 'يوزّع المبلغ الثابت على خدمات الفاتورة، ويستحق الطبيب حصة كل خدمة عند إتمامها.',
-  'Enter a commission amount within the value of the billed services.': 'أدخل مبلغ أتعاب بين صفر وقيمة الخدمات المحتسبة في الفاتورة.',
+  'The fixed amount is split across billed services. Each share is earned when the service is completed.':
+    'يوزّع المبلغ الثابت على خدمات الفاتورة، ويستحق الطبيب حصة كل خدمة عند إتمامها.',
+  'Enter a commission amount within the value of the billed services.':
+    'أدخل مبلغ أتعاب بين صفر وقيمة الخدمات المحتسبة في الفاتورة.',
   'Delete record': 'حذف السجل',
   'Confirm deletion': 'تأكيد الحذف',
   'Remove this record from the clinic workspace?': 'هل تريد حذف هذا السجل من سجلات العيادة النشطة؟',
@@ -37,13 +47,17 @@ export const arabic = {
   'This invoice has recorded payments.': 'توجد دفعات مسجّلة على هذه الفاتورة.',
   'This invoice has an insurance claim.': 'توجد مطالبة تأمين مرتبطة بهذه الفاتورة.',
   'This invoice has posted doctor earnings.': 'توجد أتعاب طبيب مُرحّلة مرتبطة بهذه الفاتورة.',
-  'Invoice items are locked. You can still adjust insurance coverage.': 'بنود الفاتورة مقفلة. يمكنك تعديل حصة التأمين ضمن حدود الدفعات والمطالبة.',
-  'This patient has linked records. Edit the patient details instead.': 'لا يمكن حذف المريض لوجود سجلات مرتبطة بملفه. يمكنك تعديل بياناته.',
-  'Only unpaid draft orders can be deleted. Use the order status to cancel an active order.': 'يمكن حذف المسودات التي لا تتضمن دفعات. لإلغاء طلب نشط استخدم تحديث حالة الطلب.',
+  'Invoice items are locked. You can still adjust insurance coverage.':
+    'بنود الفاتورة مقفلة. يمكنك تعديل حصة التأمين ضمن حدود الدفعات والمطالبة.',
+  'This patient has linked records. Edit the patient details instead.':
+    'لا يمكن حذف المريض لوجود سجلات مرتبطة بملفه. يمكنك تعديل بياناته.',
+  'Only unpaid draft orders can be deleted. Use the order status to cancel an active order.':
+    'يمكن حذف المسودات التي لا تتضمن دفعات. لإلغاء طلب نشط استخدم تحديث حالة الطلب.',
   'Add insurance': 'إضافة تأمين',
   'Edit insurance share': 'تعديل حصة التأمين',
   'Insurance allocation saved.': 'تم حفظ حصة التأمين.',
-  'The insurer share must cover the claim and insurer receipts and leave room for patient payments.': 'يجب ألّا تقل حصة التأمين عن المطالبة أو دفعات التأمين، وألّا تتجاوز إجمالي الفاتورة مطروحاً منه ما دفعه المريض.',
+  'The insurer share must cover the claim and insurer receipts and leave room for patient payments.':
+    'يجب ألّا تقل حصة التأمين عن المطالبة أو دفعات التأمين، وألّا تتجاوز إجمالي الفاتورة مطروحاً منه ما دفعه المريض.',
   'Go to date': 'انتقل إلى تاريخ',
   Dashboard: 'لوحة العيادة',
   Appearance: 'المظهر',
@@ -313,7 +327,6 @@ export const arabic = {
   'Attach file': 'إرفاق ملف',
   Download: 'تنزيل',
   'Date of birth': 'تاريخ الميلاد',
-  'Assigned dentist': 'الطبيب المعالج',
   Allergies: 'الحساسية',
   'Current medications': 'الأدوية الحالية',
   'Medical history': 'التاريخ المرضي',
@@ -548,8 +561,6 @@ export const arabic = {
   'Enter the clinical note.': 'أدخل الملاحظة السريرية.',
   'Clinical note added.': 'أُضيفت الملاحظة السريرية.',
   'Tooth finding recorded.': 'سُجّلت حالة السن.',
-  'Enter a name, phone, valid contact details and an assigned dentist.':
-    'أدخل الاسم ورقم الهاتف، وتحقق من بيانات التواصل، ثم اختر الطبيب المعالج.',
   'Patient updated.': 'حُدِّثت بيانات المريض.',
   'Patient registered.': 'سُجّل المريض.',
   'Attachment storage could not be opened.': 'تعذر فتح مساحة تخزين المرفقات.',
@@ -567,8 +578,6 @@ export const arabic = {
     'أدخل الاسم وبريدًا إلكترونيًا صحيحًا، وتأكد أن نهاية الدوام بعد بدايته.',
   'This email belongs to another staff member.': 'هذا البريد الإلكتروني مستخدم لموظف آخر.',
   'Keep the current administrator profile active.': 'يجب أن يظل حساب مدير العيادة الحالي نشطًا.',
-  'Reassign this dentist’s patients and plans before changing their role.':
-    'انقل مرضى هذا الطبيب وخططه إلى طبيب آخر قبل تغيير دوره.',
   'Reschedule this dentist’s affected appointments before changing availability.':
     'أعد جدولة مواعيد الطبيب المتأثرة قبل تعديل أوقات عمله.',
   'Staff member saved.': 'حُفظت بيانات الموظف.',
@@ -576,6 +585,7 @@ export const arabic = {
   'Opening stock': 'الرصيد الافتتاحي',
   Consumables: 'مواد استهلاكية',
   boxes: 'علب',
+  ...v2Arabic,
 } as const;
 
 export type MessageKey = keyof typeof arabic;

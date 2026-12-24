@@ -17,6 +17,10 @@ import { Feedback } from '../../ui/feedback';
 export class Coverage {
   readonly i18n = inject(LanguageService);
   private saving = false;
+  readonly patientId = input('');
+  readonly policies = computed(() =>
+    this.store.data().policies.filter((p) => !this.patientId() || this.patientId() === p.patientId),
+  );
   readonly view = input.required<'Policies' | 'Providers'>();
   readonly store = inject(ClinicStore);
   private readonly feedback = inject(Feedback);
@@ -52,6 +56,7 @@ export class Coverage {
     this.selected.set(policy?.id ?? '');
     this.error.set('');
     this.policyForm.reset({
+      patientId: this.patientId(),
       start: this.store.today(),
       providerId: this.store.data().providers[0]?.id ?? '',
       percent: 0,
@@ -113,12 +118,39 @@ export class Coverage {
         (s) => {
           const id = this.selected() || nextId('POL-', s.policies);
           if (
+            !s.patients.some((p) => p.id === value.patientId) ||
+            !s.providers.some((p) => p.id === value.providerId)
+          )
+            throw new Error(
+              'Complete the policy details and check the coverage dates and amounts.',
+            );
+          const prior = s.policies.find((p) => p.id === id);
+          if (
+            prior &&
+            (prior.patientId !== value.patientId ||
+              prior.providerId !== value.providerId ||
+              prior.member !== value.member.trim() ||
+              prior.start !== value.start ||
+              prior.end !== value.end) &&
+            s.invoices.some(
+              (i) =>
+                (i.policyId === id ||
+                  s.claims.some((c) => c.invoiceId === i.id && c.policyId === id)) &&
+                (value.patientId !== i.patientId ||
+                  prior.member !== value.member.trim() ||
+                  prior.providerId !== value.providerId ||
+                  value.start > i.date ||
+                  value.end < i.date),
+            )
+          )
+            throw new Error('Keep the identity and dates of a policy used on an invoice.');
+          if (
             s.policies.some(
               (p) =>
                 p.id !== id &&
                 p.patientId === value.patientId &&
                 p.providerId === value.providerId &&
-                p.member === value.member &&
+                p.member.toLowerCase() === value.member.trim().toLowerCase() &&
                 p.start <= value.end &&
                 value.start <= p.end,
             )

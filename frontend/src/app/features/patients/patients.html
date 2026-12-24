@@ -21,18 +21,6 @@
         (ngModelChange)="search($event)"
       />
     </div>
-    @if (store.role() !== 'Dentist') {
-      <select
-        [attr.aria-label]="i18n.t('Assigned dentist')"
-        [ngModel]="dentist()"
-        (ngModelChange)="dentist.set($event); current.set(1)"
-      >
-        <option value="">{{ i18n.t('All dentists') }}</option>
-        @for (d of store.dentists(); track d.id) {
-          <option [value]="d.id">{{ d.name }}</option>
-        }
-      </select>
-    }
   </div>
   <small>{{ i18n.t('{count} patients', { count: i18n.number(filtered().length) }) }}</small>
 </div>
@@ -43,7 +31,9 @@
         <tr>
           <th>{{ i18n.t('Patient') }}</th>
           <th>{{ i18n.t('Phone') }}</th>
-          <th>{{ i18n.t('Assigned dentist') }}</th>
+          @if (store.intake()) {
+            <th>{{ i18n.t('Active policies') }}</th>
+          }
           <th>{{ i18n.t('Registered') }}</th>
         </tr>
       </thead>
@@ -62,7 +52,20 @@
             <td class="nowrap">
               <bdi dir="ltr">{{ p.phone }}</bdi>
             </td>
-            <td>{{ store.staffName(p.dentistId) }}</td>
+            @if (store.intake()) {
+              <td>
+                @if (policyCounts().get(p.id); as count) {
+                  <a
+                    class="row-link"
+                    [routerLink]="['/patients', p.id]"
+                    [queryParams]="{ section: 'insurance' }"
+                    ><ui-icon name="shield" /> {{ i18n.number(count) }}</a
+                  >
+                } @else {
+                  —
+                }
+              </td>
+            }
             <td class="nowrap">{{ i18n.date(p.registered) }}</td>
           </tr>
         } @empty {

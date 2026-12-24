@@ -95,13 +95,8 @@ export class InvoiceCommissionDialog implements OnInit {
       (original?.patientId === i.patientId && original.planId === i.planId
         ? original.doctorCommission
         : undefined);
-    const suggested = this.store.patient(i.patientId)?.dentistId;
     this.form.patchValue({
-      doctorId:
-        this.lockedDoctor() ??
-        previous?.doctorId ??
-        this.store.dentists().find((d) => d.id === suggested)?.id ??
-        '',
+      doctorId: this.lockedDoctor() ?? previous?.doctorId ?? '',
       percent: previous?.percent ?? null,
       standaloneCompleted: previous?.standaloneCompleted ?? false,
     });

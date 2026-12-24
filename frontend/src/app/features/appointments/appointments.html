@@ -3,10 +3,32 @@
     <p class="eyebrow" aria-live="polite" aria-atomic="true">{{ label() }}</p>
     <h1>{{ i18n.t('Appointment calendar') }}</h1>
   </div>
-  <button class="btn primary large" (click)="newVisit()">
-    <ui-icon name="plus" />{{ i18n.t('New appointment') }}
-  </button>
+  <div class="inline">
+    @if (store.role() === 'Clinic administrator') {
+      <button class="btn" (click)="managing.set(true)">{{ i18n.t('Manage rooms') }}</button>
+    }
+    <button class="btn primary large" (click)="newVisit()">
+      <ui-icon name="plus" />{{ i18n.t('New appointment') }}
+    </button>
+  </div>
 </header>
+@if (managing()) {
+  <clinic-rooms (dismissed)="managing.set(false); roomId.set('')" />
+}
+@if (store.running().length) {
+  <div class="live-strip">
+    @for (v of store.running(); track v.id) {
+      <article class="inline">
+        <div>
+          <button class="row-link" (click)="edit(v)">
+            {{ store.patientName(v.patientId) }} · {{ store.roomName(v.roomId) }}</button
+          ><small>{{ store.staffName(v.dentistId) }}</small>
+        </div>
+        <ui-visit-time [visit]="v" /><ui-visit-control class="push" [visit]="v" />
+      </article>
+    }
+  </div>
+}
 <div class="toolbar">
   <div class="inline">
     <div class="seg" role="group" [attr.aria-label]="i18n.t('Calendar view')">
@@ -16,39 +38,52 @@
         </button>
       }
     </div>
-    <div class="period-controls">
-      <button
-        class="icon-button"
-        [attr.aria-label]="i18n.t('Previous period')"
-        [disabled]="previousPeriod() === date()"
-        (click)="date.set(previousPeriod())"
-      >
-        <ui-icon name="chevron-left" />
-      </button>
-      <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button>
-      <button
-        class="icon-button"
-        [attr.aria-label]="i18n.t('Next period')"
-        [disabled]="nextPeriod() === date()"
-        (click)="date.set(nextPeriod())"
-      >
-        <ui-icon name="chevron-right" />
-      </button>
-    </div>
-    <label class="date-jump">
-      {{ i18n.t('Go to date') }}
-      <input
-        #jumpDate
-        type="date"
-        required
-        min="0001-01-01"
-        max="9999-12-31"
-        [value]="date()"
-        (change)="goToDate(jumpDate)"
-      />
-    </label>
+    @if (mode() !== 'History') {
+      <div class="period-controls">
+        <button
+          class="icon-button"
+          [attr.aria-label]="i18n.t('Previous period')"
+          [disabled]="previousPeriod() === date()"
+          (click)="date.set(previousPeriod())"
+        >
+          <ui-icon name="chevron-left" />
+        </button>
+        <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button>
+        <button
+          class="icon-button"
+          [attr.aria-label]="i18n.t('Next period')"
+          [disabled]="nextPeriod() === date()"
+          (click)="date.set(nextPeriod())"
+        >
+          <ui-icon name="chevron-right" />
+        </button>
+      </div>
+      <label class="date-jump">
+        {{ i18n.t('Go to date') }}
+        <input
+          #jumpDate
+          type="date"
+          required
+          min="0001-01-01"
+          max="9999-12-31"
+          [value]="date()"
+          (change)="goToDate(jumpDate)"
+        />
+      </label>
+    }
   </div>
   <div class="inline">
+    <select
+      #roomFilter
+      [attr.aria-label]="i18n.t('Filter by room')"
+      [value]="roomId()"
+      (change)="roomId.set(roomFilter.value)"
+    >
+      <option value="">{{ i18n.t('All rooms') }}</option>
+      @for (r of store.data().rooms; track r.id) {
+        <option [value]="r.id">{{ store.roomName(r.id) }}</option>
+      }
+    </select>
     <select
       #dentistFilter
       [attr.aria-label]="i18n.t('Filter by dentist')"
@@ -56,7 +91,7 @@
       (change)="dentistId.set(dentistFilter.value)"
     >
       <option value="">{{ i18n.t('All dentists') }}</option>
-      @for (d of dentists(); track d.id) {
+      @for (d of filterDentists(); track d.id) {
         <option [value]="d.id">{{ d.name }}</option>
       }
     </select>
@@ -67,18 +102,33 @@
     </button>
   </div>
 </div>
-@if (mode() === 'Day') {
+@if (mode() === 'Agenda' || mode() === 'History') {
+  <visit-list
+    [rows]="mode() === 'History' ? filtered() : list()"
+    [past]="mode() === 'History'"
+    (edit)="edit($event)"
+  />
+} @else if (mode() === 'Day') {
+  <div class="toolbar group-controls">
+    <div class="seg">
+      <button [attr.aria-pressed]="group() === 'rooms'" (click)="group.set('rooms')">
+        {{ i18n.t('By room') }}</button><button
+        [attr.aria-pressed]="group() === 'dentists'"
+        (click)="group.set('dentists')"
+      >
+        {{ i18n.t('By dentist') }}
+      </button>
+    </div>
+    <small>{{ i18n.visits(list().length) }}</small>
+  </div>
   <section class="panel day-panel" [attr.aria-label]="i18n.t('Day schedule')">
     <div class="day-scroll">
       <div class="day-grid" [style.--columns]="columns().length">
         <div class="cal-head">{{ i18n.t('Time') }}</div>
-        @for (col of columns(); track col.dentist.id) {
+        @for (col of columns(); track col.id) {
           <div class="cal-head">
-            {{ col.dentist.name
-            }}<small
-              ><bdi dir="ltr"
-                >{{ i18n.time(col.dentist.start) }} – {{ i18n.time(col.dentist.end) }}</bdi
-              ></small
+            <bdi>{{ col.name }}</bdi><small
+              ><bdi dir="auto">{{ col.detail }}</bdi></small
             >
           </div>
         }
@@ -89,11 +139,13 @@
             </div>
           }
         </div>
-        @for (col of columns(); track col.dentist.id) {
+        @for (col of columns(); track col.id) {
           <div class="lane" [style.height.px]="hours().length * 78">
             @for (visit of col.visits; track visit.id) {
               <button
                 class="event"
+                [class.running]="visit.status === 'With dentist'"
+                [class.finished]="visit.status === 'Completed'"
                 [class.pending]="visit.status === 'Pending'"
                 [class.compact]="visit.minutes <= 15"
                 (click)="edit(visit)"
@@ -104,7 +156,14 @@
                 <strong
                   ><bdi dir="ltr">{{ i18n.time(visit.start) }}</bdi> ·
                   {{ store.patientName(visit.patientId) }}</strong
-                ><small>{{ i18n.label(visit.type) }} · {{ i18n.label(visit.status) }}</small>
+                ><small
+                  >{{
+                    group() === 'rooms'
+                      ? store.staffName(visit.dentistId)
+                      : store.roomName(visit.roomId)
+                  }}
+                  · {{ i18n.label(visit.type) }} · {{ i18n.label(visit.status) }}</small
+                >
               </button>
             }
           </div>
@@ -122,7 +181,10 @@
           ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></b
         ><span
           ><strong>{{ store.patientName(v.patientId) }}</strong
-          ><small>{{ i18n.label(v.type) }} · {{ store.staffName(v.dentistId) }}</small></span
+          ><small
+            >{{ i18n.label(v.type) }} · {{ store.staffName(v.dentistId) }} ·
+            {{ store.roomName(v.roomId) }}</small
+          ></span
         ><ui-badge [value]="v.status" />
       </button>
     } @empty {
@@ -185,6 +247,10 @@
       [visit]="selected()"
       [waiting]="waitingEntry()"
       [patientId]="patientPreset()"
+      [roomId]="roomId()"
+      [dentistId]="dentistId()"
+      [planId]="planPreset()"
+      [archived]="mode() === 'History'"
       (dismissed)="close()"
       (saved)="booked($event)"
     />
@@ -210,6 +276,19 @@
               <option [value]="type" [selected]="type === waitType()">
                 {{ i18n.label(type) }}
               </option>
+            }
+          </select></label
+        >
+        <label class="field"
+          >{{ i18n.t('Dentist')
+          }}<select
+            #waitDoctor
+            [value]="waitDentist()"
+            (change)="waitDentist.set(waitDoctor.value)"
+          >
+            <option value="">{{ i18n.t('Choose a dentist.') }}</option>
+            @for (d of dentists(); track d.id) {
+              <option [value]="d.id">{{ d.name }}</option>
             }
           </select></label
         >
@@ -241,7 +320,10 @@
         }
       </ul>
       <div class="form-actions">
-        <button class="btn primary" (click)="addingWait.set(true)">
+        <button
+          class="btn primary"
+          (click)="waitDentist.set(dentistId() || dentists()[0]?.id || ''); addingWait.set(true)"
+        >
           {{ i18n.t('Add patient') }}
         </button>
       </div>
