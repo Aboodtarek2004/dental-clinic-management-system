@@ -1,9 +1,10 @@
+import { PlanStatus, Procedure } from '../../core/models';
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { subtotal } from '../../core/finance';
-import { Procedure } from '../../core/models';
+import { validEstimate } from '../../core/plan-sessions';
 import { Dialog } from '../../ui/dialog';
 import { PatientPicker } from '../../ui/patient-picker';
 import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
@@ -29,21 +30,17 @@ export class PlanEditor implements OnInit {
     patientId: ['', Validators.required],
     title: ['', Validators.required],
     dentistId: ['', Validators.required],
-    expectedSessions: [
-      1,
-      [Validators.required, Validators.min(1), Validators.max(999), Validators.pattern(/^\d+$/)],
-    ],
   });
   ngOnInit(): void {
     this.form.patchValue({
       patientId: this.patientId(),
       dentistId: this.store.role() === 'Dentist' ? this.store.profile().id : '',
     });
-    this.items.set([blankProcedure(this.tooth())]);
+    this.items.set([{ ...blankProcedure(this.tooth()), expectedSessions: 1 }]);
   }
   async save(): Promise<void> {
     const value = this.form.getRawValue();
-    if (this.form.controls.expectedSessions.invalid) {
+    if (this.items().some((item) => !validEstimate(item.expectedSessions))) {
       this.error.set('Enter a whole number of sessions from 1 to 999.');
       return;
     }
@@ -60,7 +57,7 @@ export class PlanEditor implements OnInit {
         ...value,
         title: value.title.trim(),
         id: '',
-        status: 'Planned',
+        status: PlanStatus.InProgress,
         date: this.store.today(),
         procedures: this.items(),
         sessions: [],

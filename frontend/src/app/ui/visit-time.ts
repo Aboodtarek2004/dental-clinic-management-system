@@ -1,5 +1,5 @@
+import { AppointmentStatus, Appointment } from '../core/models';
 import { Component, computed, inject, input, signal, effect } from '@angular/core';
-import { Appointment } from '../core/models';
 import { LanguageService } from '../core/i18n/language';
 import { elapsed, timeOf } from '../core/visit-timing';
 import { timestampDate } from '../core/date';
@@ -26,7 +26,7 @@ import { timestampDate } from '../core/date';
         >{{ i18n.t(v.actualEnd ? 'Actual duration' : 'With dentist') }} ·
         <bdi dir="ltr">{{ i18n.time(duration()) }}</bdi></b
       >
-    } @else if (v.status === 'Completed') {
+    } @else if (v.status === AppointmentStatus.Completed) {
       <small>{{ i18n.t('Time not recorded') }}</small>
     }
   }`,
@@ -55,6 +55,7 @@ import { timestampDate } from '../core/date';
   `,
 })
 export class VisitTime {
+  readonly AppointmentStatus = AppointmentStatus;
   readonly i18n = inject(LanguageService);
   readonly visit = input.required<Appointment>();
   readonly timeOf = timeOf;

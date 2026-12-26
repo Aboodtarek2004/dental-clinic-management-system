@@ -1,3 +1,4 @@
+import { PlanStatus, Invoice, InvoiceCommission } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
 import { AccountStore, setRate } from './account-store';
@@ -9,12 +10,11 @@ import {
   purchaseAccount,
   stockValue,
   supplierAccount,
+  procedureRef,
 } from './accounts';
 import { ProcedureChange, postProcedures, quoteProcedure } from './doctor-accounting';
 import { shiftDay } from './date';
 import { invoiceCommissionPreview } from './invoice-commission';
-import { procedureRef } from './accounts';
-import { Invoice, InvoiceCommission } from './models';
 import { applyMovement } from './inventory-accounting';
 import { accountReport } from './account-reports';
 
@@ -291,7 +291,7 @@ describe('inventory and finance postings', () => {
     expect(store.data().earnings.filter((e) => e.invoiceId === invoice.id)).toHaveLength(2);
   });
   it('allows repeat saves of a legacy completed plan and requires review for changes', async () => {
-    const plan = store.data().plans.find((p) => p.status === 'Completed')!;
+    const plan = store.data().plans.find((p) => p.status === PlanStatus.Completed)!;
     const count = store.data().earnings.length;
     await store.savePlan(plan);
     await store.savePlan(plan);

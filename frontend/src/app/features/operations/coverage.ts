@@ -135,6 +135,7 @@ export class Coverage {
             s.invoices.some(
               (i) =>
                 (i.policyId === id ||
+                  i.coverage?.some((r) => r.policyId === id) ||
                   s.claims.some((c) => c.invoiceId === i.id && c.policyId === id)) &&
                 (value.patientId !== i.patientId ||
                   prior.member !== value.member.trim() ||

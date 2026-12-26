@@ -1,4 +1,10 @@
-import type { Appointment, WaitEntry } from '../../core/models';
+import {
+  appointmentStatuses,
+  visitTypes,
+  AppointmentStatus,
+  type Appointment,
+  type WaitEntry,
+} from '../../core/models';
 import { inject, Injectable } from '@angular/core';
 import { ApiClient, itemPath } from '../../core/api/api-client';
 const appointments = '/appointments';
@@ -8,10 +14,20 @@ const waiting = '/waiting-list';
 export class AppointmentsApi {
   private readonly client = inject(ApiClient);
   listAppointments(etag: string) {
-    return this.client.list<Appointment>(appointments, etag);
+    return this.client.list<Appointment>(
+      appointments,
+      etag,
+      (row) =>
+        appointmentStatuses.includes(row?.status) &&
+        visitTypes.includes(row.type) &&
+        (!row.activeEntry ||
+          [AppointmentStatus.Pending, AppointmentStatus.Confirmed].includes(
+            row.activeEntry.previousStatus,
+          )),
+    );
   }
   listWaiting(etag: string) {
-    return this.client.list<WaitEntry>(waiting, etag);
+    return this.client.list<WaitEntry>(waiting, etag, (row) => visitTypes.includes(row?.type));
   }
 
   save(row: Appointment, existing: boolean, waitingId?: string) {

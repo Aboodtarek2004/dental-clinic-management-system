@@ -1,3 +1,5 @@
+import { isRunning } from '../core/visit-timing';
+import { AppointmentStatus } from '../core/models';
 import { QueryStatus } from './query-status';
 import { alertsQuery } from '../features/alerts/alerts.api';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
@@ -71,8 +73,14 @@ export class WorkspaceHeader {
         label: this.i18n.t('Appointments awaiting confirmation today'),
         count:
           counts?.pendingVisits ??
-          this.store.visits().filter((v) => v.date === this.store.today() && v.status === 'Pending')
-            .length,
+          this.store
+            .visits()
+            .filter(
+              (v) =>
+                v.date === this.store.today() &&
+                !isRunning(v) &&
+                v.status === AppointmentStatus.Pending,
+            ).length,
         icon: 'calendar',
         path: '/appointments',
         params: { date: this.store.today() },

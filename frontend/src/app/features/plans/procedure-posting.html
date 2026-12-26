@@ -10,7 +10,8 @@
       </p>
       @if (next()) {
         <div class="ledger-line">
-          {{ i18n.label('Change plan status') }}<strong>{{ i18n.label(next()!) }}</strong>
+          {{ i18n.label('Change plan status')
+          }}<strong>{{ i18n.label(planNames[next()!]) }}</strong>
         </div>
       }
       @if (index() !== undefined) {
@@ -30,6 +31,25 @@
             >
           }
         </div>
+      }
+      @for (item of sessionChoices(); track item.row.id) {
+        <label class="field">
+          {{ i18n.t('Completion session') }} · {{ item.row.label }}
+          @if (item.row.tooth) {
+            · {{ item.row.tooth }}
+          }
+          <select #choice required (change)="setSession(item.row.index, choice.value)">
+            <option value="" disabled [selected]="!item.selected">
+              {{ i18n.t('Select a session') }}
+            </option>
+            @for (s of item.sessions; track s.id) {
+              <option [value]="s.id" [selected]="s.id === item.selected">
+                {{ i18n.date(dateOf(s.at)) }} · {{ s.note || s.appointmentId || s.author }} ·
+                {{ s.id.slice(-6) }}
+              </option>
+            }
+          </select>
+        </label>
       }
       <div class="table-scroll">
         <table class="data-table">

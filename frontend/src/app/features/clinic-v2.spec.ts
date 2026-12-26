@@ -1,3 +1,4 @@
+import { AppointmentStatus, PlanStatus } from '../core/models';
 import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
@@ -27,7 +28,7 @@ describe('V2 patient, booking and laboratory screens', () => {
     b!.click();
     await settle();
   }
-  function field(el: HTMLInputElement | HTMLSelectElement, value: string) {
+  function field(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, value: string) {
     el.value = value;
     el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
     app.detectChanges();
@@ -77,6 +78,196 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(store.patient(p.id)?.allergies[0].status).toBe(3);
     expect(page().querySelector('.message.high')).toBeNull();
   });
+  it('issues one 100 JOD invoice, opens two policy claims and receives each insurer payment separately', async () => {
+    const input = (selector: string) => page().querySelector<HTMLInputElement>(selector)!;
+    const select = (selector: string) => page().querySelector<HTMLSelectElement>(selector)!;
+    await go('/billing?new=1');
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('invoice-editor')).toBeTruthy();
+    });
+    const editor = page().querySelector('invoice-editor')!;
+    const maya = [...editor.querySelectorAll<HTMLButtonElement>('ui-patient-picker button')].find(
+      (b) => b.textContent.includes('P-1042'),
+    )!;
+    maya.click();
+    await settle();
+    field(input('procedure-editor input[list]'), 'Cleaning');
+    field(input('procedure-editor input[step=".001"]'), '120');
+    field(input('input[name=discount]'), '20');
+    field(select('insurance-split select[name=policy-0]'), 'POL-6402');
+    await settle();
+    field(input('insurance-split input[name=insurance]'), '20');
+    await click('+ Add another policy');
+    field(input('insurance-split input[name=insurance-1]'), '30');
+    await settle();
+    expect(
+      [...editor.querySelectorAll('.split-summary bdi')].map((b) => b.textContent.trim()),
+    ).toEqual(['100 JOD', '50 JOD', '50 JOD']);
+    await click('Set doctor commission');
+    field(select('[formControlName=doctorId]'), 'lina');
+    field(input('[formControlName=percent]'), '10');
+    await click('Review');
+    await click('Issue invoice');
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelectorAll('.insurer-breakdown tbody tr')).toHaveLength(2);
+    });
+    const id = store.invoices().find((i) => i.coverage?.length === 2)!.id;
+    const findClaim = (policyId: string) =>
+      store.data().claims.find((c) => c.invoiceId === id && c.policyId === policyId)!;
+    for (const [policy, amount] of [
+      ['POL-6402', '20'],
+      ['POL-6407', '30'],
+    ]) {
+      const href = page()
+        .querySelector<HTMLAnchorElement>('.insurer-breakdown a[href*="' + policy + '"]')!
+        .getAttribute('href')!;
+      await go(href);
+      expect(select('[formControlName=policyId]').value).toBe(policy);
+      expect(input('[formControlName=requested]').value).toBe(amount);
+      field(input('[formControlName=approved]'), amount);
+      field(select('[formControlName=status]'), 'Approved');
+      await click('Save claim');
+      expect(findClaim(policy)?.approved).toBe(Number(amount) * 1000);
+      await go('/billing/' + id);
+    }
+    await click('Record payment');
+    field(select('select[name=payer]'), 'Insurer');
+    await settle();
+    field(select('select[name=claim]'), findClaim('POL-6407').id);
+    await settle();
+    expect(input('input[name=amount]').value).toBe('30');
+    await click('Save payment');
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(input('input[name=amount]')).toBeNull();
+    });
+    expect(findClaim('POL-6407').status).toBe('Paid');
+    expect(findClaim('POL-6402').status).toBe('Approved');
+    expect(page().textContent).toContain('Cedar Assurance');
+    await click('Record insurer payment');
+    expect(input('input[name=amount]').value).toBe('20');
+    await click('Save payment');
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(input('input[name=amount]')).toBeNull();
+    });
+    expect(findClaim('POL-6402').status).toBe('Paid');
+    await click('Record payment');
+    expect(input('input[name=amount]').value).toBe('50');
+  });
+  it('lets an Arabic user add a second policy to a partially paid invoice and routes a new claim to that policy', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    const invoice = () => store.invoices().find((i) => i.id === 'INV-0248')!;
+    await go('/billing/INV-0248');
+    page().querySelector<HTMLButtonElement>('.two-col .toolbar button')!.click();
+    await settle();
+    const split = page().querySelector('insurance-split')!;
+    expect(split.textContent).toContain('توزيع التأمين');
+    await click('+ إضافة تأمين آخر', split);
+    field(split.querySelector<HTMLInputElement>('input[name=insurance-1]')!, '30');
+    await settle();
+    page().querySelector<HTMLButtonElement>('ui-dialog .form-actions .primary')!.click();
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(invoice().coverage).toHaveLength(2);
+    });
+    expect(invoice().insurerShare).toBe(70000);
+    expect(invoice().payments[0].amount).toBe(30000);
+    await go('/insurance');
+    page().querySelector<HTMLButtonElement>('.page-heading .primary')!.click();
+    await settle();
+    field(page().querySelector<HTMLSelectElement>('[formControlName=invoiceId]')!, 'INV-0248');
+    await settle();
+    const choice = page().querySelector<HTMLSelectElement>('[formControlName=policyId]')!;
+    expect(choice.value).toBe('POL-6407');
+    expect([...choice.options].map((option) => option.value)).not.toContain('POL-6402');
+    expect(page().querySelector<HTMLInputElement>('[formControlName=requested]')!.value).toBe('30');
+  });
+  it('adds an insurer in the Arabic split dialog even without policies and retains the first paid claim', async () => {
+    const input = (selector: string) => page().querySelector<HTMLInputElement>(selector)!;
+    const patientId = 'P-1100';
+    expect(store.data().policies.some((p) => p.patientId === patientId)).toBe(false);
+    const id = await store.issueInvoice({
+      id: '',
+      patientId,
+      date: store.today(),
+      planId: null,
+      items: [{ label: 'Care', fee: 7335000, tooth: null }],
+      discount: 0,
+      insurerShare: 150000,
+      payments: [],
+      doctorCommission: { doctorId: 'lina', percent: 10, standaloneCompleted: false },
+    });
+    await store.saveClaim({
+      id: '',
+      invoiceId: id,
+      provider: 'Company A',
+      member: 'A-1',
+      requested: 150000,
+      approved: 50000,
+      status: 'Partially Approved',
+    });
+    await store.recordPayment(id, {
+      payer: 'Insurer',
+      method: 'Card',
+      date: store.today(),
+      amount: 50000,
+    });
+    const originalClaim = store.data().claims.find((c) => c.invoiceId === id)!;
+    const invoice = () => store.invoices().find((i) => i.id === id)!;
+    const receipts = invoice().payments;
+    expect(originalClaim.status).toBe('Paid');
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await go('/billing/' + id);
+    await click('تعديل حصة التأمين');
+    const split = page().querySelector('insurance-split')!;
+    expect(split.textContent).toContain('Company A');
+    expect(split.textContent).toContain('A-1');
+    expect(input('input[name=insurance]').value).toBe('150');
+    await click('+ إضافة تأمين آخر', split);
+    expect(split.textContent).toContain('أدخل اسم شركة التأمين');
+    field(input('input[name=provider-1]'), 'Company B');
+    field(input('input[name=member-1]'), 'B-2');
+    field(input('input[name=insurance-1]'), '30');
+    await settle();
+    expect(split.querySelector('.split-summary')).toBeTruthy();
+    page().querySelector<HTMLButtonElement>('ui-dialog .form-actions .primary')!.click();
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelectorAll('.insurer-breakdown tbody tr')).toHaveLength(2);
+    });
+    expect(invoice().coverage).toEqual([
+      { policyId: '', provider: 'Company A', member: 'A-1', amount: 150000 },
+      { policyId: '', provider: 'Company B', member: 'B-2', amount: 2200500, percent: 30 },
+    ]);
+    expect(invoice().insurerShare).toBe(2350500);
+    expect(invoice().payments).toEqual(receipts);
+    const links = () => [
+      ...page().querySelectorAll<HTMLAnchorElement>('.insurer-breakdown tbody a'),
+    ];
+    const target = links()[1].getAttribute('href')!;
+    expect(target).not.toContain('B-2');
+    await go(target);
+    expect(input('[formControlName=provider]').value).toBe('Company B');
+    expect(input('[formControlName=member]').value).toBe('B-2');
+    expect(input('[formControlName=requested]').value).toBe('2200.5');
+    page().querySelector<HTMLButtonElement>('ui-dialog .form-actions .primary')!.click();
+    await settle();
+    const claims = store.data().claims.filter((c) => c.invoiceId === id);
+    expect(claims).toHaveLength(2);
+    expect(claims[0].policyId).toBeFalsy();
+    expect(claims[0].provider).toBe('Company B');
+    expect(claims[1]).toEqual(originalClaim);
+    await go('/billing/' + id);
+    expect(links()[0].getAttribute('href')).toContain(originalClaim.id);
+    expect(links()[1].getAttribute('href')).toContain(claims[0].id);
+    await click('+ إضافة تأمين آخر', page().querySelector('.insurer-breakdown')!);
+    expect(page().querySelectorAll('insurance-split .split-row')).toHaveLength(3);
+    expect(page().querySelectorAll('insurance-split .existing-company')).toHaveLength(2);
+    expect(input('input[name=provider-2]').value).toBe('');
+  });
   it('books an additional policy for the same patient and keeps both prior memberships', async () => {
     await go('/patients/P-1042?section=insurance');
     expect(page().querySelectorAll('tbody tr')).toHaveLength(2);
@@ -124,25 +315,178 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(editor.querySelector<HTMLSelectElement>('[formControlName="planId"]')?.value).toBe(
       'PL-0103',
     );
-    field(
-      editor.querySelector<HTMLSelectElement>('[formControlName="procedureId"]')!,
-      'PL-0103-02',
-    );
+    expect(editor.querySelector('session-procedures')).toBeNull();
+    expect(editor.textContent).not.toContain('Crown placement');
     field(editor.querySelector<HTMLInputElement>('[formControlName="start"]')!, '08:00');
     await click('Book appointment', editor);
-    const visit = store.visits().find((v) => v.procedureId === 'PL-0103-02')!;
+    const visit = store.visits().find((v) => v.planId === 'PL-0103' && v.start === '08:00')!;
+    expect(visit.procedureIds).toBeUndefined();
     expect(visit.planId).toBe('PL-0103');
     expect(page().querySelectorAll('.lane')).toHaveLength(3);
     await click('Agenda');
     await click('Patient in', page().querySelector('visit-list article')!);
     expect(store.running()[0].id).toBe(visit.id);
     await click('Patient out', page().querySelector('.live-strip')!);
+    const panel = () => page().querySelector('session-finish')!;
+    expect(panel().textContent).toContain('Procedures completed in this session');
+    expect(
+      [...panel().querySelectorAll<HTMLInputElement>('input[type=checkbox]')].map((x) => x.checked),
+    ).toEqual([false, false]);
+    await click('Cancel', panel());
+    expect(store.running()[0].id).toBe(visit.id);
+    const exitedBy = Date.now();
+    await click('Patient out', page().querySelector('.live-strip')!);
+    const opened = Date.now();
+    panel().querySelectorAll<HTMLInputElement>('input[type=checkbox]')[1].click();
+    field(panel().querySelector('textarea')!, 'Preparation still in progress');
+    await click('Save and finish session', panel());
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('session-finish')).toBeNull();
+    });
+    const updated = store.visits().find((v) => v.id === visit.id)!;
+    expect(Date.parse(updated.actualEnd!)).toBeGreaterThanOrEqual(exitedBy);
+    expect(Date.parse(updated.actualEnd!)).toBeLessThanOrEqual(opened);
+    const plan = store.plans().find((p) => p.id === visit.planId)!;
+    expect(plan.status).toBe(PlanStatus.InProgress);
+    expect(plan.procedures[0].status).toBe('Planned');
+    expect(plan.procedures[0].completedSessionId).toBeUndefined();
+    expect(plan.procedures[1].status).toBe('Completed');
+    expect(plan.procedures[1].completedSessionId).toBe(plan.sessions[0].id);
     await go('/plans?plan=PL-0103');
+    expect(page().querySelector('.plan-sessions')?.textContent).toContain(
+      'Preparation still in progress',
+    );
     expect(page().querySelector('.plan-sessions')?.textContent).toContain('Crown placement');
     expect(page().querySelector('.plan-sessions ui-visit-time')?.textContent).toContain(
       'Actual duration',
     );
     expect(store.plans().find((p) => p.id === visit.planId)?.sessions).toHaveLength(1);
+  });
+  it('keeps estimates on procedures and omits the checklist even for a single procedure', async () => {
+    await go('/plans?new=1&patient=P-1042');
+    const editor = page().querySelector('plan-editor')!;
+    field(editor.querySelector<HTMLInputElement>('[formControlName=title]')!, 'Clean Mouth');
+    field(editor.querySelector<HTMLSelectElement>('[formControlName=dentistId]')!, 'lina');
+    const row = editor.querySelector('.procedure-row')!;
+    field(row.querySelector('input')!, 'Cleaning');
+    field(row.querySelector<HTMLInputElement>('input[max="999"]')!, '4');
+    await settle();
+    await click('Create plan', editor);
+    const plan = store.plans().find((p) => p.title === 'Clean Mouth')!;
+    expect(plan.procedures[0]).toMatchObject({ expectedSessions: 4, tooth: null });
+    expect(plan.expectedSessions).toBeUndefined();
+    await go('/appointments?new=1&patient=P-1042&plan=' + plan.id);
+    expect(page().querySelector('session-procedures')).toBeNull();
+  });
+  it('shows a single plan history and records a fifth manual session with notes only', async () => {
+    const planId = await store.savePlan({
+      id: '',
+      patientId: 'P-1042',
+      dentistId: 'lina',
+      date: store.today(),
+      status: PlanStatus.InProgress,
+      title: 'Two procedures',
+      sessions: [],
+      procedures: [
+        { label: 'Cleaning', tooth: null, fee: 20000, expectedSessions: 4 },
+        { label: 'Filling', tooth: 26, fee: 50000, expectedSessions: 2 },
+      ],
+    });
+    const plan = () => store.plans().find((p) => p.id === planId)!;
+    const [a, b] = plan().procedures.map((r) => r.id!);
+    for (let i = 0; i < 4; i++) await store.recordSession(planId, [a], store.today(), 'note' + i);
+    await go('/plans?plan=' + planId);
+    const href = page().querySelector('.plan-sessions a')!.getAttribute('href')!;
+    expect(href).not.toContain('procedure=');
+    await go(href);
+    const editor = page().querySelector('appointment-editor')!;
+    expect(editor.querySelector('session-procedures')).toBeNull();
+    expect(editor.querySelector('button[type=submit]')?.textContent).toContain('Book appointment');
+    await go('/plans?plan=' + planId);
+    await click('Record an unscheduled session');
+    const notes = page().querySelector<HTMLTextAreaElement>('session-finish textarea')!;
+    field(notes, 'Extra visit');
+    await click('Save session');
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('session-finish')).toBeNull();
+    });
+    expect(plan().sessions).toHaveLength(5);
+    expect(plan().sessions[0].procedureIds).toBeUndefined();
+    expect(plan().procedures.every((r) => !r.completedSessionId)).toBe(true);
+    const section = page().querySelector('.plan-sessions')!;
+    expect(section.textContent).toContain('Extra visit');
+    expect(section.textContent).toContain('note3');
+    await click('Record an unscheduled session');
+    page().querySelectorAll<HTMLInputElement>('session-procedures input')[1].click();
+    await click('Save session');
+    expect(plan().procedures.find((r) => r.id === b)?.completedSessionId).toBe(
+      plan().sessions[0].id,
+    );
+  });
+  it('confirms or cancels a mistaken start from the live strip in Arabic with Latin digits', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await store.visitClock('A-2-2', 'start');
+    await go('/appointments');
+    const strip = () => page().querySelector('.live-strip')!;
+    expect(strip().textContent).toContain('غرفة 3');
+    expect(page().textContent).not.toMatch(/[٠-٩۰-۹]/);
+    await click('تراجع عن بدء الجلسة', strip());
+    const dialog = () => strip().querySelector('ui-dialog')!;
+    expect(dialog().textContent).toContain('قيد الانتظار');
+    expect(dialog().textContent).toContain(store.patientName(store.running()[0].patientId));
+    expect(dialog().textContent).toMatch(/\d\d:\d\d:\d\d/);
+    await click('متابعة الجلسة', dialog());
+    expect(store.running()).toHaveLength(1);
+    expect(dialog()).toBeNull();
+    await click('تراجع عن بدء الجلسة', strip());
+    await click('تأكيد التراجع', dialog());
+    expect(strip()).toBeNull();
+    expect(store.visits().find((v) => v.id === 'A-2-2')?.status).toBe(AppointmentStatus.Pending);
+    expect(store.plans().find((p) => p.id === 'PL-0104')?.sessions).toHaveLength(0);
+  });
+  it('asks for the former status only for entries started before the undo option existed', async () => {
+    await store.visitClock('A-2-0', 'start');
+    await store.mutate((s) => ({
+      ...s,
+      appointments: s.appointments.map((v) =>
+        v.id === 'A-2-0' ? { ...v, activeEntry: undefined } : v,
+      ),
+    }));
+    await go('/appointments');
+    const strip = page().querySelector('.live-strip')!;
+    await click('Undo session start', strip);
+    const dialog = strip.querySelector('ui-dialog')!;
+    field(dialog.querySelector('select')!, 'Pending');
+    await click('Confirm undo', dialog);
+    expect(store.visits().find((v) => v.id === 'A-2-0')?.status).toBe(AppointmentStatus.Pending);
+    expect(store.running()).toHaveLength(0);
+  });
+  it('lets reception close the clock and the dentist document the same session in Arabic', async () => {
+    const plan = () => store.plans().find((p) => p.id === 'PL-0103')!;
+    store.switchProfile('dina');
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await store.visitClock('A-2-1', 'start');
+    await go('/appointments');
+    await click('خروج المريض', page().querySelector('.live-strip')!);
+    expect(page().querySelector('session-finish')).toBeNull();
+    expect(store.running()).toHaveLength(0);
+    expect(plan().sessions[0].pendingReview).toBe(true);
+    const id = plan().sessions[0].id;
+    store.switchProfile('omar');
+    await go('/plans?plan=PL-0103');
+    await click('توثيق الجلسة');
+    const dialog = page().querySelector('session-finish')!;
+    expect(dialog.textContent).toContain('الإجراءات التي اكتملت في هذه الجلسة');
+    dialog.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    field(dialog.querySelector('textarea')!, 'باقي التلبيسة');
+    await click('حفظ الجلسة', dialog);
+    expect(plan().sessions).toHaveLength(1);
+    expect(plan().sessions[0]).toMatchObject({ id, pendingReview: false, note: 'باقي التلبيسة' });
+    expect(plan().procedures[0].completedSessionId).toBe(id);
+    expect(plan().procedures[1].completedSessionId).toBeUndefined();
+    expect(page().querySelector('.plan-sessions')?.textContent).toContain('باقي التلبيسة');
   });
   it('shows past visits and durations without opening editing controls, also in Arabic', async () => {
     await TestBed.inject(LanguageService).setLanguage('ar');

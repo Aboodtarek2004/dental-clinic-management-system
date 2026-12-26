@@ -1,0 +1,74 @@
+@let context = source();
+<ui-dialog
+  [heading]="
+    i18n.t(
+      context.kind === 'exit'
+        ? 'Finish session'
+        : context.kind === 'review'
+          ? 'Document session'
+          : 'Record an unscheduled session'
+    )
+  "
+  (dismissed)="!busy() && dismissed.emit()"
+>
+  <div class="stack">
+    <div class="session-header">
+      <div>
+        <strong
+          ><bdi>{{ store.patientName(plan().patientId) }}</bdi></strong
+        >
+        <small
+          ><bdi>{{ plan().title }}</bdi> · <bdi>{{ plan().id }}</bdi></small
+        >
+      </div>
+      @if (context.kind === 'exit') {
+        <div class="exit-time">
+          {{ i18n.t('Exit') }} · <bdi dir="ltr">{{ clock(context.at) }}</bdi>
+        </div>
+      } @else if (reviewed(); as entry) {
+        <span>{{ i18n.date(dateOf(entry.at)) }}</span>
+      }
+    </div>
+    @if (context.kind === 'manual') {
+      <label class="field"
+        >{{ i18n.t('Date') }}<input type="date" [max]="store.today()" [(ngModel)]="day"
+      /></label>
+    }
+    <session-procedures [plan]="plan()" [(ids)]="completed" />
+    <label class="field">
+      {{ i18n.t('Session note') }}
+      <textarea
+        dir="auto"
+        rows="4"
+        maxlength="4000"
+        [placeholder]="i18n.t('What was done, what remains and the next step')"
+        [(ngModel)]="note"
+      ></textarea>
+    </label>
+    @if (completed().length) {
+      <p class="summary">
+        {{ i18n.t('Completed procedures') }} · {{ i18n.number(completed().length) }}
+        @if (preview().amount) {
+          · {{ i18n.label('Earning change') }} {{ i18n.money(preview().amount) }}
+          {{ i18n.t('JOD') }}
+        }
+      </p>
+    }
+    @if (error() || preview().error) {
+      <p class="message error" role="alert">{{ i18n.label(error() || preview().error) }}</p>
+    }
+    <div class="form-actions">
+      <button type="button" class="btn" [disabled]="busy()" (click)="dismissed.emit()">
+        {{ i18n.t('Cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn primary"
+        [disabled]="busy() || !!preview().error"
+        (click)="save()"
+      >
+        {{ i18n.t(context.kind === 'exit' ? 'Save and finish session' : 'Save session') }}
+      </button>
+    </div>
+  </div>
+</ui-dialog>

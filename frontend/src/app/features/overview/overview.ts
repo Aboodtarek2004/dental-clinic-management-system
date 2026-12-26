@@ -1,3 +1,6 @@
+import { appointmentLabel, isRunning } from '../../core/visit-timing';
+import { visitNames } from '../../core/contracts';
+import { AppointmentStatus } from '../../core/models';
 import { QueryStatus } from '../../ui/query-status';
 import { overviewQuery } from './overview.api';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -34,6 +37,8 @@ import { SummaryCards, SummaryCard } from './summary-cards';
   styleUrl: './overview.css',
 })
 export class Overview {
+  readonly visitNames = visitNames;
+  readonly appointmentLabel = appointmentLabel;
   readonly i18n = inject(LanguageService);
   readonly store = inject(ClinicStore);
   private readonly pickedDate = signal('');
@@ -49,9 +54,7 @@ export class Overview {
           .sort((a, b) => a.start.localeCompare(b.start)),
   );
   readonly visibleVisits = computed(() =>
-    [...this.day()]
-      .sort((a, b) => Number(b.status === 'With dentist') - Number(a.status === 'With dentist'))
-      .slice(0, 5),
+    [...this.day()].sort((a, b) => Number(isRunning(b)) - Number(isRunning(a))).slice(0, 5),
   );
   readonly receipts = computed(() =>
     this.remote
@@ -143,7 +146,10 @@ export class Overview {
         label: i.t(this.isToday() ? 'Appointments today' : 'Day appointments'),
         value: i.number(this.day().length),
         detail: i.t('{count} confirmed', {
-          count: i.number(this.day().filter((v) => v.status === 'Confirmed').length),
+          count: i.number(
+            this.day().filter((v) => !isRunning(v) && v.status === AppointmentStatus.Confirmed)
+              .length,
+          ),
         }),
         path: '/appointments',
         params: { date },

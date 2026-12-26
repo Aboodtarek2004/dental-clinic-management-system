@@ -14,12 +14,12 @@
       @for (t of arch; track t) {
         <button
           [class.selected]="selected().includes(t)"
-          [attr.data-condition]="conditions().get(t) ?? 'Sound'"
+          [attr.data-condition]="conditionName(conditions().get(t))"
           [attr.aria-pressed]="selected().includes(t)"
           [attr.aria-label]="
             i18n.t('Tooth {tooth}, {condition}', {
               tooth: t,
-              condition: i18n.label(conditions().get(t) ?? 'Sound'),
+              condition: i18n.label(conditionName(conditions().get(t))),
             })
           "
           type="button"

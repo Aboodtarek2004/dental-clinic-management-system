@@ -1,3 +1,4 @@
+import { PlanStatus, type ClinicData } from './models';
 import { inject, Injectable } from '@angular/core';
 import { ClinicStore } from './clinic-store';
 import { dateKey, localDay, newId, nextId } from './date';
@@ -16,7 +17,6 @@ import {
   openLabOrder,
   visibleLabOrders,
 } from './laboratory';
-import type { ClinicData } from './models';
 
 function validDay(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(localDay(value)) === value;
@@ -121,7 +121,7 @@ export class LaboratoryStore {
         );
         if (
           !plan ||
-          (existing?.planId !== plan.id && plan.status === 'Cancelled') ||
+          (existing?.planId !== plan.id && plan.status === PlanStatus.Cancelled) ||
           !data.patients.some((p) => p.id === specs.patientId) ||
           (this.clinic.role() === 'Dentist' && plan.dentistId !== this.clinic.profile().id)
         )

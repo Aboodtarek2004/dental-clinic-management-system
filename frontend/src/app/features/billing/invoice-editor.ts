@@ -1,3 +1,4 @@
+import { PlanStatus, Invoice, Procedure } from '../../core/models';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
@@ -6,14 +7,26 @@ import { procedureRef } from '../../core/accounts';
 import { newId } from '../../core/date';
 import { InvoiceCommissionDialog } from './invoice-commission-dialog';
 import { subtotal, toFils } from '../../core/finance';
-import { policiesOn } from '../../core/policies';
-import { Invoice, Procedure } from '../../core/models';
+import {
+  blankShare,
+  type ShareInput,
+  shareInputs,
+  splitInsurance,
+} from '../../core/insurance-shares';
+import { InsuranceSplit } from './insurance-split';
 import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
 import { PatientPicker } from '../../ui/patient-picker';
 import { Dialog } from '../../ui/dialog';
 @Component({
   selector: 'invoice-editor',
-  imports: [FormsModule, Dialog, PatientPicker, ProcedureEditor, InvoiceCommissionDialog],
+  imports: [
+    InsuranceSplit,
+    FormsModule,
+    Dialog,
+    PatientPicker,
+    ProcedureEditor,
+    InvoiceCommissionDialog,
+  ],
   templateUrl: './invoice-editor.html',
 })
 export class InvoiceEditor implements OnInit {
@@ -27,12 +40,9 @@ export class InvoiceEditor implements OnInit {
   readonly store = inject(ClinicStore);
   readonly patient = signal('');
   readonly plan = signal('');
-  readonly policyId = signal('');
-  readonly policies = computed(() =>
-    policiesOn(this.store.data(), this.patient(), this.original()?.date ?? this.store.today()),
-  );
+  readonly shares = signal<ShareInput[]>([blankShare()]);
   readonly discount = signal(0);
-  readonly insurer = signal(0);
+  readonly date = computed(() => this.original()?.date ?? this.store.today());
   readonly items = signal<Procedure[]>([blankProcedure()]);
   readonly error = signal('');
   readonly available = computed(() => {
@@ -47,7 +57,7 @@ export class InvoiceEditor implements OnInit {
       .plans.filter(
         (p) =>
           p.patientId === this.patient() &&
-          (p.status !== 'Cancelled' || p.id === this.original()?.planId) &&
+          (p.status !== PlanStatus.Cancelled || p.id === this.original()?.planId) &&
           !invoiced.has(p.id),
       );
   });
@@ -64,11 +74,10 @@ export class InvoiceEditor implements OnInit {
     const original = this.original();
     if (original) {
       this.patient.set(original.patientId);
-      this.policyId.set(original.policyId ?? '');
+      this.shares.set(shareInputs(original, this.store.data().claims));
       this.plan.set(original.planId ?? '');
       this.items.set(original.items.map((row) => ({ ...row })));
       this.discount.set(original.discount / 1000);
-      this.insurer.set(original.insurerShare / 1000);
       return;
     }
     const p = this.store.data().plans.find((p) => p.id === this.initialPlan());
@@ -79,8 +88,7 @@ export class InvoiceEditor implements OnInit {
   }
   choosePatient(id: string): void {
     this.patient.set(id);
-    this.policyId.set('');
-    this.insurer.set(0);
+    this.shares.set([blankShare()]);
     this.choosePlan('');
   }
   choosePlan(id: string): void {
@@ -99,13 +107,9 @@ export class InvoiceEditor implements OnInit {
       this.error.set('Select a patient and enter valid procedure details.');
       return;
     }
-    if (
-      this.total() < 0 ||
-      this.discount() < 0 ||
-      this.insurer() < 0 ||
-      toFils(this.insurer()) > this.total()
-    ) {
-      this.error.set('Check the fees, discount and insurer share.');
+    const split = splitInsurance(this.shares(), this.total());
+    if (split.error || this.discount() < 0) {
+      this.error.set(split.error || 'Check the fees, discount and insurer share.');
       return;
     }
     this.error.set('');
@@ -117,8 +121,7 @@ export class InvoiceEditor implements OnInit {
       date: this.original()?.date ?? this.store.today(),
       items: this.items(),
       discount: toFils(this.discount()),
-      policyId: this.insurer() > 0 ? this.policyId() || undefined : undefined,
-      insurerShare: toFils(this.insurer()),
+      ...split.allocation,
       payments: [],
     });
   }

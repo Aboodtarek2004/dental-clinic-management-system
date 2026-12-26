@@ -1,3 +1,4 @@
+import { PlanStatus, Condition } from '../../core/models';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -9,7 +10,6 @@ import { toFils } from '../../core/finance';
 import { LanguageService } from '../../core/i18n/language';
 import { LabOrder, LabOrderSpecs, LabWorkType, openLabOrder } from '../../core/laboratory';
 import { LaboratoryStore, canReassignLab, canCorrectLabPatient } from '../../core/laboratory-store';
-import { Condition } from '../../core/models';
 import { Feedback } from '../../ui/feedback';
 import { Icon } from '../../ui/icon';
 import { PatientPicker } from '../../ui/patient-picker';
@@ -57,7 +57,7 @@ export class LabOrderEditor {
       .filter(
         (p) =>
           p.patientId === this.patientId() &&
-          (p.status !== 'Cancelled' || p.id === this.previous()?.planId),
+          (p.status !== PlanStatus.Cancelled || p.id === this.previous()?.planId),
       ),
   );
   readonly types = computed(() => {
@@ -95,7 +95,10 @@ export class LabOrderEditor {
     const linked = this.store
       .plans()
       .find(
-        (p) => p.id === plan && (!patient || p.patientId === patient) && p.status !== 'Cancelled',
+        (p) =>
+          p.id === plan &&
+          (!patient || p.patientId === patient) &&
+          p.status !== PlanStatus.Cancelled,
       );
     this.patientId.set(
       order?.patientId ??

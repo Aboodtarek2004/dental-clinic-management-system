@@ -1,6 +1,14 @@
+import {
+  PlanStatus,
+  type ClinicData,
+  type Invoice,
+  type InvoiceCommission,
+  type Patient,
+} from './models';
 import { inject, Injectable } from '@angular/core';
 import type { ClinicResources } from './api/clinic-resources';
 import { verifyPolicy } from './policies';
+import { type Allocation, linkLegacyPayments, validateSplit } from './insurance-shares';
 import { ClinicStore } from './clinic-store';
 import { balances, validateInvoiceDraft } from './finance';
 import {
@@ -8,7 +16,6 @@ import {
   invoiceCommissionPreview,
   invoiceLines,
 } from './invoice-commission';
-import type { ClinicData, Invoice, InvoiceCommission, Patient } from './models';
 import { LabOrder, visibleLabOrders } from './laboratory';
 
 export type RecordKind = 'patients' | 'invoices' | 'labOrders';
@@ -22,10 +29,12 @@ export function hasPostedEarnings(s: ClinicData, invoice: Invoice): boolean {
 }
 function validateCoverage(s: ClinicData, invoice: Invoice, share: number) {
   const { total, patientPaid, insurerPaid } = balances(invoice);
-  const claim = s.claims.find((c) => c.invoiceId === invoice.id);
+  const requested = s.claims
+    .filter((c) => c.invoiceId === invoice.id)
+    .reduce((n, c) => n + c.requested, 0);
   if (
     !Number.isSafeInteger(share) ||
-    share < Math.max(insurerPaid, claim?.requested ?? 0) ||
+    share < Math.max(insurerPaid, requested) ||
     share > total - patientPaid
   )
     throw new Error(
@@ -108,7 +117,10 @@ export class RecordCorrections {
           'planId' in row &&
           row.planId &&
           !s.plans.some(
-            (p) => p.id === row.planId && p.patientId === row.patientId && p.status !== 'Cancelled',
+            (p) =>
+              p.id === row.planId &&
+              p.patientId === row.patientId &&
+              p.status !== PlanStatus.Cancelled,
           )
         )
           throw new Error('The original treatment plan is unavailable.');
@@ -141,21 +153,25 @@ export class RecordCorrections {
     if (!current || JSON.stringify(current) !== JSON.stringify(original)) throw new Error(stale);
     return current;
   }
-  async insurance(original: Invoice, share: number, policyId = original.policyId) {
+  async insurance(original: Invoice, value: number | Allocation, policyId = original.policyId) {
+    const shares: Allocation =
+      typeof value === 'number'
+        ? {
+            insurerShare: value,
+            policyId: value > 0 ? policyId || undefined : undefined,
+            coverage: undefined,
+          }
+        : { insurerShare: value.insurerShare, policyId: value.policyId, coverage: value.coverage };
     await this.store.mutate(
       (s) => {
         const invoice = this.currentInvoice(s, original);
-        validateCoverage(s, invoice, share);
-        const selected = share > 0 ? policyId || undefined : undefined;
-        verifyPolicy(s, { ...invoice, policyId: selected }, invoice);
-        return {
-          ...s,
-          invoices: s.invoices.map((i) =>
-            i.id === invoice.id ? { ...i, insurerShare: share, policyId: selected } : i,
-          ),
-        };
+        const updated = { ...invoice, ...shares, payments: linkLegacyPayments(invoice, s.claims) };
+        validateSplit(updated, balances(updated).total);
+        validateCoverage(s, updated, updated.insurerShare);
+        verifyPolicy(s, updated, invoice);
+        return { ...s, invoices: s.invoices.map((i) => (i.id === invoice.id ? updated : i)) };
       },
-      (api) => api.invoices.coverage(original.id, share),
+      (api) => api.invoices.coverage(original.id, shares),
     );
   }
   async editInvoice(original: Invoice, draft: Invoice, terms: InvoiceCommission, expected: string) {
@@ -178,6 +194,8 @@ export class RecordCorrections {
           discount: draft.discount,
           insurerShare: draft.insurerShare,
           policyId: draft.policyId,
+          coverage: draft.coverage,
+          payments: linkLegacyPayments(current, s.claims),
           doctorCommission: draft.doctorCommission,
         };
         validateCoverage(s, updated, updated.insurerShare);

@@ -19,8 +19,11 @@
   />
   <small>{{ i18n.t('Schematic view. Root anatomy can vary.') }}</small>
   <div class="legend" [attr.aria-label]="i18n.t('Chart legend')">
+    <span><i></i>{{ i18n.label('Sound') }}</span>
     @for (c of conditions; track c) {
-      <span [attr.data-condition]="c"><i></i>{{ i18n.label(c) }}</span>
+      <span [attr.data-condition]="conditionName(c)"
+        ><i></i>{{ i18n.label(conditionName(c)) }}</span
+      >
     }
   </div>
 </section>
@@ -43,7 +46,10 @@
   <ul class="note-list">
     @for (f of toothHistory(); track f.id) {
       <li>
-        <ui-badge [value]="f.condition" />
+        <ui-badge [value]="conditionName(f.condition)" />
+        @if (f.surface) {
+          <span> · {{ i18n.label(surfaceNames[f.surface]) }}</span>
+        }
         @if (f.note) {
           <p dir="auto">{{ f.note }}</p>
         }
@@ -62,11 +68,21 @@
       <label
         >{{ i18n.t('Condition')
         }}<select name="condition" [ngModel]="condition()" (ngModelChange)="condition.set($event)">
+          <option [ngValue]="null" disabled>{{ i18n.t('Select a tooth problem') }}</option>
           @for (c of conditions; track c) {
-            <option [value]="c">{{ i18n.label(c) }}</option>
+            <option [ngValue]="c">{{ i18n.label(conditionName(c)) }}</option>
           }
         </select></label
       >
+      <label
+        >{{ i18n.t('Tooth surface (optional)') }}
+        <select name="surface" [(ngModel)]="surface">
+          <option [ngValue]="null">{{ i18n.t('No specific surface') }}</option>
+          @for (value of surfaces; track value) {
+            <option [ngValue]="value">{{ i18n.label(surfaceNames[value]) }}</option>
+          }
+        </select>
+      </label>
       <label
         >{{ i18n.t('Clinical note')
         }}<textarea

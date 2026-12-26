@@ -79,12 +79,13 @@
                   >
                   <ui-allergy-alert [compact]="true" [patientId]="v.patientId" />
                   <small class="visit-context"
-                    >{{ i18n.label(v.type) }} · <bdi>{{ store.staffName(v.dentistId) }}</bdi> ·
+                    >{{ i18n.label(visitNames[v.type]) }} ·
+                    <bdi>{{ store.staffName(v.dentistId) }}</bdi> ·
                     {{ store.roomName(v.roomId) }}</small
                   >
                 </td>
                 <td class="visit-detail">
-                  {{ i18n.label(v.type) }}<small>{{ store.roomName(v.roomId) }}</small>
+                  {{ i18n.label(visitNames[v.type]) }}<small>{{ store.roomName(v.roomId) }}</small>
                 </td>
                 <td class="visit-detail">
                   <bdi>{{ store.staffName(v.dentistId) }}</bdi>
@@ -94,7 +95,7 @@
                     @if (v.actualStart) {
                       <ui-visit-time [visit]="v" />
                     } @else {
-                      <ui-badge [value]="v.status" />
+                      <ui-badge [value]="appointmentLabel(v)" />
                     }
                     <ui-visit-control [visit]="v" />
                   </div>
@@ -150,7 +151,7 @@
                   <a
                     class="record-id"
                     routerLink="/insurance"
-                    [queryParams]="{ invoice: c.invoiceId }"
+                    [queryParams]="{ invoice: c.invoiceId, claim: c.id }"
                     ><bdi dir="ltr">{{ c.id }}</bdi></a
                   ><small
                     ><bdi>{{ c.patient }}</bdi></small

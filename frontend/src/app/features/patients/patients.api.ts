@@ -1,8 +1,13 @@
+import { conditions, toothSurfaces } from '../../core/contracts';
+import { validAllergyCodes } from '../../core/allergies';
 import { firstValueFrom } from 'rxjs';
 import type { Patient, ClinicalNote, Finding } from '../../core/models';
 import type { PatientFile } from '../../core/attachments';
 import { inject, Injectable } from '@angular/core';
 import { ApiClient, itemPath } from '../../core/api/api-client';
+function validPatientCodes(p: Patient) {
+  return Array.isArray(p?.allergies) && p.allergies.every(validAllergyCodes);
+}
 const patients = '/patients';
 const notes = '/clinical-notes';
 const findings = '/tooth-findings';
@@ -11,10 +16,10 @@ const findings = '/tooth-findings';
 export class PatientsApi {
   private readonly client = inject(ApiClient);
   listPatients(etag: string) {
-    return this.client.list<Patient>(patients, etag);
+    return this.client.list<Patient>(patients, etag, validPatientCodes);
   }
   listDeleted(etag: string) {
-    return this.client.list<Patient>(patients + '?deleted=true', etag);
+    return this.client.list<Patient>(patients + '?deleted=true', etag, validPatientCodes);
   }
   remove(id: string) {
     return this.client.write('DELETE', itemPath(patients, id));
@@ -26,7 +31,13 @@ export class PatientsApi {
     return this.client.list<ClinicalNote>(notes, etag);
   }
   listFindings(etag: string) {
-    return this.client.list<Finding>(findings, etag);
+    return this.client.list<Finding>(
+      findings,
+      etag,
+      (row) =>
+        (row?.condition === null || conditions.includes(row?.condition)) &&
+        (row.surface == null || toothSurfaces.includes(row.surface)),
+    );
   }
 
   create(patient: Patient) {

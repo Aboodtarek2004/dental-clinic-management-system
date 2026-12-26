@@ -14,7 +14,7 @@ export const accountArabic = {
   'Completed plan procedures use their finalized values. Standalone services use their invoice value after discount.':
     'تُحسب عمولة إجراءات الخطة المكتملة على قيمتها النهائية، وعمولة الخدمات المستقلة على قيمتها في الفاتورة بعد الخصم.',
   'Choose the treating doctor and enter an invoice rate from 0 to 100%.':
-    'اختر الطبيب المعالج وأدخل نسبة لهذه الفاتورة بين ٠ و١٠٠٪.',
+    'اختر الطبيب المعالج وأدخل نسبة لهذه الفاتورة بين 0 و100%.',
   'The commission preview changed. Review the latest amounts.':
     'تغيّرت المستحقات. راجع المبالغ المحدّثة قبل التأكيد.',
   'Completed services cannot be reopened here.':
@@ -85,7 +85,7 @@ export const accountArabic = {
   'Enter a positive payment and select a method.': 'أدخل مبلغاً موجباً واختر وسيلة الدفع.',
   'Enter a reason for the adjustment.': 'أدخل سبب التسوية.',
   'Enter a valid effective date and a rate from 0 to 100%.':
-    'أدخل تاريخ سريان صحيحاً ونسبة بين ٠ و١٠٠٪.',
+    'أدخل تاريخ سريان صحيحاً ونسبة بين 0 و100%.',
   'Enter a valid finalized value.': 'أدخل قيمة نهائية صحيحة.',
   'Enter only the quantities delivered in this shipment.':
     'أدخل الكميات التي وصلت في هذه الشحنة فقط.',

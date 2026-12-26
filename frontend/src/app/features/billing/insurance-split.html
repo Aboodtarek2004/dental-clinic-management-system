@@ -1,0 +1,154 @@
+<section class="insurance-breakdown">
+  <div class="inline">
+    <h3>{{ i18n.t('Insurance split') }}</h3>
+    <button class="btn add-insurer push" type="button" (click)="add()" [disabled]="!patientId()">
+      + {{ i18n.t('Add another policy') }}
+    </button>
+  </div>
+  @if (patientId()) {
+    <small
+      >{{ i18n.t('Each percentage uses the same total after discount.') }}
+      {{ i18n.t('You can enter an insurer for this invoice without registering a policy.') }}</small
+    >
+    <datalist id="invoice-insurers">
+      @for (provider of store.data().providers; track provider.id) {
+        <option [value]="provider.name"></option>
+      }
+    </datalist>
+  }
+  @for (row of rows(); track $index; let index = $index) {
+    @let locked = !!row.claimId;
+    <div class="split-row">
+      @if (locked && !row.policyId) {
+        <div class="existing-company">
+          <strong
+            ><bdi>{{ row.provider }}</bdi></strong
+          >
+          <span
+            >{{ i18n.t('Membership ID') }} <bdi>{{ row.member }}</bdi></span
+          >
+          <span
+            >{{ i18n.t('Claim') }} <bdi>{{ row.claimId }}</bdi></span
+          >
+        </div>
+      } @else if (policies().length) {
+        <label class="policy"
+          >{{ i18n.t('Patient policy') }}
+          <select
+            [attr.name]="'policy-' + index"
+            [disabled]="locked"
+            [ngModel]="row.policyId"
+            (ngModelChange)="select(index, $event)"
+            [ngModelOptions]="{ standalone: true }"
+          >
+            <option value="">
+              {{ i18n.t('Manual entry for this invoice') }}
+            </option>
+            @for (p of policies(); track p.id) {
+              <option [value]="p.id" [disabled]="selected().has(p.id) && p.id !== row.policyId">
+                {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }} ·
+                {{ i18n.money(p.limit) }} {{ i18n.t('JOD') }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      @if (!row.policyId && !locked && patientId()) {
+        <div class="manual-company">
+          <label
+            >{{ i18n.t('Provider') }}
+            <input
+              dir="auto"
+              type="text"
+              list="invoice-insurers"
+              maxlength="100"
+              [attr.name]="'provider-' + index"
+              [ngModel]="row.provider ?? ''"
+              (ngModelChange)="update(index, { provider: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </label>
+          <label
+            >{{ i18n.t('Membership ID') }}
+            <input
+              dir="auto"
+              type="text"
+              maxlength="80"
+              [attr.name]="'member-' + index"
+              [ngModel]="row.member ?? ''"
+              (ngModelChange)="update(index, { member: $event })"
+              [ngModelOptions]="{ standalone: true }"
+            />
+          </label>
+        </div>
+      }
+      @if (patientId()) {
+        <label
+          >{{ i18n.t('Share type') }}
+          <select
+            [attr.name]="'mode-' + index"
+            [ngModel]="row.mode"
+            (ngModelChange)="mode(index, $event)"
+            [ngModelOptions]="{ standalone: true }"
+          >
+            <option value="percent">{{ i18n.t('Percentage') }} %</option>
+            <option value="amount">{{ i18n.t('Amount') }} ({{ i18n.t('JOD') }})</option>
+          </select>
+        </label>
+      }
+      <label [class.wide]="!row.policyId"
+        >{{ i18n.t(row.mode === 'amount' ? 'Insurer share (JOD)' : 'Coverage percentage') }}
+        <input
+          dir="ltr"
+          type="number"
+          [attr.name]="index ? 'insurance-' + index : 'insurance'"
+          [step]="row.mode === 'percent' ? '.01' : '.001'"
+          min="0"
+          [max]="row.mode === 'percent' ? 100 : null"
+          [ngModel]="row.value"
+          (ngModelChange)="update(index, { value: $event })"
+          [ngModelOptions]="{ standalone: true }"
+        />
+      </label>
+      @if (patientId()) {
+        <div class="allocated">
+          <bdi>{{ i18n.money(split().rows[index].amount) }} {{ i18n.t('JOD') }}</bdi>
+          @if (
+            !locked &&
+            (rows().length > 1 ||
+              row.policyId ||
+              row.provider ||
+              row.member ||
+              row.mode === 'percent')
+          ) {
+            <button
+              class="icon-button"
+              type="button"
+              [attr.aria-label]="i18n.t('Remove policy share')"
+              (click)="remove(index)"
+            >
+              <ui-icon name="trash" />
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+  @if (split().error) {
+    <p class="message error" role="alert">{{ i18n.label(split().error) }}</p>
+  } @else {
+    <div class="split-summary">
+      <div>
+        {{ i18n.t('Invoice total') }}<bdi>{{ i18n.money(total()) }} {{ i18n.t('JOD') }}</bdi>
+      </div>
+      <div>
+        {{ i18n.t('Total insurance')
+        }}<bdi>{{ i18n.money(split().allocation.insurerShare) }} {{ i18n.t('JOD') }}</bdi>
+      </div>
+      <div>
+        {{ i18n.t('Patient share')
+        }}<bdi>{{ i18n.money(split().patientShare) }} {{ i18n.t('JOD') }}</bdi>
+      </div>
+    </div>
+  }
+</section>

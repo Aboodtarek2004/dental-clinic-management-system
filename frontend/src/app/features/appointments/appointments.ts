@@ -1,9 +1,12 @@
+import { AppointmentStatus, VisitType, Appointment, WaitEntry } from '../../core/models';
+import { appointmentLabel, isRunning } from '../../core/visit-timing';
+import { visitNames, visitTypes } from '../../core/contracts';
+import { FormsModule } from '@angular/forms';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { Appointment, WaitEntry } from '../../core/models';
 import {
   clockAt,
   dateKey,
@@ -16,7 +19,6 @@ import {
   startOfWeek,
 } from '../../core/date';
 import { occupiesSlot } from '../../core/scheduling';
-import { visitTypes } from '../../core/seed';
 import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
@@ -34,6 +36,7 @@ const withinCalendar = (date: string) =>
 @Component({
   selector: 'app-appointments',
   imports: [
+    FormsModule,
     Icon,
     Badge,
     Dialog,
@@ -48,6 +51,10 @@ const withinCalendar = (date: string) =>
   styleUrl: './appointments.css',
 })
 export class Appointments {
+  readonly AppointmentStatus = AppointmentStatus;
+  readonly visitNames = visitNames;
+  readonly appointmentLabel = appointmentLabel;
+  readonly isRunning = isRunning;
   readonly i18n = inject(LanguageService);
   private saving = false;
   readonly store = inject(ClinicStore);
@@ -90,7 +97,7 @@ export class Appointments {
   readonly waitOpen = signal(false);
   readonly addingWait = signal(false);
   readonly waitPatient = signal('');
-  readonly waitType = signal('Checkup');
+  readonly waitType = signal<VisitType>(VisitType.Consultation);
   readonly waitError = signal('');
   readonly types = visitTypes;
   readonly clock = clockAt;

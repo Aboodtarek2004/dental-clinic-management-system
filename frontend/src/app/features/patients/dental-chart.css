@@ -1,15 +1,28 @@
-[data-condition='Decay'] {
+[data-condition='Calculus'],
+[data-condition='Caries'] {
   --swatch: #d38937;
 }
+[data-condition='Bridge'],
+[data-condition='Implant'],
 [data-condition='Filling'] {
   --swatch: #588ac7;
 }
+[data-condition='Impacted'],
+[data-condition='Unerupted'],
 [data-condition='Crown'] {
   --swatch: #9465b1;
 }
+[data-condition='Pulpitis'],
+[data-condition='Fracture'],
+[data-condition='Non-restorable tooth'],
 [data-condition='Root canal'] {
   --swatch: #c76d88;
 }
+[data-condition='Other'] {
+  --swatch: #21867b;
+  --tooth-fill: #bbeee5 !important;
+}
+[data-condition='Extracted'],
 [data-condition='Missing'] {
   --swatch: #687587;
 }

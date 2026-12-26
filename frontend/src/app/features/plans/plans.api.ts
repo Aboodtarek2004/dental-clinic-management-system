@@ -1,3 +1,4 @@
+import { planStatuses } from '../../core/contracts';
 import type { Plan, PlanSession, PlanStatus } from '../../core/models';
 import type { ProcedureChange } from '../../core/doctor-accounting';
 import { inject, Injectable } from '@angular/core';
@@ -8,7 +9,7 @@ const plans = '/treatment-plans';
 export class PlansApi {
   private readonly client = inject(ApiClient);
   listPlans(etag: string) {
-    return this.client.list<Plan>(plans, etag);
+    return this.client.list<Plan>(plans, etag, (row) => planStatuses.includes(row?.status));
   }
 
   save(row: Plan, existing: boolean) {

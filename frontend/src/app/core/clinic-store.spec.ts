@@ -1,7 +1,7 @@
+import { AppointmentStatus, VisitType, PlanStatus, Appointment } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
 import { balances, invoiceStatus, paymentLimit, toFils } from './finance';
-import { Appointment } from './models';
 import { scheduleError } from './scheduling';
 import { shiftDay } from './date';
 
@@ -19,11 +19,11 @@ describe('clinic workflows', () => {
       roomId: 'R1',
       patientId: 'P-1042',
       dentistId: 'lina',
-      type: 'Restoration',
+      type: VisitType.Treatment,
       date: clinic.today(),
       start,
       minutes: 30,
-      status: 'Confirmed',
+      status: AppointmentStatus.Confirmed,
       notes: '',
       ...overrides,
     };
@@ -71,7 +71,7 @@ describe('clinic workflows', () => {
     expect(
       scheduleError(
         visit('09:00'),
-        [visit('09:00', { id: 'old', status: 'Cancelled' })],
+        [visit('09:00', { id: 'old', status: AppointmentStatus.Cancelled })],
         clinic.dentists()[0],
       ),
     ).toBe('');
@@ -104,7 +104,7 @@ describe('clinic workflows', () => {
       dentistId: 'lina',
       title: 'Follow-up',
       date: clinic.today(),
-      status: 'Planned',
+      status: PlanStatus.InProgress,
       sessions: [],
       procedures: [{ label: 'Single restoration', tooth: 16, fee: toFils(35.125) }],
     });

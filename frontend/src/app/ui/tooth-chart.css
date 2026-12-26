@@ -93,22 +93,35 @@
 .arch.lower svg {
   transform: scaleY(-1);
 }
-[data-condition='Decay'] {
+[data-condition='Calculus'],
+[data-condition='Caries'] {
   --tooth-fill: #ffdab2 !important;
   --swatch: #d38937;
 }
+[data-condition='Bridge'],
+[data-condition='Implant'],
 [data-condition='Filling'] {
   --tooth-fill: #c6e2ff !important;
   --swatch: #588ac7;
 }
+[data-condition='Impacted'],
+[data-condition='Unerupted'],
 [data-condition='Crown'] {
   --tooth-fill: #e6d5f8 !important;
   --swatch: #9465b1;
 }
+[data-condition='Pulpitis'],
+[data-condition='Fracture'],
+[data-condition='Non-restorable tooth'],
 [data-condition='Root canal'] {
   --tooth-fill: #ffd4de !important;
   --swatch: #c76d88;
 }
+[data-condition='Other'] {
+  --swatch: #21867b;
+  --tooth-fill: #bbeee5 !important;
+}
+[data-condition='Extracted'],
 [data-condition='Missing'] {
   --swatch: #687587;
 }

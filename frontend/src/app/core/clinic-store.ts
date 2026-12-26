@@ -1,5 +1,18 @@
+import {
+  AppointmentStatus,
+  PlanStatus,
+  Appointment,
+  Claim,
+  ClinicData,
+  Invoice,
+  Patient,
+  Payment,
+  Plan,
+  type BookingStatus,
+  type InvoiceCommission,
+} from './models';
+import { appointmentStatuses, visitTypes, planStatuses } from './contracts';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
-import { Appointment, Claim, ClinicData, Invoice, Patient, Payment, Plan } from './models';
 import { dateKey, nextId, newId } from './date';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DemoWorkspace } from './demo-workspace';
@@ -10,15 +23,17 @@ import {
   type Workspace,
   type RemoteAction,
 } from './api/clinic-resources';
-import { balances, paymentLimit, validateInvoiceDraft } from './finance';
+import { paymentLimit, validateInvoiceDraft } from './finance';
+import { claimShare, invoiceShares, matchesShare, receivedFor } from './insurance-shares';
 import { validateAllergies } from './allergies';
-import { changeVisitClock, isRunning } from './visit-timing';
+import { changeVisitClock, isRunning, undoVisitStart } from './visit-timing';
+import { saveSessionOutcome, type SessionOutcome } from './session-outcome';
+import { validSessionLinks, validEstimate } from './plan-sessions';
 import { scheduleError } from './scheduling';
 import { LanguageService } from './i18n/language';
 import { visibleLabOrders } from './laboratory';
 import { isFdiTooth } from './dentition';
 import { procedureRef } from './accounts';
-import type { InvoiceCommission } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ClinicStore {
@@ -157,8 +172,8 @@ export class ClinicStore {
                 p.id === v.planId &&
                 p.patientId === v.patientId &&
                 p.dentistId === v.dentistId &&
-                p.status !== 'Completed' &&
-                p.status !== 'Cancelled',
+                p.status !== PlanStatus.Completed &&
+                p.status !== PlanStatus.Cancelled,
             ),
         )
       )
@@ -281,7 +296,8 @@ export class ClinicStore {
             (v) =>
               v.roomId === id &&
               (isRunning(v) ||
-                (v.date >= this.today() && ['Confirmed', 'Pending'].includes(v.status))),
+                (v.date >= this.today() &&
+                  [AppointmentStatus.Confirmed, AppointmentStatus.Pending].includes(v.status))),
           ))
       )
         throw new Error('Keep one room open and reschedule its visits before closing a room.');
@@ -292,10 +308,33 @@ export class ClinicStore {
     });
   }
 
-  async visitClock(id: string, action: 'start' | 'end', note = ''): Promise<void> {
+  async visitClock(
+    id: string,
+    action: 'start' | 'end',
+    note = '',
+    expectedEntry?: string,
+  ): Promise<void> {
     await this.mutate((s) =>
-      changeVisitClock(s, id, action, this.profile().id, new Date(), this.clinical() ? note : ''),
+      changeVisitClock(
+        s,
+        id,
+        action,
+        this.profile().id,
+        new Date(),
+        this.clinical() ? note : '',
+        expectedEntry,
+      ),
     );
+  }
+
+  async undoVisitStart(visit: Appointment, legacyStatus?: BookingStatus): Promise<void> {
+    const staffId = this.profile().id;
+    await this.mutate((data) => undoVisitStart(data, visit, staffId, legacyStatus));
+  }
+
+  async finishSession(outcome: SessionOutcome): Promise<void> {
+    const staffId = this.profile().id;
+    await this.mutate((data) => saveSessionOutcome(data, staffId, outcome, new Date()));
   }
 
   async saveAppointment(visit: Appointment, waitingId?: string): Promise<void> {
@@ -303,13 +342,15 @@ export class ClinicStore {
       (s) => {
         if (!s.patients.some((p) => p.id === visit.patientId))
           throw new Error('Choose a registered patient.');
+        if (!appointmentStatuses.includes(visit.status) || !visitTypes.includes(visit.type))
+          throw new Error('Select a patient and complete the appointment details.');
         const old = s.appointments.find((a) => a.id === visit.id);
         if (
           old?.actualStart ||
+          visit.activeEntry ||
           visit.actualStart ||
           visit.actualEnd ||
-          visit.status === 'With dentist' ||
-          visit.status === 'Completed'
+          visit.status === AppointmentStatus.Completed
         )
           throw new Error('Use the session controls to record entry and exit.');
         if ((old && old.date < this.today()) || visit.date < this.today())
@@ -324,27 +365,28 @@ export class ClinicStore {
           throw new Error('This action is unavailable in your workspace.');
         if (
           visit.planId &&
-          !['Cancelled', 'No-Show'].includes(visit.status) &&
+          ![AppointmentStatus.Cancelled, AppointmentStatus.NoShow].includes(visit.status) &&
           !s.plans.some(
             (p) =>
               p.id === visit.planId &&
               p.patientId === visit.patientId &&
               p.dentistId === visit.dentistId &&
-              !['Completed', 'Cancelled'].includes(p.status),
+              p.status === PlanStatus.InProgress,
           )
         )
           throw new Error('Choose an open plan for this patient and dentist.');
+        const linked = s.plans.find((p) => p.id === visit.planId);
+        const cancelling =
+          old &&
+          (visit.status === AppointmentStatus.Cancelled ||
+            visit.status === AppointmentStatus.NoShow) &&
+          old.patientId === visit.patientId &&
+          old.planId === visit.planId &&
+          JSON.stringify(old.procedureIds) === JSON.stringify(visit.procedureIds);
         if (
-          visit.procedureId &&
-          !s.plans.some(
-            (p) =>
-              p.id === visit.planId &&
-              p.procedures.some(
-                (row, i) =>
-                  (row.id ?? procedureRef(p.id, i)) === visit.procedureId &&
-                  row.status !== 'Cancelled',
-              ),
-          )
+          !cancelling &&
+          visit.procedureIds?.length &&
+          (!linked || !validSessionLinks(linked, visit.procedureIds))
         )
           throw new Error('Select a procedure in the linked plan.');
         const error = scheduleError(
@@ -385,6 +427,7 @@ export class ClinicStore {
         const identify = (rows: Plan['procedures']) =>
           rows.map((row, index) => ({ ...row, id: row.id ?? procedureRef(id, index) }));
         if (
+          !planStatuses.includes(plan.status) ||
           !plan.title.trim() ||
           !s.patients.some((p) => p.id === plan.patientId) ||
           !s.staff.some((d) => d.role === 'Dentist' && d.active && d.id === plan.dentistId) ||
@@ -401,13 +444,26 @@ export class ClinicStore {
             'Select a patient and dentist, name the plan, and enter a procedure. Use a valid FDI number when a tooth is specified.',
           );
         if (
-          plan.expectedSessions != null &&
-          (!Number.isInteger(plan.expectedSessions) ||
-            plan.expectedSessions < 1 ||
-            plan.expectedSessions > 999)
+          plan.procedures.some(
+            (row) => row.expectedSessions !== undefined && !validEstimate(row.expectedSessions),
+          )
         )
           throw new Error('Enter a whole number of sessions from 1 to 999.');
         const procedures = identify(plan.procedures);
+        if (
+          new Set(procedures.map((row) => row.id)).size !== procedures.length ||
+          procedures.some((row) => !row.id) ||
+          JSON.stringify(plan.sessions) !== JSON.stringify(previous?.sessions ?? []) ||
+          previous?.sessions.some((s) =>
+            s.procedureIds?.some((id) => !procedures.some((row) => row.id === id)),
+          ) ||
+          s.appointments.some(
+            (v) =>
+              v.planId === id &&
+              v.procedureIds?.some((pid) => !procedures.some((row) => row.id === pid)),
+          )
+        )
+          throw new Error('Select a procedure in the linked plan.');
         const previousRows = identify(previous?.procedures ?? []);
         const introducingCompletion = procedures.some(
           (row) =>
@@ -415,14 +471,15 @@ export class ClinicStore {
             !previousRows.some(
               (old) =>
                 old.id === row.id &&
-                (old.status === 'Completed' || previous?.status === 'Completed'),
+                (old.status === 'Completed' || previous?.status === PlanStatus.Completed),
             ),
         );
         const protectedPlan =
-          previous && (previous.status === 'Completed' || s.earnings.some((e) => e.planId === id));
+          previous &&
+          (previous.status === PlanStatus.Completed || s.earnings.some((e) => e.planId === id));
         if (
           introducingCompletion ||
-          (plan.status === 'Completed' && previous?.status !== 'Completed') ||
+          (plan.status === PlanStatus.Completed && previous?.status !== PlanStatus.Completed) ||
           (protectedPlan &&
             (plan.status !== previous.status ||
               plan.dentistId !== previous.dentistId ||
@@ -443,6 +500,43 @@ export class ClinicStore {
         ),
     );
     return id;
+  }
+  async recordSession(
+    planId: string,
+    procedureIds: string[],
+    day: string,
+    note: string,
+  ): Promise<void> {
+    await this.mutate(
+      (data) => {
+        const plan = data.plans.find((p) => p.id === planId);
+        if (
+          !plan ||
+          !this.clinical() ||
+          (this.role() === 'Dentist' && this.profile().id !== plan.dentistId)
+        )
+          throw new Error('This action is unavailable in your workspace.');
+        if (!validSessionLinks(plan, procedureIds))
+          throw new Error('Select a procedure in the linked plan.');
+        if (!day || day > this.today()) throw new Error('Choose today or an earlier date.');
+        if (!note.trim()) throw new Error('Enter a session note.');
+        const entry = {
+          id: newId(),
+          procedureIds: [...procedureIds],
+          at: day === this.today() ? new Date().toISOString() : day,
+          note: note.trim(),
+          author: this.profile().name,
+        };
+        const updated: Plan = {
+          ...plan,
+          status: PlanStatus.InProgress,
+          sessions: [entry, ...plan.sessions],
+        };
+        return { ...data, plans: data.plans.map((p) => (p.id === planId ? updated : p)) };
+      },
+      (api, next) =>
+        api.plans.addSession(planId, next.plans.find((p) => p.id === planId)!.sessions[0]),
+    );
   }
   async issueInvoice(draft: Invoice, expected?: string): Promise<string> {
     const { applyInvoiceCommission } = await import('./invoice-commission');
@@ -504,7 +598,22 @@ export class ClinicStore {
         const invoice = s.invoices.find((item) => item.id === invoiceId);
         if (!invoice) throw new Error('Invoice could not be found.');
         if (invoice.payments.some((previous) => previous.requestId === requestId)) return s;
-        const claim = s.claims.find((c) => c.invoiceId === invoiceId);
+        const claims = s.claims.filter((c) => c.invoiceId === invoiceId);
+        const claim =
+          payment.payer === 'Insurer'
+            ? payment.claimId
+              ? claims.find((c) => c.id === payment.claimId)
+              : claims.length === 1 && invoiceShares(invoice).length === 1
+                ? claims[0]
+                : undefined
+            : undefined;
+        if (
+          (payment.payer === 'Patient' && payment.claimId) ||
+          (payment.payer === 'Insurer' &&
+            !claim &&
+            (payment.claimId || invoiceShares(invoice).length > 1))
+        )
+          throw new Error('Choose the insurance claim for this payment.');
         if (
           !Number.isSafeInteger(payment.amount) ||
           payment.amount <= 0 ||
@@ -517,6 +626,7 @@ export class ClinicStore {
             ...invoice.payments,
             {
               ...payment,
+              ...(claim ? { claimId: claim.id } : {}),
               requestId,
               id: nextId(
                 'RC-',
@@ -527,7 +637,7 @@ export class ClinicStore {
           ],
         };
         const paid =
-          payment.payer === 'Insurer' && claim && balances(saved).insurerPaid === claim.approved;
+          payment.payer === 'Insurer' && claim && receivedFor(saved, claim) === claim.approved;
         return {
           ...s,
           invoices: s.invoices.map((i) => (i.id === invoice.id ? saved : i)),
@@ -545,6 +655,8 @@ export class ClinicStore {
         const invoice = s.invoices.find((i) => i.id === draft.invoiceId);
         if (!invoice) throw new Error('Select an invoice.');
         const existing = s.claims.find((claim) => claim.id === draft.id);
+        if (draft.id && !existing)
+          throw new Error('This record changed. Reopen it before editing.');
         if (!draft.member.trim() || !draft.provider.trim())
           throw new Error('Select an invoice and complete the claim details.');
         if (draft.policyId) {
@@ -564,20 +676,23 @@ export class ClinicStore {
             throw new Error('Choose a valid policy for the invoice date.');
         }
         if (
-          (invoice.policyId && invoice.policyId !== draft.policyId) ||
+          ((invoice.coverage?.length || invoice.policyId) && !claimShare(invoice, draft)) ||
           (existing?.policyId && existing.policyId !== draft.policyId)
         )
           throw new Error('Keep the policy used on this invoice.');
         if (existing && existing.invoiceId !== draft.invoiceId)
           throw new Error('An existing claim must stay linked to its original invoice.');
-        if (s.claims.some((c) => c.invoiceId === draft.invoiceId && c.id !== draft.id))
-          throw new Error('A claim already exists for this invoice.');
-        const received = balances(invoice).insurerPaid;
+        const row = invoiceShares(invoice).find((r) => matchesShare(invoice, r, draft));
+        if (existing && row && !matchesShare(invoice, row, existing))
+          throw new Error('Keep the policy used on this invoice.');
+        if (row && s.claims.some((c) => c.id !== draft.id && matchesShare(invoice, row, c)))
+          throw new Error('This policy already has a claim on this invoice.');
+        const received = existing ? receivedFor(invoice, existing) : 0;
         if (
           !Number.isSafeInteger(draft.requested) ||
           !Number.isSafeInteger(draft.approved) ||
           draft.requested <= 0 ||
-          draft.requested > invoice.insurerShare ||
+          draft.requested > (row?.amount ?? 0) ||
           draft.approved > draft.requested ||
           draft.approved < received
         )

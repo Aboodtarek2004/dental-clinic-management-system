@@ -1,13 +1,28 @@
-import type { Appointment, ClinicData } from './models';
-import { dateKey, pad } from './date';
+import {
+  AppointmentStatus,
+  PlanStatus,
+  type Appointment,
+  type BookingStatus,
+  type ClinicData,
+} from './models';
+import { appointmentNames } from './contracts';
+import { dateKey, newId, pad } from './date';
 
 export const isRunning = (visit: Appointment) => Boolean(visit.actualStart && !visit.actualEnd);
-export const canBegin = (v: Appointment, today: string) =>
-  v.date === today && !v.actualStart && (v.status === 'Confirmed' || v.status === 'Pending');
+export const entryKey = (v: Appointment) => v.activeEntry?.id ?? v.actualStart ?? '';
+export const canBegin = (
+  v: Appointment,
+  today: string,
+): v is Appointment & { status: BookingStatus } =>
+  v.date === today &&
+  !v.actualStart &&
+  (v.status === AppointmentStatus.Confirmed || v.status === AppointmentStatus.Pending);
+export const appointmentLabel = (v: Appointment) =>
+  isRunning(v) ? 'With dentist' : appointmentNames[v.status];
 export const scheduledAt = (v: Appointment) => new Date(v.date + 'T' + v.start).getTime();
 export const isPast = (v: Appointment, now: number) =>
-  !isRunning(v) && (v.status === 'Completed' || scheduledAt(v) < now);
-export const timeOf = (stamp: string) => {
+  !isRunning(v) && (v.status === AppointmentStatus.Completed || scheduledAt(v) < now);
+export const timeOf = (stamp: string | number) => {
   const value = new Date(stamp);
   return [value.getHours(), value.getMinutes(), value.getSeconds()].map(pad).join(':');
 };
@@ -20,7 +35,9 @@ export function elapsed(v: Appointment, now: number): string {
   return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(pad).join(':');
 }
 export function timings(rows: readonly Appointment[]) {
-  const recorded = rows.filter((v) => v.status === 'Completed' && v.actualStart && v.actualEnd);
+  const recorded = rows.filter(
+    (v) => v.status === AppointmentStatus.Completed && v.actualStart && v.actualEnd,
+  );
   const count = recorded.length;
   const avg = (milliseconds: (v: Appointment) => number) => {
     if (!count) return 0;
@@ -35,16 +52,7 @@ export function timings(rows: readonly Appointment[]) {
   };
 }
 
-// A single update owns both the visit clock and the associated plan entry.
-// Re-read inside the workspace lock to reject stale or concurrent clicks.
-export function changeVisitClock(
-  data: ClinicData,
-  id: string,
-  action: 'start' | 'end',
-  staffId: string,
-  now: Date,
-  sessionNote = '',
-): ClinicData {
+function visitForStaff(data: ClinicData, id: string, staffId: string) {
   const actor = data.staff.find((person) => person.id === staffId && person.active);
   const v = data.appointments.find((a) => a.id === id);
   if (
@@ -54,6 +62,44 @@ export function changeVisitClock(
     (actor.role === 'Dentist' && actor.id !== v.dentistId)
   )
     throw new Error('This action is unavailable in your workspace.');
+  return { actor, v };
+}
+
+export function undoVisitStart(
+  data: ClinicData,
+  original: Appointment,
+  staffId: string,
+  legacyStatus: BookingStatus = AppointmentStatus.Confirmed,
+): ClinicData {
+  const { v } = visitForStaff(data, original.id, staffId);
+  if (
+    !isRunning(v) ||
+    entryKey(v) !== entryKey(original) ||
+    data.plans.some((p) => p.sessions.some((s) => s.appointmentId === v.id))
+  )
+    throw new Error('This session has changed. Reopen the appointment.');
+  const { activeEntry, actualStart, startedBy, ...booking } = v;
+  const status = activeEntry?.previousStatus ?? legacyStatus;
+  if (status !== AppointmentStatus.Pending && status !== AppointmentStatus.Confirmed)
+    throw new Error('Use the session controls to record entry and exit.');
+  return {
+    ...data,
+    appointments: data.appointments.map((a) => (a.id === v.id ? { ...booking, status } : a)),
+  };
+}
+
+// A single update owns both the visit clock and the associated plan entry.
+// Re-read inside the workspace lock to reject stale or concurrent clicks.
+export function changeVisitClock(
+  data: ClinicData,
+  id: string,
+  action: 'start' | 'end',
+  staffId: string,
+  now: Date,
+  sessionNote = '',
+  expectedEntry?: string,
+): ClinicData {
+  const { actor, v } = visitForStaff(data, id, staffId);
   const stamp = now.toISOString();
   const plan = data.plans.find((p) => p.id === v.planId);
   let updated: Appointment;
@@ -71,7 +117,7 @@ export function changeVisitClock(
       (!plan ||
         plan.patientId !== v.patientId ||
         plan.dentistId !== v.dentistId ||
-        ['Completed', 'Cancelled'].includes(plan.status))
+        plan.status !== PlanStatus.InProgress)
     )
       throw new Error('Choose an open plan for this patient and dentist.');
     if (
@@ -82,22 +128,38 @@ export function changeVisitClock(
       )
     )
       throw new Error('The room, dentist or patient is still in another session. End it first.');
-    updated = { ...v, status: 'With dentist', actualStart: stamp, startedBy: actor.id };
-    if (plan?.status === 'Planned')
-      plans = plans.map((p) => (p.id === plan.id ? { ...p, status: 'In Progress' } : p));
+    updated = {
+      ...v,
+      actualStart: stamp,
+      startedBy: actor.id,
+      activeEntry: {
+        id: newId(),
+        previousStatus: v.status,
+      },
+    };
   } else {
-    if (!isRunning(v) || v.status !== 'With dentist')
-      throw new Error('This session is not running.');
+    if (!isRunning(v)) throw new Error('This session is not running.');
+    if (expectedEntry !== undefined && entryKey(v) !== expectedEntry)
+      throw new Error('This session has changed. Reopen the appointment.');
     if (now.getTime() < Date.parse(v.actualStart!))
       throw new Error('Check the device clock. End time precedes entry.');
-    updated = { ...v, status: 'Completed', actualEnd: stamp, endedBy: actor.id };
+    const { activeEntry, ...started } = v;
+    updated = {
+      ...started,
+      status: AppointmentStatus.Completed,
+      actualEnd: stamp,
+      endedBy: actor.id,
+    };
     if (plan) {
+      if (plan.sessions.some((s) => s.appointmentId === id))
+        throw new Error('This session is not running.');
       const entry = {
         id: 'visit-' + id,
+        ...(actor.role === 'Receptionist' ? { pendingReview: true } : {}),
         appointmentId: id,
         at: v.actualStart!,
         author: actor.name,
-        note: sessionNote.trim(),
+        note: actor.role === 'Receptionist' ? '' : sessionNote.trim(),
       };
       plans = plans.map((p) => (p.id === plan.id ? { ...p, sessions: [entry, ...p.sessions] } : p));
     }

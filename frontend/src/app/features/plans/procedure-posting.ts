@@ -1,7 +1,10 @@
+import { planNames } from '../../core/contracts';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Plan, PlanStatus } from '../../core/models';
+import { procedureRows, completionSessions } from '../../core/plan-sessions';
+import { timestampDate } from '../../core/date';
 import {
   postProcedures,
   procedureStatus,
@@ -19,6 +22,7 @@ import { PostingDialog, PostingActions } from '../finance/account-ui';
   templateUrl: './procedure-posting.html',
 })
 export class ProcedurePosting extends PostingDialog implements OnInit {
+  readonly planNames = planNames;
   readonly plan = input.required<Plan>();
   readonly index = input<number>();
   readonly next = input<PlanStatus>();
@@ -38,7 +42,7 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
     if (index !== undefined)
       this.form.controls.value.setValue(this.plan().procedures[index].fee / 1000);
   }
-  readonly changes = computed((): ProcedureChange[] => {
+  private readonly outcomes = computed((): ProcedureChange[] => {
     const p = this.plan(),
       idx = this.index(),
       next = this.next(),
@@ -48,18 +52,45 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
     return p.procedures.map((row, index) => {
       const old = procedureStatus(p, row);
       const status =
-        next === 'Cancelled'
+        next === PlanStatus.Cancelled
           ? 'Cancelled'
-          : next === 'Completed'
-            ? old === 'Cancelled' && p.status !== 'Cancelled'
+          : next === PlanStatus.Completed
+            ? old === 'Cancelled' && p.status !== PlanStatus.Cancelled
               ? 'Cancelled'
               : 'Completed'
-            : p.status === 'Completed' || p.status === 'Cancelled'
+            : p.status === PlanStatus.Completed || p.status === PlanStatus.Cancelled
               ? 'Planned'
               : old;
       return { index, value: row.fee, status };
     });
   });
+  readonly dateOf = timestampDate;
+  readonly selections = signal<Record<number, string>>({});
+  readonly sessionChoices = computed(() => {
+    const plan = this.plan();
+    const rows = procedureRows(plan);
+    return this.outcomes()
+      .filter(
+        (c) => c.status === 'Completed' && procedureStatus(plan, rows[c.index]) !== 'Completed',
+      )
+      .map((c) => {
+        const row = rows[c.index];
+        const sessions = completionSessions(plan, row.id);
+        const selected =
+          this.selections()[row.index] ?? (sessions.length === 1 ? sessions[0].id : '');
+        return { row, sessions, selected };
+      })
+      .filter((item) => item.sessions.length);
+  });
+  setSession(index: number, id: string) {
+    this.selections.update((s) => ({ ...s, [index]: id }));
+  }
+  readonly changes = computed(() =>
+    this.outcomes().map((change) => {
+      const choice = this.sessionChoices().find((o) => o.row.index === change.index);
+      return choice ? { ...change, completedSessionId: choice.selected } : change;
+    }),
+  );
   readonly preview = computed(() => {
     try {
       return {

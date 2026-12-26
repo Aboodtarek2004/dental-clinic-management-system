@@ -1,4 +1,8 @@
 import {
+  AppointmentStatus,
+  PlanStatus,
+  ToothProblem,
+  VisitType,
   AllergySeverity,
   AllergyStatus,
   AllergyType,
@@ -13,6 +17,15 @@ import {
 import { shiftDay } from './date';
 import { demoAccounts } from './account-seed';
 
+const demoVisitTypes = [
+  VisitType.Treatment,
+  VisitType.Consultation,
+  VisitType.Treatment,
+  VisitType.Consultation,
+  VisitType.FollowUp,
+  VisitType.FollowUp,
+  VisitType.Treatment,
+];
 const given =
   'Maya Sami Noor Rami Hala Yara Adam Dana Zaid Tala Leen Omar Dina Farah Karim Lara Lina Ruba Nadia Samir Hasan Hani Mariam Jana Sara Rawan Yasmin Nour Layla Nabil Rania Jude Tareq Amir Aya Mira Fadi Dalia'.split(
     ' ',
@@ -21,15 +34,6 @@ const family =
   'Haddad Khalil Mansour Aziz Saleh Hamdan Nasser Salem Ali Qasem Khalaf Shami Mahdi Jaber Karam Faris Taher Saad Barakat Matar Salim Hamad Awad Nasr Amin Eid Rashed Rahal Radi Habib Masri Azzam Darwish Yasin Naim Sabri'.split(
     ' ',
   );
-export const visitTypes = [
-  'Restoration',
-  'Checkup',
-  'Cleaning',
-  'Consultation',
-  'Crown review',
-  'Follow-up',
-  'Orthodontics',
-];
 const starts = [
   '09:00',
   '10:00',
@@ -113,12 +117,12 @@ export function createDemo(today: string): ClinicData {
         date,
         patientId: patient.id,
         dentistId: staff[1 + (i % 3)].id,
-        type: visitTypes[i % visitTypes.length],
+        type: demoVisitTypes[i % demoVisitTypes.length],
         roomId: 'R' + (1 + (i % 3)),
         ...(day === 2 && [1, 2].includes(i)
           ? {
               planId: i === 1 ? 'PL-0103' : 'PL-0104',
-              procedureId: i === 1 ? 'PL-0103-01' : 'PL-0104-01',
+              procedureIds: [i === 1 ? 'PL-0103-01' : 'PL-0104-01'],
             }
           : {}),
         ...(day < 2 && i !== 6 && i !== 9
@@ -138,13 +142,13 @@ export function createDemo(today: string): ClinicData {
         status:
           day < 2
             ? i === 6
-              ? 'Cancelled'
+              ? AppointmentStatus.Cancelled
               : i === 9
-                ? 'No-Show'
-                : 'Completed'
+                ? AppointmentStatus.NoShow
+                : AppointmentStatus.Completed
             : i % 5 === 2
-              ? 'Pending'
-              : 'Confirmed',
+              ? AppointmentStatus.Pending
+              : AppointmentStatus.Confirmed,
         notes: '',
       });
     }
@@ -341,7 +345,7 @@ export function createDemo(today: string): ClinicData {
       id: 'W-' + i,
       patientId: patients[i].id,
       dentistId: staff[1 + (i % 3)].id,
-      type: 'Checkup',
+      type: VisitType.Consultation,
       date: today,
     })),
     findings: [
@@ -349,7 +353,7 @@ export function createDemo(today: string): ClinicData {
         id: 'F-1',
         patientId: patients[0].id,
         tooth: 16,
-        condition: 'Filling',
+        condition: ToothProblem.Filling,
         note: 'Composite restoration recorded.',
         at: new Date(shiftDay(today, -1) + 'T09:30:00').toISOString(),
         author: 'Dr. Lina Saleh',
@@ -370,7 +374,7 @@ export function createDemo(today: string): ClinicData {
         patientId: patients[0].id,
         dentistId: 'lina',
         title: 'Restorative care',
-        status: 'Completed',
+        status: PlanStatus.Completed,
         date: today,
         procedures: invoices[0].items,
         sessions: [],
@@ -380,12 +384,11 @@ export function createDemo(today: string): ClinicData {
         patientId: patients[1].id,
         dentistId: 'omar',
         title: 'Crown restoration',
-        expectedSessions: 3,
-        status: 'In Progress',
+        status: PlanStatus.InProgress,
         date: shiftDay(today, -3),
         procedures: [
-          { label: 'Crown preparation', tooth: 26, fee: 100000 },
-          { label: 'Crown placement', tooth: 26, fee: 160000 },
+          { label: 'Crown preparation', tooth: 26, fee: 100000, expectedSessions: 2 },
+          { label: 'Crown placement', tooth: 26, fee: 160000, expectedSessions: 1 },
         ],
         sessions: [],
       },
@@ -394,10 +397,9 @@ export function createDemo(today: string): ClinicData {
         patientId: patients[2].id,
         dentistId: 'noor',
         title: 'Preventive care',
-        expectedSessions: 2,
-        status: 'Planned',
+        status: PlanStatus.InProgress,
         date: today,
-        procedures: [{ label: 'Cleaning', tooth: null, fee: 35000 }],
+        procedures: [{ label: 'Cleaning', tooth: null, fee: 35000, expectedSessions: 2 }],
         sessions: [],
       },
     ],

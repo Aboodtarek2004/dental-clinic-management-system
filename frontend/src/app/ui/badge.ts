@@ -34,14 +34,25 @@ export class Badge {
         'Due within 7 days',
         'Revision required',
         'Partially Approved',
-        'Decay',
+        'Caries',
+        'Calculus',
       ].includes(value)
     )
       return 'amber';
     if (
-      ['Overdue', 'Cancelled', 'No-Show', 'Rejected', 'Expired', 'Inactive', 'Missing'].includes(
-        value,
-      )
+      [
+        'Overdue',
+        'Cancelled',
+        'No-Show',
+        'Rejected',
+        'Expired',
+        'Inactive',
+        'Missing',
+        'Extracted',
+        'Pulpitis',
+        'Fracture',
+        'Non-restorable tooth',
+      ].includes(value)
     )
       return 'rose';
     if (['Planned', 'Draft', 'In Progress', 'Submitted', 'Crown', 'Root canal'].includes(value))

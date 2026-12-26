@@ -5,7 +5,8 @@ import { App } from './app/app';
 bootstrapApplication(App, appConfig).catch((error: unknown) => {
   const root = document.querySelector('app-root');
   if (!root) return;
-  const ar = document.documentElement.lang === 'ar' || navigator.language.startsWith('ar');
+  const ar =
+    document.documentElement.lang.split('-')[0] === 'ar' || navigator.language.startsWith('ar');
   const message = document.createElement('p');
   message.setAttribute('role', 'alert');
   const signIn = error instanceof Error && error.message.startsWith('Sign in to');

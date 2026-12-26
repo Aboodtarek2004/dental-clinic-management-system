@@ -1,4 +1,4 @@
-import { Component, inject, model } from '@angular/core';
+import { Component, inject, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../core/i18n/language';
 import { Procedure } from '../core/models';
@@ -26,16 +26,55 @@ export function validRows(items: readonly Procedure[]): boolean {
   selector: 'procedure-editor',
   imports: [FormsModule, Icon],
   templateUrl: './procedure-editor.html',
-  styles:
-    '.procedure-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(130px,.9fr) minmax(75px,.7fr) auto;gap:8px;align-items:end}.procedure-row input{width:100%;min-width:0}.procedure-row label{font-size:.82rem;display:grid;gap:4px}@media(max-width:510px){.procedure-row{grid-template-columns:1fr 1fr auto}.procedure-row label:first-child{grid-column:1/-1}}',
+  styles: `
+    .procedure-row {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(130px, 0.9fr) minmax(75px, 0.7fr) auto;
+      gap: 8px;
+      align-items: end;
+    }
+    .procedure-row.treatment {
+      grid-template-columns:
+        minmax(120px, 2fr) minmax(112px, 1fr) minmax(104px, 1fr) minmax(90px, 0.8fr)
+        auto;
+    }
+    .procedure-row input {
+      width: 100%;
+      min-width: 0;
+    }
+    .procedure-row label {
+      font-size: 0.82rem;
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    @media (max-width: 650px) {
+      .procedure-row,
+      .procedure-row.treatment {
+        grid-template-columns: 1fr 1fr auto;
+      }
+      .procedure-row label:first-child {
+        grid-column: 1/-1;
+      }
+      .treatment label:first-child {
+        grid-column: 1/2;
+      }
+      .treatment label:nth-child(2) {
+        grid-column: 2/4;
+      }
+    }
+  `,
 })
 export class ProcedureEditor {
   readonly i18n = inject(LanguageService);
   readonly items = model.required<Procedure[]>();
+  readonly withSessions = input(false);
   readonly fils = toFils;
   readonly general = ['Cleaning', 'Orthodontics', 'Checkup', 'Consultation'];
   add(): void {
-    this.items.update((items) => [...items, blankProcedure()]);
+    const item = blankProcedure();
+    if (this.withSessions()) item.expectedSessions = 1;
+    this.items.update((items) => [...items, item]);
   }
   remove(index: number): void {
     this.items.update((items) => items.filter((_, i) => i !== index));

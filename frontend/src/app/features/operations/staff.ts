@@ -1,9 +1,10 @@
+import { isRunning } from '../../core/visit-timing';
+import { AppointmentStatus, Role, roles, Staff } from '../../core/models';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { initials, minutesAt, newId } from '../../core/date';
-import { Role, roles, Staff } from '../../core/models';
 import { setRate } from '../../core/account-store';
 import { rateOn } from '../../core/accounts';
 import { occupiesSlot } from '../../core/scheduling';
@@ -92,9 +93,9 @@ export class StaffPage {
           const blocked = s.appointments.some(
             (a) =>
               a.dentistId === id &&
-              (a.date >= this.store.today() || a.status === 'With dentist') &&
+              (a.date >= this.store.today() || isRunning(a)) &&
               occupiesSlot(a.status) &&
-              a.status !== 'Completed' &&
+              a.status !== AppointmentStatus.Completed &&
               (!v.active ||
                 v.role !== 'Dentist' ||
                 a.start < v.start ||

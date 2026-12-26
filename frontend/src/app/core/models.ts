@@ -1,3 +1,13 @@
+import {
+  enAppointmentStatus as AppointmentStatus,
+  enVisitType as VisitType,
+  enAllergyType as AllergyType,
+  enAllergySeverity as AllergySeverity,
+  enAllergyStatus as AllergyStatus,
+  enToothProblemType as ToothProblem,
+  enToothSurface as ToothSurface,
+  TreatmentPlanStatus as PlanStatus,
+} from './contracts';
 import type { Laboratory, LabOrder } from './laboratory';
 import type { Accounts } from './accounts';
 
@@ -12,25 +22,23 @@ export interface Staff {
   start: string;
   end: string;
 }
-export enum AllergyType {
-  Drug = 1,
-  Food = 2,
-  Material = 3,
-  Environmental = 4,
-  Other = 5,
-}
-export enum AllergySeverity {
-  Unknown = 0,
-  Mild = 1,
-  Moderate = 2,
-  Severe = 3,
-}
-export enum AllergyStatus {
-  Unknown = 0,
-  Active = 1,
-  Inactive = 2,
-  Resolved = 3,
-}
+export {
+  AppointmentStatus,
+  VisitType,
+  AllergyType,
+  AllergySeverity,
+  AllergyStatus,
+  ToothProblem,
+  ToothSurface,
+  PlanStatus,
+};
+export {
+  appointmentStatuses,
+  visitTypes,
+  conditions,
+  toothSurfaces,
+  planStatuses,
+} from './contracts';
 export interface Allergy {
   id: string;
   allergen: string;
@@ -57,27 +65,27 @@ export interface Patient {
   history: string;
   registered: string;
 }
-export const appointmentStatuses = [
-  'Pending',
-  'Confirmed',
-  'With dentist',
-  'Completed',
-  'Cancelled',
-  'No-Show',
-] as const;
-export type AppointmentStatus = (typeof appointmentStatuses)[number];
+export type BookingStatus = AppointmentStatus.Pending | AppointmentStatus.Confirmed;
 export interface Appointment {
   roomId: string;
   planId?: string;
-  procedureId?: string;
+  /** Earlier V2 bookings could suggest procedures. Never infer completion from these. */
+  procedureIds?: string[];
   actualStart?: string;
+  /** Only present during a visit. An older running visit may predate this snapshot. */
+  activeEntry?: {
+    id: string;
+    previousStatus: BookingStatus;
+  };
   actualEnd?: string;
   startedBy?: string;
   endedBy?: string;
   id: string;
   patientId: string;
   dentistId: string;
-  type: string;
+  type: VisitType;
+  /** Original detail retained for older browser records only. */
+  legacyVisitType?: string;
   date: string;
   start: string;
   minutes: number;
@@ -87,17 +95,20 @@ export interface Appointment {
 export interface WaitEntry {
   id: string;
   patientId: string;
-  type: string;
+  type: VisitType;
+  /** Original detail retained for older browser records only. */
+  legacyVisitType?: string;
   dentistId: string;
   date: string;
 }
-export const conditions = ['Sound', 'Decay', 'Filling', 'Crown', 'Root canal', 'Missing'] as const;
-export type Condition = (typeof conditions)[number];
+// A nullable condition preserves older "Sound" observations without inventing a problem code.
+export type Condition = ToothProblem | null;
 export interface Finding {
   id: string;
   patientId: string;
   tooth: number;
   condition: Condition;
+  surface?: ToothSurface | null;
   note: string;
   at: string;
   author: string;
@@ -109,10 +120,10 @@ export interface ClinicalNote {
   at: string;
   author: string;
 }
-export const planStatuses = ['Planned', 'In Progress', 'Completed', 'Cancelled'] as const;
-export type PlanStatus = (typeof planStatuses)[number];
 export interface Procedure {
   id?: string;
+  expectedSessions?: number;
+  completedSessionId?: string;
   status?: 'Completed' | 'Cancelled' | 'Planned';
   label: string;
   tooth: number | null;
@@ -120,6 +131,9 @@ export interface Procedure {
 } // Monetary amounts use integer fils (1 JOD = 1,000 fils).
 export interface PlanSession {
   id: string;
+  /** Existing explicit links are preserved. New completions use Procedure.completedSessionId. */
+  procedureIds?: string[];
+  pendingReview?: boolean;
   labOrderId?: string;
   appointmentId?: string;
   at: string;
@@ -127,6 +141,7 @@ export interface PlanSession {
   author: string;
 }
 export interface Plan {
+  /** Earlier V2 workspaces stored a single estimate for the whole plan. */
   expectedSessions?: number;
   id: string;
   patientId: string;
@@ -138,6 +153,7 @@ export interface Plan {
   sessions: PlanSession[];
 }
 export interface Payment {
+  claimId?: string;
   id: string;
   requestId?: string;
   payer: 'Patient' | 'Insurer';
@@ -151,7 +167,18 @@ export interface InvoiceCommission {
   standaloneCompleted: boolean;
   fixed?: { amount: number; shares: Record<string, number> };
 }
+export interface InsuranceShare {
+  /** Empty for invoice-only cover. In that case, provider and member identify the insurer. */
+  policyId: string;
+  provider?: string;
+  member?: string;
+  amount: number;
+  /** Absent when the invoice specifies a fixed amount in fils. */
+  percent?: number;
+}
 export interface Invoice {
+  coverage?: InsuranceShare[];
+  /** Earlier invoices stored one policy directly. */
   policyId?: string;
   doctorCommission?: InvoiceCommission;
   requestId?: string;

@@ -1,6 +1,7 @@
+import { conditionName } from '../core/contracts';
+import { ToothProblem, Condition } from '../core/models';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { toothArches, toothSymbol } from '../core/dentition';
-import { Condition } from '../core/models';
 import { LanguageService } from '../core/i18n/language';
 
 @Component({
@@ -9,6 +10,7 @@ import { LanguageService } from '../core/i18n/language';
   styleUrl: './tooth-chart.css',
 })
 export class ToothChart {
+  readonly conditionName = conditionName;
   readonly i18n = inject(LanguageService);
   readonly primary = input(false);
   readonly selected = input.required<number[]>();
@@ -16,7 +18,8 @@ export class ToothChart {
   readonly picked = output<number>();
   readonly arches = computed(() => toothArches(this.primary()));
   glyph(t: number): string {
-    if (this.conditions().get(t) === 'Missing') return 'missing';
+    const problem = this.conditions().get(t);
+    if (problem === ToothProblem.Missing || problem === ToothProblem.Extracted) return 'missing';
     return toothSymbol(t);
   }
 }

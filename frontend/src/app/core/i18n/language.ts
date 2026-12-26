@@ -4,6 +4,7 @@ import type { MessageKey } from './arabic';
 
 export type Language = 'en' | 'ar';
 const preferenceKey = 'dental-clinic.language';
+const arabicLocale = 'ar-JO-u-ca-gregory-nu-latn';
 
 function createFormats(locale: string) {
   return {
@@ -33,7 +34,7 @@ export class LanguageService {
   private catalog?: typeof import('./arabic');
   readonly loadFailed = signal(false);
   private readonly formats = computed(() =>
-    createFormats(this.current() === 'ar' ? 'ar-JO-u-ca-gregory-nu-arab' : 'en-GB'),
+    createFormats(this.current() === 'ar' ? arabicLocale : 'en-GB'),
   );
 
   initialize(): Promise<void> {
@@ -68,7 +69,7 @@ export class LanguageService {
     }
     if (this.requested !== language) return;
     this.loadFailed.set(false);
-    this.document.documentElement.lang = language;
+    this.document.documentElement.lang = language === 'ar' ? arabicLocale : language;
     this.document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
     this.current.set(language);
     if (remember) {

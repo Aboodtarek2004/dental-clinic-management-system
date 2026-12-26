@@ -1,10 +1,11 @@
+import { ToothSurface, Condition, conditions } from '../../core/models';
+import { conditionName, surfaceNames, toothSurfaces } from '../../core/contracts';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { newId, timestampDate } from '../../core/date';
-import { Condition, conditions } from '../../core/models';
 import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
@@ -18,6 +19,8 @@ import { ToothChart } from '../../ui/tooth-chart';
   styleUrl: './dental-chart.css',
 })
 export class DentalChart {
+  readonly conditionName = conditionName;
+  readonly surfaceNames = surfaceNames;
   readonly i18n = inject(LanguageService);
   private saving = false;
   readonly patientId = input.required<string>();
@@ -26,7 +29,9 @@ export class DentalChart {
   readonly primary = signal(false);
   readonly tooth = signal(16);
   readonly editing = signal(false);
-  readonly condition = signal<Condition>('Sound');
+  readonly condition = signal<Condition>(null);
+  readonly surface = signal<ToothSurface | null>(null);
+  readonly surfaces = toothSurfaces;
   readonly note = signal('');
   readonly error = signal('');
   readonly conditions = conditions;
@@ -67,13 +72,24 @@ export class DentalChart {
     this.tooth.set(primary ? 55 : 16);
   }
   edit(): void {
-    this.condition.set(this.current().get(this.tooth()) ?? 'Sound');
+    this.condition.set(this.current().get(this.tooth()) ?? null);
+    this.surface.set(null);
     this.note.set('');
     this.error.set('');
     this.editing.set(true);
   }
   async save(): Promise<void> {
     if (this.saving) return;
+    const condition = this.condition(),
+      surface = this.surface();
+    if (
+      condition === null ||
+      !conditions.includes(condition) ||
+      (surface !== null && !toothSurfaces.includes(surface))
+    ) {
+      this.error.set('Choose a valid tooth problem and surface.');
+      return;
+    }
     this.saving = true;
     try {
       await this.store.mutate(
@@ -84,7 +100,8 @@ export class DentalChart {
               id: newId(),
               patientId: this.patientId(),
               tooth: this.tooth(),
-              condition: this.condition(),
+              condition,
+              surface,
               note: this.note().trim(),
               author: this.store.profile().name,
               at: new Date().toISOString(),

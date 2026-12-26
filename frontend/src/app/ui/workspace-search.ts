@@ -1,3 +1,5 @@
+import { appointmentLabel } from '../core/visit-timing';
+import { visitNames } from '../core/contracts';
 import { QueryStatus } from './query-status';
 import { Component, computed, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -62,12 +64,12 @@ export class WorkspaceSearch {
                 v.id,
                 this.store.patientName(v.patientId),
                 v.date,
-                v.type,
+                visitNames[v.type],
                 this.store.roomName(v.roomId),
                 this.store.staffName(v.dentistId),
                 v.planId,
-                this.i18n.label(v.type),
-                this.i18n.label(v.status),
+                this.i18n.label(visitNames[v.type]),
+                this.i18n.label(appointmentLabel(v)),
               ].join(' '),
             ),
           (v) => ({
@@ -75,7 +77,7 @@ export class WorkspaceSearch {
             detail: [
               this.i18n.date(v.date),
               this.i18n.time(v.start),
-              this.i18n.label(v.type),
+              this.i18n.label(visitNames[v.type]),
               this.store.roomName(v.roomId),
             ].join(' · '),
             path: ['/appointments'],

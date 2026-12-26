@@ -1,3 +1,4 @@
+import { AppointmentStatus, VisitType } from '../models';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
@@ -26,10 +27,10 @@ describe('Arabic and English workspaces', () => {
     const i18n = TestBed.inject(LanguageService);
     await i18n.initialize();
     expect(document.documentElement.dir).toBe('rtl');
-    expect(i18n.money(35125)).toBe('٣٥٫١٢٥');
+    expect(i18n.money(35125)).toBe('35.125');
     expect(i18n.visits(2)).toBe('زيارتان');
-    expect(i18n.visits(4)).toBe('٤ زيارات');
-    expect(i18n.visits(14)).toBe('١٤ زيارة');
+    expect(i18n.visits(4)).toBe('4 زيارات');
+    expect(i18n.visits(14)).toBe('14 زيارة');
     expect(i18n.date('2026-11-21', 'long')).toContain('السبت');
     await i18n.setLanguage('en');
     TestBed.resetTestingModule();
@@ -38,6 +39,22 @@ describe('Arabic and English workspaces', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
     expect(reopened.money(35125)).toBe('35.125');
+  });
+
+  it('uses 0–9 in Arabic amounts, percentages, dates, clocks, room names and translations', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    expect(document.documentElement.lang).toContain('nu-latn');
+    expect(i18n.number(1234567.5)).toBe('1,234,567.5');
+    expect(i18n.money(7335000)).toBe('7,335');
+    expect(i18n.percent(30.25).replace(/[\u200e\u200f]/g, '')).toBe('30.25%');
+    expect(i18n.time('09:03:59')).toBe('09:03:59');
+    expect(i18n.date('2026-12-26', 'long')).toMatch(/26 .+ 2026/);
+    expect(i18n.date('2026-12-26', 'dayMonth')).toContain('26');
+    expect(i18n.date('2026-12-26', 'month')).toContain('2026');
+    expect(TestBed.inject(ClinicStore).roomName('R2')).toBe('غرفة 2');
+    const { arabic } = await import('./arabic');
+    expect(Object.values(arabic).join(' ')).not.toMatch(/[٠-٩۰-۹]/);
   });
 
   it('keeps the selected FDI tooth and anatomical orientation when the interface changes', async () => {
@@ -70,15 +87,15 @@ describe('Arabic and English workspaces', () => {
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
     const select = root.querySelector<HTMLSelectElement>('select[formControlName="type"]')!;
-    const option = [...select.options].find((item) => item.textContent.trim() === 'تنظيف الأسنان')!;
+    const option = [...select.options].find((item) => item.textContent.trim() === 'علاج')!;
     select.value = option.value;
     select.dispatchEvent(new Event('change'));
     fixture.componentInstance.form.controls.notes.setValue('مراجعة تجريبية');
     await fixture.componentInstance.save();
     expect(clinic.visits().find((visit) => visit.notes === 'مراجعة تجريبية')).toMatchObject({
       patientId: 'P-1042',
-      type: 'Cleaning',
-      status: 'Confirmed',
+      type: VisitType.Treatment,
+      status: AppointmentStatus.Confirmed,
       start: '09:00',
     });
   });

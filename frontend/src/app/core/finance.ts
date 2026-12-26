@@ -1,5 +1,6 @@
-import { Claim, ClinicData, Invoice, Payment, Procedure } from './models';
+import { PlanStatus, Claim, ClinicData, Invoice, Payment, Procedure } from './models';
 import { verifyPolicy } from './policies';
+import { claimShare, receivedFor, validateSplit } from './insurance-shares';
 import { isFdiTooth } from './dentition';
 export const toFils = (amount: number): number => Math.round(amount * 1000);
 export const subtotal = (items: readonly Procedure[]): number =>
@@ -10,6 +11,7 @@ export const netInvoiceTotal = (invoice: Invoice): number =>
 export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: Invoice): void {
   if (!s.patients.some((p) => p.id === draft.patientId))
     throw new Error('Select a registered patient.');
+  validateSplit(draft, netInvoiceTotal(draft));
   verifyPolicy(s, draft, original);
   if (draft.planId && s.invoices.some((i) => i.id !== original?.id && i.planId === draft.planId))
     throw new Error('This treatment plan already has an invoice.');
@@ -19,7 +21,7 @@ export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: I
       (p) =>
         p.id === draft.planId &&
         p.patientId === draft.patientId &&
-        (p.status !== 'Cancelled' || p.id === original?.planId),
+        (p.status !== PlanStatus.Cancelled || p.id === original?.planId),
     )
   )
     throw new Error('Select an active treatment plan belonging to this patient.');
@@ -69,7 +71,9 @@ export function invoiceStatus(invoice: Invoice): string {
 }
 export function paymentLimit(invoice: Invoice, payer: Payment['payer'], claim?: Claim): number {
   const balance = balances(invoice);
-  return payer === 'Patient'
-    ? balance.patientBalance
-    : Math.max(0, Math.min(balance.insurerBalance, (claim?.approved ?? 0) - balance.insurerPaid));
+  if (payer === 'Patient') return balance.patientBalance;
+  if (!claim || !['Approved', 'Partially Approved'].includes(claim.status)) return 0;
+  const allowed =
+    Math.min(claimShare(invoice, claim), claim.approved) - receivedFor(invoice, claim);
+  return Math.max(0, Math.min(balance.insurerBalance, allowed));
 }

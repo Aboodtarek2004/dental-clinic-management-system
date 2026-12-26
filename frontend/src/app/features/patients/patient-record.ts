@@ -1,3 +1,5 @@
+import { appointmentLabel } from '../../core/visit-timing';
+import { visitNames, conditionName, planNames, surfaceNames } from '../../core/contracts';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -51,6 +53,9 @@ const recordSections: Record<string, string> = {
   templateUrl: './patient-record.html',
 })
 export class PatientRecord {
+  readonly visitNames = visitNames;
+  readonly planNames = planNames;
+  readonly appointmentLabel = appointmentLabel;
   readonly i18n = inject(LanguageService);
   private saving = false;
   readonly id = input.required<string>();
@@ -100,7 +105,7 @@ export class PatientRecord {
     const result = this.visits().map((v) => ({
       id: v.id,
       at: v.date + 'T' + v.start,
-      title: this.i18n.label(v.type) + ' · ' + this.i18n.label(v.status),
+      title: this.i18n.label(visitNames[v.type]) + ' · ' + this.i18n.label(appointmentLabel(v)),
       note: [
         this.i18n.time(v.start),
         this.store.staffName(v.dentistId),
@@ -132,7 +137,10 @@ export class PatientRecord {
           id: f.id,
           at: f.at,
           title:
-            this.i18n.t('Tooth {tooth}', { tooth: f.tooth }) + ' · ' + this.i18n.label(f.condition),
+            this.i18n.t('Tooth {tooth}', { tooth: f.tooth }) +
+            ' · ' +
+            this.i18n.label(conditionName(f.condition)) +
+            (f.surface ? ' · ' + this.i18n.label(surfaceNames[f.surface]) : ''),
           note: f.note,
         });
       for (const p of this.plans())
@@ -140,7 +148,7 @@ export class PatientRecord {
           id: p.id,
           at: p.date,
           title: this.i18n.t('Treatment plan') + ' · ' + p.title,
-          note: this.i18n.label(p.status),
+          note: this.i18n.label(planNames[p.status]),
         });
     }
     return result.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());

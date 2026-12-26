@@ -111,6 +111,41 @@ app-patient-record ui-allergy-alert {
 .plan-sessions small {
   display: block;
 }
+.session-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 18px;
+  padding: 9px 12px;
+  font-size: 0.88rem;
+  color: #134f4a;
+  background: #e5f6f2;
+  border-radius: 8px;
+}
+.session-summary b {
+  margin-inline-start: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.session-summary strong {
+  flex-basis: 100%;
+}
+.session-summary.over-estimate,
+.extra-count {
+  background: #fff3d7;
+  color: #814212;
+}
+.extra-count {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.plan-sessions .completed-line {
+  margin-top: 6px;
+  font-size: 0.92rem;
+  color: #10735d;
+  font-weight: 650;
+}
 .step-choices {
   display: flex;
   gap: 9px;

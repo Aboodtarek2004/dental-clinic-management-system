@@ -33,50 +33,24 @@
         >
       }
       <procedure-editor [(items)]="items" />
-      @if (policies().length) {
-        <label
-          >{{ i18n.t('Patient policy')
-          }}<select name="policy" [(ngModel)]="policyId" [disabled]="lockedOwner()">
-            <option value="">{{ i18n.t('No policy selected') }}</option>
-            @for (p of policies(); track p.id) {
-              <option [value]="p.id">
-                {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }} ·
-                {{ i18n.money(p.limit) }} {{ i18n.t('JOD') }}
-              </option>
-            }
-          </select></label
-        >
-      }
-
-      <div class="form-grid">
-        <label
-          >{{ i18n.t('Discount (JOD)')
-          }}<input
-            dir="ltr"
-            type="number"
-            step=".001"
-            min="0"
-            name="discount"
-            [ngModel]="discount()"
-            (ngModelChange)="discount.set($event)"
-        /></label>
-        <label
-          >{{ i18n.t('Insurer share (JOD)')
-          }}<input
-            dir="ltr"
-            type="number"
-            step=".001"
-            min="0"
-            name="insurance"
-            [ngModel]="insurer()"
-            (ngModelChange)="insurer.set($event)"
-        /></label>
-      </div>
-      <div class="ledger-line">
-        <strong>{{ i18n.t('Invoice total') }}</strong><strong
-          >{{ i18n.money(total()) }} {{ i18n.t('JOD') }}</strong
-        >
-      </div>
+      <label class="field"
+        >{{ i18n.t('Discount (JOD)') }}
+        <input
+          dir="ltr"
+          type="number"
+          step=".001"
+          min="0"
+          name="discount"
+          [ngModel]="discount()"
+          (ngModelChange)="discount.set($event)"
+        />
+      </label>
+      <insurance-split
+        [patientId]="patient()"
+        [date]="date()"
+        [total]="total()"
+        [(rows)]="shares"
+      />
       @if (error()) {
         <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
       }

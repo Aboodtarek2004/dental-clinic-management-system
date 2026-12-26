@@ -148,8 +148,8 @@
               <dd>{{ i18n.money(i.insurerShare) }} {{ i18n.t('JOD') }}</dd>
             </div>
             <div>
-              <dt>{{ i18n.t('Approved claim') }}</dt>
-              <dd>{{ i18n.money(claim()?.approved ?? 0) }} {{ i18n.t('JOD') }}</dd>
+              <dt>{{ i18n.t('Total approved') }}</dt>
+              <dd>{{ i18n.money(approved()) }} {{ i18n.t('JOD') }}</dd>
             </div>
             <div>
               <dt>{{ i18n.t('Received from insurer') }}</dt>
@@ -160,22 +160,83 @@
               <dd>{{ i18n.money(b.insurerBalance) }} {{ i18n.t('JOD') }}</dd>
             </div>
           </dl>
-          @if (linkedPolicy(); as p) {
-            <p>
-              <strong>{{ i18n.t('Patient policy') }}</strong> ·
-              <bdi>{{ p.provider }} · {{ p.member }}</bdi>
-            </p>
-          }
-          @if (i.insurerShare > 0) {
-            <a
-              class="row-link no-print"
-              routerLink="/insurance"
-              [queryParams]="{ invoice: i.id }"
-              >{{ i18n.t(claim() ? 'Open claim' : 'Create claim') }}</a
-            >
-          }
         </section>
       </div>
+      @if (breakdown().length) {
+        <section class="panel insurer-breakdown">
+          <div class="panel-head">
+            <h2>{{ i18n.t('Insurance split') }}</h2>
+            <button type="button" class="btn no-print" (click)="openInsurance(i, true)">
+              + {{ i18n.t('Add another policy') }}
+            </button>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ i18n.t('Patient policy') }}</th>
+                  <th class="amount">{{ i18n.t('Allocated share') }}</th>
+                  <th class="amount">{{ i18n.t('Approved amount') }}</th>
+                  <th class="amount">{{ i18n.t('Received') }}</th>
+                  <th class="amount">{{ i18n.t('Outstanding share') }}</th>
+                  <th>{{ i18n.t('Claim') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of breakdown(); track row.option) {
+                  <tr>
+                    <td>
+                      <strong>{{ row.provider ?? i18n.t('No policy selected') }}</strong><small>{{
+                        row.member
+                      }}</small>
+                    </td>
+                    <td class="amount">
+                      {{ i18n.money(row.amount) }} {{ i18n.t('JOD') }}
+                      @if (row.percent != null) {
+                        <small>{{ i18n.percent(row.percent) }}</small>
+                      }
+                    </td>
+                    <td class="amount">
+                      {{ i18n.money(row.claim?.approved ?? 0) }} {{ i18n.t('JOD') }}
+                    </td>
+                    <td class="amount">{{ i18n.money(row.paid) }} {{ i18n.t('JOD') }}</td>
+                    <td class="amount">{{ i18n.money(row.remaining) }} {{ i18n.t('JOD') }}</td>
+                    <td>
+                      @if (row.claim; as c) {
+                        <ui-badge [value]="c.status" /><small
+                          ><bdi>{{ c.id }}</bdi></small
+                        >
+                      }
+                      <a
+                        class="row-link no-print"
+                        routerLink="/insurance"
+                        [queryParams]="{
+                          invoice: i.id,
+                          policy: row.option || undefined,
+                          claim: row.claim?.id,
+                        }"
+                      >
+                        {{ i18n.t(row.claim ? 'Open claim' : 'Create claim') }}
+                      </a>
+                      @if (row.limit > 0) {
+                        <div>
+                          <button
+                            type="button"
+                            class="row-link no-print"
+                            (click)="openPayment(row.claim?.id)"
+                          >
+                            {{ i18n.t('Record insurer payment') }}
+                          </button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
       <section class="panel">
         <div class="panel-head">
           <h2>{{ i18n.t('Payment history') }}</h2>
@@ -198,7 +259,7 @@
                     <button class="row-link" (click)="receipt.set(p)">{{ p.id }}</button>
                   </td>
                   <td>{{ i18n.date(p.date) }}</td>
-                  <td>{{ i18n.label(p.payer) }}</td>
+                  <td>{{ payerName(p) }}</td>
                   <td>{{ i18n.label(p.method) }}</td>
                   <td class="amount">{{ i18n.money(p.amount) }} {{ i18n.t('JOD') }}</td>
                 </tr>
@@ -214,45 +275,20 @@
     </div>
     @if (editingInsurance(); as original) {
       <ui-dialog
+        [wide]="true"
         [heading]="i18n.t('Edit insurance share')"
         (dismissed)="!insuranceBusy() && editingInsurance.set(null)"
       >
         <form ngNativeValidate (ngSubmit)="saveInsurance(original)">
-          @if (!claim() && policies().length) {
-            <label
-              >{{ i18n.t('Patient policy')
-              }}<select name="policy" [(ngModel)]="policyId">
-                <option value="">{{ i18n.t('No policy selected') }}</option>
-                @for (p of policies(); track p.id) {
-                  <option [value]="p.id">
-                    {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }}
-                  </option>
-                }
-              </select></label
-            >
-          }
           <p>
             <bdi>{{ original.id }}</bdi> · <bdi>{{ store.patientName(original.patientId) }}</bdi>
           </p>
-          <label
-            >{{ i18n.t('Insurer share (JOD)') }}
-            <input
-              name="insurance"
-              type="number"
-              required
-              min="0"
-              step=".001"
-              [ngModel]="insuranceAmount()"
-              (ngModelChange)="insuranceAmount.set($event)"
-            />
-          </label>
-          <div class="ledger-line">
-            <span>{{ i18n.t('Patient share') }}</span>
-            <strong
-              >{{ i18n.money(b.total - (insuranceAmount() ?? 0) * 1000) }}
-              {{ i18n.t('JOD') }}</strong
-            >
-          </div>
+          <insurance-split
+            [patientId]="original.patientId"
+            [date]="original.date"
+            [total]="b.total"
+            [(rows)]="shares"
+          />
           @if (error()) {
             <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
           }
@@ -283,6 +319,27 @@
               <option value="Insurer">{{ i18n.t('Insurer') }}</option>
             </select></label
           >
+          @if (payer() === 'Insurer') {
+            <label
+              >{{ i18n.t('Insurance claim') }}
+              <select name="claim" [ngModel]="paymentClaim()" (ngModelChange)="pickClaim($event)">
+                <option value="">
+                  {{ i18n.t('Choose the insurance claim for this payment.') }}
+                </option>
+                @for (row of breakdown(); track row.option) {
+                  @if (row.claim; as c) {
+                    <option [value]="c.id" [disabled]="row.limit <= 0">
+                      {{ c.provider }} · {{ c.member }} · {{ c.id }} · {{ i18n.money(row.limit) }}
+                      {{ i18n.t('JOD') }}
+                    </option>
+                  }
+                }
+              </select>
+            </label>
+            @if (!limit() && (paymentClaim() || !claims().length)) {
+              <small>{{ i18n.t('An approved claim with an unpaid balance is required.') }}</small>
+            }
+          }
           <div class="message">
             {{ i18n.t('Available to record') }} · {{ i18n.money(limit()) }} {{ i18n.t('JOD') }}
           </div>
@@ -313,7 +370,7 @@
           }
           <div class="form-actions">
             <button class="btn" type="button" (click)="paying.set(false)">
-              {{ i18n.t('Cancel') }}</button><button class="btn primary">
+              {{ i18n.t('Cancel') }}</button><button class="btn primary" [disabled]="limit() <= 0">
               {{ i18n.t('Save payment') }}
             </button>
           </div>
@@ -338,7 +395,7 @@
           </div>
           <div>
             <dt>{{ i18n.t('Payer / method') }}</dt>
-            <dd>{{ i18n.label(r.payer) }} / {{ i18n.label(r.method) }}</dd>
+            <dd>{{ payerName(r) }} / {{ i18n.label(r.method) }}</dd>
           </div>
           <div>
             <dt>{{ i18n.t('Amount received') }}</dt>

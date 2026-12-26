@@ -1,3 +1,17 @@
+import {
+  VisitType,
+  AppointmentStatus,
+  PlanStatus,
+  ToothProblem,
+  ToothSurface,
+  AllergySeverity,
+  AllergyStatus,
+  AllergyType,
+  type Patient,
+  type Staff,
+  type Invoice,
+  type Claim,
+} from '../models';
 import { financialSummary } from '../accounts';
 import { provideRouter } from '@angular/router';
 import { Reports } from '../../features/operations/reports';
@@ -13,7 +27,6 @@ import { ClinicStore } from '../clinic-store';
 import { ClinicFiles } from '../attachments';
 import { API_BASE, reloadWorkspace } from './api-client';
 import { RecordCorrections } from '../record-corrections';
-import type { Patient, Staff, Invoice, Claim } from '../models';
 
 const person: Staff = {
   id: 'server-staff',
@@ -265,6 +278,75 @@ describe('connected clinic workspace', () => {
     expect(store.data().claims[0].status).toBe('Paid');
     await store.recordPayment(invoice.id, payment, 'payment-1');
   });
+  it.each([
+    ['/api/appointments', { status: 6, type: 1 }],
+    ['/api/waiting-list', { type: '2' }],
+    ['/api/treatment-plans', { status: 'Planned' }],
+    ['/api/tooth-findings', { condition: 0 }],
+    ['/api/tooth-findings', { condition: 1, surface: 9 }],
+  ] as const)('rejects unsupported codes from %s', async (path, row) => {
+    await expect(load([person], { [path]: [row] })).rejects.toThrow('unsupported clinic code');
+    expect(store.data().appointments).toEqual([]);
+  });
+  it('posts numeric plan, tooth and allergy codes and preserves both unknown zeros', async () => {
+    const api = TestBed.inject(ClinicResources);
+    const plan = api.plans
+      .save(
+        {
+          id: 'p',
+          title: 'Care',
+          status: PlanStatus.InProgress,
+          procedures: [],
+          sessions: [],
+          patientId: 'p1',
+          dentistId: 'd1',
+          date: '2026-01-02',
+        },
+        false,
+      )
+      .send(etag.ETag);
+    const planReq = http.expectOne('/api/treatment-plans');
+    expect(planReq.request.body.status).toBe(1);
+    planReq.flush(null, { headers: updated });
+    await plan;
+    const finding = api.patients
+      .addFinding({
+        id: 'f',
+        patientId: 'p1',
+        tooth: 16,
+        condition: ToothProblem.Caries,
+        surface: ToothSurface.Palatal,
+        note: '',
+        at: '2026-01-02T08:00:00Z',
+        author: 'Test',
+      })
+      .send(etag.ETag);
+    const req = http.expectOne('/api/patients/p1/findings');
+    expect(req.request.body).toMatchObject({ condition: 1, surface: 8 });
+    req.flush(null, { headers: updated });
+    await finding;
+    const update = api.patients
+      .update({
+        ...patient,
+        allergies: [
+          {
+            id: 'a',
+            allergen: 'test',
+            reaction: '',
+            author: 'Test',
+            updatedAt: '2026-01-02T08:00:00Z',
+            type: AllergyType.Material,
+            severity: AllergySeverity.Unknown,
+            status: AllergyStatus.Unknown,
+          },
+        ],
+      })
+      .send(etag.ETag);
+    const patientReq = http.expectOne('/api/patients/p1');
+    expect(patientReq.request.body.allergies[0]).toMatchObject({ type: 3, severity: 0, status: 0 });
+    patientReq.flush(null, { headers: updated });
+    await update;
+  });
   it('books a waiting-list patient with one server transaction', async () => {
     await load();
     const booking = TestBed.inject(ClinicResources).appointments.save(
@@ -276,8 +358,8 @@ describe('connected clinic workspace', () => {
         date: '2026-01-02',
         start: '09:00',
         minutes: 30,
-        type: 'Visit',
-        status: 'Pending',
+        type: VisitType.Consultation,
+        status: AppointmentStatus.Pending,
         notes: '',
       },
       false,
@@ -285,7 +367,7 @@ describe('connected clinic workspace', () => {
     );
     const pending = booking.send(etag.ETag);
     const req = http.expectOne({ method: 'POST', url: '/api/appointments?waitingId=w%2F1' });
-    expect(req.request.body.patientId).toBe('p1');
+    expect(req.request.body).toMatchObject({ patientId: 'p1', type: 1, status: 1 });
     req.flush(null, { headers: updated });
     expect(await pending).toBe(updated.ETag);
     http.expectNone('/api/waiting-list/w%2F1');

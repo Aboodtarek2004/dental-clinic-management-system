@@ -19,18 +19,9 @@
           }
         </select></label
       >
-      <label
-        >{{ i18n.t('Expected sessions')
-        }}<input
-          type="number"
-          dir="ltr"
-          min="1"
-          max="999"
-          step="1"
-          formControlName="expectedSessions"
-      /></label>
     </div>
-    <procedure-editor [(items)]="items" />
+    <procedure-editor [withSessions]="true" [(items)]="items" />
+    <small>{{ i18n.t('The estimate does not limit the number of sessions.') }}</small>
     <div class="ledger-line">
       <strong>{{ i18n.t('Estimated total') }}</strong><strong
         >{{ i18n.money(total(items())) }} {{ i18n.t('JOD') }}</strong

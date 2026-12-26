@@ -10,13 +10,14 @@
   <select [(ngModel)]="type" [attr.aria-label]="i18n.t('Visit type')">
     <option value="">{{ i18n.t('All visit types') }}</option>
     @for (t of types; track t) {
-      <option [value]="t">{{ i18n.label(t) }}</option>
+      <option [ngValue]="t">{{ i18n.label(visitNames[t]) }}</option>
     }
   </select>
   <select [(ngModel)]="status" [attr.aria-label]="i18n.t('Status')">
     <option value="">{{ i18n.t('All statuses') }}</option>
+    <option value="running">{{ i18n.label('With dentist') }}</option>
     @for (s of statuses; track s) {
-      <option [value]="s">{{ i18n.label(s) }}</option>
+      <option [ngValue]="s">{{ i18n.label(appointmentNames[s]) }}</option>
     }
   </select>
   @if (past()) {
@@ -73,7 +74,10 @@
           <ui-allergy-alert [compact]="true" [patientId]="v.patientId" />
         }
         <small
-          >{{ i18n.label(v.type) }}
+          >{{ i18n.label(visitNames[v.type]) }}
+          @if (v.legacyVisitType) {
+            · {{ i18n.label(v.legacyVisitType) }}
+          }
           @if (v.planId) {
             · <bdi>{{ v.planId }}</bdi>
           }
@@ -83,7 +87,7 @@
         <bdi>{{ store.staffName(v.dentistId) }}</bdi><small>{{ store.roomName(v.roomId) }}</small>
       </div>
       <div>
-        <ui-badge [value]="v.status" />
+        <ui-badge [value]="appointmentLabel(v)" />
         @if (past()) {
           <small>{{ i18n.t('{count} minutes', { count: i18n.number(v.minutes) }) }}</small>
         }

@@ -1,12 +1,12 @@
+import { VisitType, AppointmentStatus, Appointment, appointmentStatuses } from '../../core/models';
+import { appointmentLabel, isRunning, isPast, timings } from '../../core/visit-timing';
+import { visitNames, appointmentNames, visitTypes } from '../../core/contracts';
 import { Component, computed, inject, input, output, signal, DestroyRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
-import { Appointment, appointmentStatuses } from '../../core/models';
 import { patientMatcher } from '../../core/i18n/search';
-import { isPast, timings } from '../../core/visit-timing';
-import { visitTypes } from '../../core/seed';
 import { Badge } from '../../ui/badge';
 import { VisitTime } from '../../ui/visit-time';
 import { AllergyAlert } from '../../ui/allergy-alert';
@@ -20,14 +20,17 @@ import { Icon } from '../../ui/icon';
   styleUrl: './visit-list.css',
 })
 export class VisitList {
+  readonly visitNames = visitNames;
+  readonly appointmentNames = appointmentNames;
+  readonly appointmentLabel = appointmentLabel;
   readonly store = inject(ClinicStore);
   readonly i18n = inject(LanguageService);
   readonly rows = input.required<Appointment[]>();
   readonly past = input(false);
   readonly edit = output<Appointment>();
   readonly query = signal('');
-  readonly type = signal('');
-  readonly status = signal('');
+  readonly type = signal<VisitType | ''>('');
+  readonly status = signal<AppointmentStatus | 'running' | ''>('');
   readonly from = signal('');
   readonly to = signal('');
   readonly now = signal(Date.now());
@@ -47,7 +50,8 @@ export class VisitList {
           (isPast(v, this.now()) &&
             (!this.from() || v.date >= this.from()) &&
             (!this.to() || v.date <= this.to()))) &&
-        (!this.status() || v.status === this.status()) &&
+        (!this.status() ||
+          (isRunning(v) ? this.status() === 'running' : v.status === this.status())) &&
         (!this.type() || v.type === this.type()) &&
         !!p &&
         match(p)

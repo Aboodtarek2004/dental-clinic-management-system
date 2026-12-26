@@ -44,10 +44,10 @@
                 routerLink="/appointments"
                 [queryParams]="{ date: v.date, visit: v.id }"
                 >{{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> ·
-                {{ i18n.label(v.type) }}</a
+                {{ i18n.label(visitNames[v.type]) }}</a
               ><small>{{ store.staffName(v.dentistId) }} · {{ store.roomName(v.roomId) }}</small>
             </div>
-            <ui-visit-time [visit]="v" /><ui-badge class="push" [value]="v.status" />
+            <ui-visit-time [visit]="v" /><ui-badge class="push" [value]="appointmentLabel(v)" />
           </li>
         } @empty {
           <li class="empty">{{ i18n.t('No visits or clinical entries recorded yet.') }}</li>
@@ -107,7 +107,7 @@
             <a class="row-link" routerLink="/plans" [queryParams]="{ plan: plan.id }">{{
               plan.title
             }}</a><small>{{ plan.id }}</small
-            ><ui-badge class="push" [value]="plan.status" />
+            ><ui-badge class="push" [value]="planNames[plan.status]" />
           </li>
         } @empty {
           <li class="empty">{{ i18n.t('No treatment plans yet.') }}</li>

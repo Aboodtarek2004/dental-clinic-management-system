@@ -1,15 +1,32 @@
+import {
+  appointmentLabel,
+  changeVisitClock,
+  elapsed,
+  timings,
+  isPast,
+  entryKey,
+} from './visit-timing';
+import {
+  AppointmentStatus,
+  VisitType,
+  PlanStatus,
+  AllergySeverity,
+  AllergyType,
+  AllergyStatus,
+  Appointment,
+} from './models';
 import { TestBed } from '@angular/core/testing';
 import { firstOpening } from './scheduling';
 import { ClinicStore } from './clinic-store';
 import { dateKey, shiftDay } from './date';
-import { changeVisitClock, elapsed, timings, isPast } from './visit-timing';
 import { allergyAlerts, validateAllergies } from './allergies';
-import { AllergySeverity, AllergyType, AllergyStatus, Appointment } from './models';
 import { toothArches, toothSymbol, isFdiTooth } from './dentition';
 import { createDemo } from './seed';
 import { policiesOn } from './policies';
 import { RecordCorrections } from './record-corrections';
 import { validRows } from '../ui/procedure-editor';
+import { linkPreviousSessions, sessionProgress, sessionsFor } from './plan-sessions';
+import { sessionPreview } from './session-outcome';
 
 describe('Independent V2 clinic', () => {
   let store: ClinicStore;
@@ -23,18 +40,259 @@ describe('Independent V2 clinic', () => {
   function visit(overrides: Partial<Appointment> = {}): Appointment {
     return {
       id: 'visit-X',
-      type: 'Cleaning',
+      type: VisitType.Treatment,
       date: shiftDay(store.today(), 7),
       patientId: 'P-1042',
       roomId: 'R1',
       dentistId: 'lina',
-      status: 'Pending',
+      status: AppointmentStatus.Pending,
       start: '11:00',
       minutes: 60,
       notes: '',
       ...overrides,
     };
   }
+  it('allows a fifth session, counts a shared visit once and keeps prices and estimates unchanged', async () => {
+    const day = store.today();
+    const id = await store.savePlan({
+      id: '',
+      patientId: 'P-1042',
+      dentistId: 'lina',
+      title: 'Care',
+      date: day,
+      status: PlanStatus.InProgress,
+      sessions: [],
+      procedures: [
+        { label: 'Cleaning', tooth: null, fee: 45000, expectedSessions: 4 },
+        { label: 'Filling', tooth: 16, fee: 70000, expectedSessions: 2 },
+      ],
+    });
+    const plan = () => store.plans().find((p) => p.id === id)!;
+    const [clean, fill] = plan().procedures.map((p) => p.id!);
+    const progress = (pid: string) => sessionProgress(plan(), pid, store.visits(), day);
+    const before = store.data();
+    for (let i = 1; i <= 4; i++) await store.recordSession(id, [clean], day, 'Session ' + i);
+    expect(progress(clean)).toMatchObject({
+      completed: 4,
+      expected: 4,
+      booked: 0,
+      nextIsExtra: true,
+    });
+    const fifth = visit({
+      date: day,
+      start: '08:00',
+      minutes: 30,
+      planId: id,
+    });
+    await store.saveAppointment(fifth);
+    expect(progress(clean)).toMatchObject({ completed: 4, booked: 0, additional: 0 });
+    expect(progress(fill)).toMatchObject({ completed: 0, booked: 0 });
+    await store.visitClock(fifth.id, 'start');
+    const completed = [clean, fill];
+    const source = {
+      kind: 'exit' as const,
+      visitId: fifth.id,
+      entryId: entryKey(store.running()[0]),
+      at: Date.now(),
+    };
+    const outcome = {
+      planId: id,
+      source,
+      completed,
+      note: 'Same visit',
+      expected: sessionPreview(store.data(), plan(), completed).expected,
+    };
+    await expect(store.finishSession({ ...outcome, expected: 'out-of-date' })).rejects.toThrow(
+      'preview',
+    );
+    expect(plan().sessions).toHaveLength(4);
+    expect(store.running()[0].id).toBe(fifth.id);
+    await store.finishSession(outcome);
+    expect(plan().sessions).toHaveLength(5);
+    expect(plan().status).toBe(PlanStatus.Completed);
+    expect(progress(clean)).toMatchObject({ completed: 5, additional: 1 });
+    expect(progress(fill)).toMatchObject({ completed: 1, additional: 0 });
+    const shared = sessionsFor(plan(), fill)[0];
+    expect(shared.note).toBe('Same visit');
+    expect(sessionsFor(plan(), clean)[0].id).toBe(shared.id);
+    expect(plan().procedures.map((r) => r.fee)).toEqual([45000, 70000]);
+    expect(store.data().invoices).toEqual(before.invoices);
+    expect(store.data().earnings).toEqual(before.earnings);
+    expect(plan().procedures.map((r) => r.completedSessionId)).toEqual([shared.id, shared.id]);
+    await expect(store.finishSession(outcome)).rejects.toThrow();
+    expect(plan().sessions).toHaveLength(5);
+    await expect(store.recordSession(id, [clean], day, 'Closed')).rejects.toThrow('procedure');
+  });
+  it('allows bookings without procedures and ignores old suggestions when recording outcomes', async () => {
+    const planId = 'PL-0103',
+      id = 'PL-0103-01';
+    const draft = visit({ planId, patientId: 'P-1043', dentistId: 'omar' });
+    await store.saveAppointment({ ...draft, procedureIds: [] });
+    await store.saveAppointment(draft);
+    for (const ids of [['PL-0104-01'], [id, id]]) {
+      await expect(store.saveAppointment({ ...draft, procedureIds: ids })).rejects.toThrow(
+        'procedure',
+      );
+      await expect(store.recordSession(planId, ids, store.today(), 'note')).rejects.toThrow(
+        'procedure',
+      );
+    }
+    await store.saveAppointment(visit());
+    await store.mutate((s) => ({
+      ...s,
+      plans: s.plans.map((p) =>
+        p.id === planId
+          ? {
+              ...p,
+              procedures: p.procedures.map((r, i) =>
+                i ? r : { ...r, status: 'Completed' as const },
+              ),
+            }
+          : p,
+      ),
+    }));
+    await store.visitClock('A-2-1', 'start');
+    const source = {
+      kind: 'exit' as const,
+      visitId: 'A-2-1',
+      entryId: entryKey(store.running()[0]),
+      at: Date.now(),
+    };
+    for (const completed of [[id], ['PL-0104-01'], ['PL-0103-02', 'PL-0103-02']]) {
+      await expect(
+        store.finishSession({ planId, source, completed, note: '', expected: '' }),
+      ).rejects.toThrow('procedure');
+    }
+    await store.finishSession({
+      planId,
+      source,
+      completed: [],
+      note: 'Continue next visit',
+      expected: '',
+    });
+    const plan = store.plans().find((p) => p.id === planId)!;
+    expect(plan.sessions[0].note).toBe('Continue next visit');
+    expect(plan.sessions[0].procedureIds).toBeUndefined();
+    expect(plan.procedures[1].completedSessionId).toBeUndefined();
+    expect(plan.status).toBe(PlanStatus.InProgress);
+    await expect(store.recordSession(planId, [id], store.today(), 'Closed')).rejects.toThrow(
+      'procedure',
+    );
+  });
+  it('posts only the checked procedure once and keeps the note and completion after reopening', async () => {
+    const day = store.today();
+    const id = await store.savePlan({
+      id: '',
+      date: day,
+      patientId: 'P-1042',
+      dentistId: 'lina',
+      status: PlanStatus.InProgress,
+      title: 'Care',
+      sessions: [],
+      procedures: [
+        { label: 'Cleaning', fee: 40000, tooth: null },
+        { label: 'Filling', fee: 60000, tooth: 26 },
+      ],
+    });
+    const plan = () => store.plans().find((p) => p.id === id)!;
+    const [a, b] = plan().procedures.map((p) => p.id!);
+    const invoiceId = await store.issueInvoice({
+      id: '',
+      planId: id,
+      patientId: 'P-1042',
+      date: day,
+      items: plan().procedures,
+      discount: 0,
+      insurerShare: 0,
+      payments: [],
+      doctorCommission: { doctorId: 'lina', percent: 25, standaloneCompleted: false },
+    });
+    const visitId = 'checkout';
+    await store.saveAppointment(
+      visit({ id: visitId, date: day, start: '08:00', minutes: 30, planId: id }),
+    );
+    await store.visitClock(visitId, 'start');
+    const draft = {
+      source: {
+        kind: 'exit' as const,
+        visitId,
+        entryId: entryKey(store.running()[0]),
+        at: Date.now(),
+      },
+      planId: id,
+      completed: [a],
+      note: 'Continue filling',
+      expected: sessionPreview(store.data(), plan(), [a]).expected,
+    };
+    store.switchProfile('dina');
+    await expect(store.finishSession(draft)).rejects.toThrow('unavailable');
+    store.switchProfile('omar');
+    await expect(store.finishSession(draft)).rejects.toThrow('unavailable');
+    store.switchProfile('lina');
+    const results = await Promise.allSettled([
+      store.finishSession(draft),
+      store.finishSession(draft),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    store = TestBed.inject(ClinicStore);
+    expect(plan().sessions).toHaveLength(1);
+    expect(plan().sessions[0]).toMatchObject({ appointmentId: visitId, note: 'Continue filling' });
+    expect(plan().procedures[0].completedSessionId).toBe(plan().sessions[0].id);
+    expect(plan().procedures[1].completedSessionId).toBeUndefined();
+    expect(plan().status).toBe(PlanStatus.InProgress);
+    expect(store.data().earnings.filter((e) => e.invoiceId === invoiceId)).toMatchObject([
+      { procedureId: a, amount: 10000 },
+    ]);
+    expect(sessionsFor(plan(), b)).toHaveLength(0);
+  });
+  it('restores earlier V2 appointments without guessing a procedure on a mixed plan', () => {
+    const data = createDemo(store.today());
+    const v = data.appointments.find((a) => a.planId === 'PL-0103')!;
+    delete v.procedureIds;
+    Object.assign(v, { procedureId: 'PL-0103-02' });
+    const entry = { id: 'old', at: store.today(), author: 'Test', note: 'Old note' };
+    const multi = data.plans.find((p) => p.id === 'PL-0103')!;
+    multi.sessions = [entry, { ...entry, id: 'old2', appointmentId: v.id }];
+    const solo = data.plans.find((p) => p.id === 'PL-0104')!;
+    solo.expectedSessions = 4;
+    delete solo.procedures[0].expectedSessions;
+    solo.sessions = [entry, { ...entry, id: 'fit', labOrderId: 'lab' }];
+    const linked = linkPreviousSessions(data);
+    const restored = linked.plans.find((p) => p.id === solo.id)!;
+    expect(restored.procedures[0].expectedSessions).toBe(4);
+    expect(sessionsFor(restored, 'PL-0104-01')).toHaveLength(1);
+    const mixed = linked.plans.find((p) => p.id === multi.id)!;
+    expect(mixed.sessions[0].procedureIds).toBeUndefined();
+    expect(mixed.sessions[1].procedureIds).toEqual(['PL-0103-02']);
+  });
+  it('recovers a saved V2 plan without losing its historical note or multiplying a session on reload', async () => {
+    const plan = store.plans().find((p) => p.id === 'PL-0104')!;
+    const day = store.today();
+    const earlier = {
+      ...plan,
+      expectedSessions: 4,
+      procedures: [{ label: 'Cleaning', tooth: null, fee: 35000 }],
+      sessions: [{ at: day, author: 'Dr', note: 'Existing note', id: 's-1' }],
+    };
+    TestBed.resetTestingModule();
+    localStorage.setItem(
+      'dental-clinic-os.v2',
+      JSON.stringify({ version: 3, anchor: day, changes: { plans: [earlier] } }),
+    );
+    TestBed.configureTestingModule({});
+    const upgraded = TestBed.inject(ClinicStore);
+    expect(upgraded.plans()[0].procedures[0].expectedSessions).toBe(4);
+    await upgraded.recordSession(plan.id, ['PL-0104-01'], day, 'Next');
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const reopened = TestBed.inject(ClinicStore);
+    expect(sessionsFor(reopened.plans()[0], 'PL-0104-01').map((s) => s.note)).toEqual([
+      'Next',
+      'Existing note',
+    ]);
+  });
   it('uses the requested numeric codes, including all unknown values', () => {
     expect([
       AllergyType.Drug,
@@ -124,7 +382,7 @@ describe('Independent V2 clinic', () => {
       dentistId: 'noor',
       patientId: 'P-1100',
     });
-    await store.saveAppointment(visit({ status: 'Cancelled' }));
+    await store.saveAppointment(visit({ status: AppointmentStatus.Cancelled }));
     await store.saveAppointment(other);
     expect(store.visits().filter((a) => a.date === other.date)).toHaveLength(3);
   });
@@ -143,8 +401,9 @@ describe('Independent V2 clinic', () => {
   it('writes entry, exit and the linked plan record once, even on concurrent exit', async () => {
     const v = store.visits().find((v) => v.planId === 'PL-0104')!;
     await store.visitClock(v.id, 'start');
-    expect(store.running()[0].status).toBe('With dentist');
-    expect(store.plans().find((p) => p.id === v.planId)?.status).toBe('In Progress');
+    expect(store.running()[0].status).toBe(v.status);
+    expect(appointmentLabel(store.running()[0])).toBe('With dentist');
+    expect(store.plans().find((p) => p.id === v.planId)?.status).toBe(PlanStatus.InProgress);
     await expect(store.saveAppointment(v)).rejects.toThrow('session controls');
     await expect(store.visitClock(v.id, 'start')).rejects.toThrow();
     const attempted = await Promise.allSettled([
@@ -156,7 +415,7 @@ describe('Independent V2 clinic', () => {
     TestBed.configureTestingModule({});
     const reopened = TestBed.inject(ClinicStore);
     const ended = reopened.visits().find((a) => a.id === v.id)!;
-    expect(ended.status).toBe('Completed');
+    expect(ended.status).toBe(AppointmentStatus.Completed);
     expect(ended.start).toBe(v.start);
     expect(ended.minutes).toBe(v.minutes);
     expect(Date.parse(ended.actualEnd!)).toBeGreaterThanOrEqual(Date.parse(ended.actualStart!));
@@ -164,6 +423,73 @@ describe('Independent V2 clinic', () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]).toMatchObject({ appointmentId: v.id, note: 'Review' });
     expect(reopened.running()).toHaveLength(0);
+  });
+  it('restores a pending appointment and preserves its open plan after reloading', async () => {
+    const id = 'A-2-2';
+    const original = store.visits().find((v) => v.id === id)!;
+    const before = store.data();
+    expect(original.status).toBe(AppointmentStatus.Pending);
+    await store.visitClock(id, 'start');
+    expect(store.plans().find((p) => p.id === original.planId)?.status).toBe(PlanStatus.InProgress);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    store = TestBed.inject(ClinicStore);
+    const active = store.running()[0];
+    await store.undoVisitStart(active);
+    expect(store.running()).toHaveLength(0);
+    expect(store.visits().find((v) => v.id === id)).toStrictEqual(original);
+    expect(store.data().plans).toEqual(before.plans);
+    expect(store.data().earnings).toEqual(before.earnings);
+    expect(store.data().invoices).toEqual(before.invoices);
+    expect(timings(store.visits())).toEqual(timings(before.appointments));
+    await expect(store.undoVisitStart(active)).rejects.toThrow('changed');
+    await store.visitClock(id, 'start');
+    await expect(store.undoVisitStart(active)).rejects.toThrow('changed');
+    await expect(
+      store.finishSession({
+        planId: original.planId!,
+        source: { kind: 'exit', visitId: id, entryId: entryKey(active), at: Date.now() },
+        completed: [],
+        note: 'Old',
+        expected: '',
+      }),
+    ).rejects.toThrow('changed');
+    const second = store.running()[0];
+    await store.visitClock(id, 'end', 'Real session');
+    await expect(store.undoVisitStart(second)).rejects.toThrow('changed');
+    expect(store.plans().find((p) => p.id === original.planId)?.sessions).toHaveLength(1);
+    expect(store.visits().find((v) => v.id === id)?.activeEntry).toBeUndefined();
+  });
+  it('preserves prior treatment and other rooms, rejecting unauthorized and duplicate undos', async () => {
+    const initial = store.data();
+    await store.visitClock('A-2-0', 'start');
+    await store.visitClock('A-2-1', 'start');
+    const plain = store.running().find((v) => v.id === 'A-2-0')!;
+    const linked = store.running().find((v) => v.id === 'A-2-1')!;
+    expect(linked.activeEntry?.previousStatus).toBe(AppointmentStatus.Confirmed);
+    for (const actor of ['lina', 'rana']) {
+      store.switchProfile(actor);
+      await expect(store.undoVisitStart(linked)).rejects.toThrow('unavailable');
+    }
+    store.switchProfile('dina');
+    const attempts = await Promise.allSettled([
+      store.undoVisitStart(linked),
+      store.undoVisitStart(linked),
+    ]);
+    expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1);
+    expect(store.data().plans).toEqual(initial.plans);
+    expect(store.running()).toEqual([plain]);
+    await store.undoVisitStart(plain);
+    expect(store.data().appointments).toEqual(initial.appointments);
+  });
+  it('keeps a separate manual session entered after the mistaken start', async () => {
+    await store.visitClock('A-2-2', 'start');
+    const original = store.running()[0];
+    await store.recordSession('PL-0104', ['PL-0104-01'], store.today(), 'Separate note');
+    await store.undoVisitStart(original);
+    const plan = store.plans().find((p) => p.id === 'PL-0104')!;
+    expect(plan.status).toBe(PlanStatus.InProgress);
+    expect(plan.sessions.map((s) => s.note)).toEqual(['Separate note']);
   });
   it('keeps real sessions independent across rooms, including sessions ending after midnight', () => {
     const day = '2026-11-02';
@@ -199,11 +525,15 @@ describe('Independent V2 clinic', () => {
     await expect(store.saveAppointment(visit({ id: 'bad', planId: 'PL-0103' }))).rejects.toThrow(
       'open plan',
     );
-    await expect(store.saveAppointment(visit({ id: 'y', status: 'Completed' }))).rejects.toThrow();
+    await expect(
+      store.saveAppointment(visit({ id: 'y', status: AppointmentStatus.Completed })),
+    ).rejects.toThrow();
     await expect(
       store.saveAppointment(visit({ id: 'z', actualStart: new Date().toISOString() })),
     ).rejects.toThrow();
-    const past = store.visits().find((a) => a.date < store.today() && a.status === 'Cancelled')!;
+    const past = store
+      .visits()
+      .find((a) => a.date < store.today() && a.status === AppointmentStatus.Cancelled)!;
     await expect(store.saveAppointment({ ...past, date: dateKey() })).rejects.toThrow('read-only');
     await expect(store.visitClock('A-3-1', 'start')).rejects.toThrow();
     store.switchProfile('rana');
@@ -211,7 +541,7 @@ describe('Independent V2 clinic', () => {
   });
   it('permits general treatments without fabricating a tooth, rejects invalid FDI numbers', async () => {
     const procedures = [
-      { label: 'Cleaning', tooth: null, fee: 5000 },
+      { label: 'Cleaning', tooth: null, fee: 5000, expectedSessions: 6 },
       { label: 'Orthodontics', tooth: null, fee: 20000 },
     ];
     expect(validRows(procedures)).toBe(true);
@@ -220,11 +550,10 @@ describe('Independent V2 clinic', () => {
       patientId: 'P-1044',
       dentistId: 'lina',
       date: dateKey(),
-      expectedSessions: 6,
       procedures,
       sessions: [],
       title: 'Test',
-      status: 'Planned' as const,
+      status: PlanStatus.InProgress,
     };
     const planId = await store.savePlan(draft);
     await expect(
@@ -232,11 +561,11 @@ describe('Independent V2 clinic', () => {
     ).rejects.toThrow('FDI');
     const plan = store.plans().find((p) => p.id === planId)!;
     await store.saveAppointment(
-      visit({ patientId: draft.patientId, planId, procedureId: plan.procedures[0].id }),
+      visit({ patientId: draft.patientId, planId, procedureIds: [plan.procedures[0].id!] }),
     );
     await expect(
       store.saveAppointment(
-        visit({ id: 'bad', patientId: draft.patientId, planId, procedureId: 'unknown' }),
+        visit({ id: 'bad', patientId: draft.patientId, planId, procedureIds: ['unknown'] }),
       ),
     ).rejects.toThrow('procedure');
     const invoiceId = await store.issueInvoice({

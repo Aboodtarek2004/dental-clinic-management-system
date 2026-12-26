@@ -35,7 +35,7 @@ export class InvoicesApi {
   payment(id: string, payment: Omit<Payment, 'id'>) {
     return this.client.write('POST', itemPath(invoices, id) + '/payments', payment, ['claims']);
   }
-  coverage(id: string, insurerShare: number) {
-    return this.client.write('PUT', itemPath(invoices, id) + '/coverage', { insurerShare });
+  coverage(id: string, shares: Pick<Invoice, 'insurerShare' | 'coverage' | 'policyId'>) {
+    return this.client.write('PUT', itemPath(invoices, id) + '/coverage', shares);
   }
 }

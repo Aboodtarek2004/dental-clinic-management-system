@@ -1,13 +1,20 @@
+import { appointmentLabel, canBegin, isRunning, timings } from '../../core/visit-timing';
+import { visitNames, appointmentNames, visitTypes } from '../../core/contracts';
+import {
+  AppointmentStatus,
+  PlanStatus,
+  VisitType,
+  Appointment,
+  appointmentStatuses,
+  WaitEntry,
+} from '../../core/models';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
-import { Appointment, appointmentStatuses, WaitEntry } from '../../core/models';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { procedureRef } from '../../core/accounts';
+import { procedureRows } from '../../core/plan-sessions';
 import { newId, minutesAt } from '../../core/date';
-import { visitTypes } from '../../core/seed';
-import { canBegin, isRunning, timings } from '../../core/visit-timing';
 import { firstOpening, occupiesSlot } from '../../core/scheduling';
 import { Dialog } from '../../ui/dialog';
 import { PatientPicker } from '../../ui/patient-picker';
@@ -91,6 +98,9 @@ import { VisitControl } from '../../ui/visit-control';
   `,
 })
 export class AppointmentEditor implements OnInit {
+  readonly visitNames = visitNames;
+  readonly appointmentNames = appointmentNames;
+  readonly appointmentLabel = appointmentLabel;
   readonly i18n = inject(LanguageService);
   private saving = false;
   readonly visit = input<Appointment>();
@@ -106,9 +116,8 @@ export class AppointmentEditor implements OnInit {
   readonly store = inject(ClinicStore);
   private readonly feedback = inject(Feedback);
   readonly error = signal('');
-  readonly note = signal('');
   readonly types = visitTypes;
-  readonly statuses = appointmentStatuses.filter((s) => s !== 'With dentist' && s !== 'Completed');
+  readonly statuses = appointmentStatuses.filter((s) => s !== AppointmentStatus.Completed);
   readonly dentists = computed(() =>
     this.store.role() === 'Dentist' ? [this.store.profile()] : this.store.dentists(),
   );
@@ -121,7 +130,7 @@ export class AppointmentEditor implements OnInit {
       (this.archived() ||
         v.date < this.store.today() ||
         !!v.actualStart ||
-        v.status === 'Completed')
+        v.status === AppointmentStatus.Completed)
     );
   });
   readonly form = inject(FormBuilder).nonNullable.group({
@@ -129,12 +138,11 @@ export class AppointmentEditor implements OnInit {
     dentistId: ['', Validators.required],
     roomId: ['', Validators.required],
     planId: [''],
-    procedureId: [''],
     date: ['', Validators.required],
     start: ['09:00', Validators.required],
     minutes: [30, [Validators.required, Validators.min(15)]],
-    type: ['Checkup', Validators.required],
-    status: ['Confirmed' as Appointment['status'], Validators.required],
+    type: [VisitType.Consultation, Validators.required],
+    status: [AppointmentStatus.Confirmed as Appointment['status'], Validators.required],
     notes: [''],
   });
   plans() {
@@ -144,30 +152,42 @@ export class AppointmentEditor implements OnInit {
       .filter(
         (p) =>
           p.patientId === value &&
-          (p.id === this.visit()?.planId || (p.status !== 'Completed' && p.status !== 'Cancelled')),
+          (p.id === this.visit()?.planId ||
+            (p.status !== PlanStatus.Completed && p.status !== PlanStatus.Cancelled)),
       );
   }
-  procedures() {
-    const plan = this.plans().find((p) => p.id === this.form.controls.planId.value);
-    return plan
-      ? plan.procedures
-          .map((row, i) => ({ ...row, id: row.id ?? procedureRef(plan.id, i) }))
-          .filter((row) => row.status !== 'Cancelled')
-      : [];
+  linkedPlan() {
+    return this.plans().find((p) => p.id === this.form.controls.planId.value);
   }
+  readonly session = computed(() => {
+    const v = this.visit();
+    return v?.planId
+      ? this.store
+          .plans()
+          .find((p) => p.id === v.planId)
+          ?.sessions.find((s) => s.appointmentId === v.id)
+      : undefined;
+  });
+  readonly completed = computed(() => {
+    const entry = this.session();
+    const plan = this.store.plans().find((p) => p.id === this.visit()?.planId);
+    return plan && entry
+      ? procedureRows(plan).filter((r) => r.completedSessionId === entry.id)
+      : [];
+  });
   choosePatient(id: string) {
-    this.form.patchValue({ patientId: id, planId: '', procedureId: '' });
+    this.form.patchValue({ patientId: id, planId: '' });
     this.form.markAsDirty();
   }
   choosePlan() {
-    this.form.controls.procedureId.setValue('');
-    const plan = this.plans().find((p) => p.id === this.form.controls.planId.value);
+    const plan = this.linkedPlan();
     if (plan) this.form.patchValue({ dentistId: plan.dentistId });
+    this.error.set('');
   }
   chooseDentist() {
     const { dentistId, planId } = this.form.getRawValue();
     if (!this.plans().some((p) => p.id === planId && p.dentistId === dentistId))
-      this.form.patchValue({ planId: '', procedureId: '' });
+      this.form.patchValue({ planId: '' });
   }
   // Availability is a hint. The store validates again inside the write lock.
   busyRooms() {
@@ -197,7 +217,7 @@ export class AppointmentEditor implements OnInit {
       date: this.date() < this.store.today() ? this.store.today() : this.date(),
       dentistId: waiting?.dentistId || this.dentistId() || this.dentists()[0]?.id || '',
       patientId: waiting?.patientId ?? this.patientId(),
-      type: waiting?.type ?? (this.planId() ? 'Follow-up' : 'Checkup'),
+      type: waiting?.type ?? (this.planId() ? VisitType.FollowUp : VisitType.Consultation),
       planId: this.planId(),
     });
     if (this.planId()) this.choosePlan();
@@ -245,11 +265,14 @@ export class AppointmentEditor implements OnInit {
     if (this.saving) return;
     this.saving = true;
     try {
+      const source = this.visit() ?? this.waiting();
       await this.store.saveAppointment(
         {
           ...value,
+          ...(source?.legacyVisitType && source.type === value.type
+            ? { legacyVisitType: source.legacyVisitType }
+            : {}),
           planId: value.planId || undefined,
-          procedureId: value.procedureId || undefined,
           id: this.visit()?.id ?? newId(),
         },
         this.waiting()?.id,

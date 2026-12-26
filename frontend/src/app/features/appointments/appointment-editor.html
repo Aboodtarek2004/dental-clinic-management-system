@@ -11,17 +11,12 @@
             store.patientName(item.patientId)
           }}</a>
           <small
-            >{{ i18n.label(item.status) }} · {{ store.roomName(item.roomId) }} ·
+            >{{ i18n.label(appointmentLabel(item)) }} · {{ store.roomName(item.roomId) }} ·
             {{ store.staffName(item.dentistId) }}</small
           >
         </div>
         @if (!archived()) {
-          <ui-visit-control
-            [visit]="item"
-            [disabled]="form.dirty"
-            [note]="note()"
-            (done)="saved.emit(item.date)"
-          />
+          <ui-visit-control [visit]="item" [disabled]="form.dirty" (done)="saved.emit(item.date)" />
         }
         @if (form.dirty && canBegin(item, store.today())) {
           <small>{{ i18n.t('Save changes before starting the session.') }}</small>
@@ -35,7 +30,7 @@
     @if (readOnly()) {
       @if (visit(); as v) {
         <div>
-          <h3>{{ i18n.label(v.type) }}</h3>
+          <h3>{{ i18n.label(visitNames[v.type]) }}</h3>
           <p>
             {{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> ·
             {{ i18n.t('{count} minutes', { count: i18n.number(v.minutes) }) }}
@@ -45,21 +40,29 @@
           <p dir="auto">{{ v.notes }}</p>
         }
         @if (v.planId && store.clinical()) {
-          <a class="row-link" routerLink="/plans" [queryParams]="{ plan: v.planId }"
-            >{{ i18n.t('Treatment plan') }} · {{ v.planId }}</a
-          >
-          @if (running(v)) {
-            <label class="field"
-              >{{ i18n.t('Session note')
-              }}<textarea
-                #memo
-                dir="auto"
-                rows="3"
-                maxlength="4000"
-                (input)="note.set(memo.value)"
-              ></textarea
-              ><small>{{ i18n.t('The session note is saved on exit.') }}</small></label
-            >
+          <a class="row-link" routerLink="/plans" [queryParams]="{ plan: v.planId }">
+            {{ i18n.t('Treatment plan') }} · {{ v.planId }}
+          </a>
+          @if (session(); as entry) {
+            @for (row of completed(); track row.id) {
+              <strong
+                >{{ i18n.t('Completed') }} · <bdi>{{ row.label }}</bdi>
+                @if (row.tooth) {
+                  · {{ i18n.t('Tooth') }} {{ row.tooth }}
+                }
+              </strong>
+            }
+            @if (entry.note) {
+              <div>
+                <small>{{ i18n.t('Session note') }}</small>
+                <p dir="auto" style="white-space: pre-wrap; overflow-wrap: anywhere">
+                  {{ entry.note }}
+                </p>
+              </div>
+            }
+            @if (entry.pendingReview) {
+              <small>{{ i18n.t('Awaiting session notes') }}</small>
+            }
           }
         }
         @if (v.startedBy) {
@@ -97,22 +100,6 @@
                 }
               </select></label
             >
-            @if (store.clinical() && procedures().length) {
-              <label
-                >{{ i18n.t('Procedure')
-                }}<select formControlName="procedureId">
-                  <option value="">{{ i18n.t('General session') }}</option>
-                  @for (row of procedures(); track row.id) {
-                    <option [value]="row.id">
-                      {{ row.label }}
-                      @if (row.tooth) {
-                        · {{ row.tooth }}
-                      }
-                    </option>
-                  }
-                </select></label
-              >
-            }
           </div>
         }
         <div class="form-grid booking-grid">
@@ -147,7 +134,7 @@
             >{{ i18n.t('Visit type')
             }}<select formControlName="type">
               @for (type of types; track type) {
-                <option [value]="type">{{ i18n.label(type) }}</option>
+                <option [ngValue]="type">{{ i18n.label(visitNames[type]) }}</option>
               }
             </select></label
           >
@@ -183,7 +170,7 @@
             >{{ i18n.t('Status')
             }}<select formControlName="status">
               @for (status of statuses; track status) {
-                <option [value]="status">{{ i18n.label(status) }}</option>
+                <option [ngValue]="status">{{ i18n.label(appointmentNames[status]) }}</option>
               }
             </select></label
           >

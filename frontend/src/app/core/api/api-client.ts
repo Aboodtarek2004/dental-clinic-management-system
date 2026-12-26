@@ -34,7 +34,7 @@ export function apiError(reason: unknown): Error {
 export class ApiClient {
   readonly http = inject(HttpClient);
   readonly base = inject(API_BASE);
-  async list<T>(path: string, etag: string): Promise<T[]> {
+  async list<T>(path: string, etag: string, validCodes?: (row: T) => boolean): Promise<T[]> {
     const rows = await firstValueFrom(
       this.http.get<T[]>(this.base + path, {
         headers: { 'If-Match': etag },
@@ -42,6 +42,8 @@ export class ApiClient {
       }),
     );
     if (!Array.isArray(rows)) throw new Error('The server returned an invalid list.');
+    if (validCodes && !rows.every(validCodes))
+      throw new Error('The server returned an unsupported clinic code.');
     return rows;
   }
 

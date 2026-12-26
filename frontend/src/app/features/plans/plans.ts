@@ -1,21 +1,23 @@
+import { AppointmentStatus, Plan, PlanStatus, planStatuses } from '../../core/models';
+import { appointmentLabel } from '../../core/visit-timing';
+import { planNames } from '../../core/contracts';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
-import { ClinicStore, errorText } from '../../core/clinic-store';
+import { ClinicStore } from '../../core/clinic-store';
 import { subtotal } from '../../core/finance';
 import { VisitTime } from '../../ui/visit-time';
 import { VisitControl } from '../../ui/visit-control';
 import { AllergyAlert } from '../../ui/allergy-alert';
-import { procedureRef } from '../../core/accounts';
-import { Plan } from '../../core/models';
-import { newId, timestampDate } from '../../core/date';
-import { PlanStatus, planStatuses } from '../../core/models';
+import { SessionFinish } from '../../ui/session-finish';
+import { procedureRows, sessionProgress } from '../../core/plan-sessions';
+import type { SessionSource } from '../../core/session-outcome';
+import { timestampDate } from '../../core/date';
 import { Icon } from '../../ui/icon';
 import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
-import { Feedback } from '../../ui/feedback';
 import { PlanEditor } from './plan-editor';
 import { ProcedurePosting } from './procedure-posting';
 import { procedureStatus } from '../../core/doctor-accounting';
@@ -31,50 +33,62 @@ import { procedureStatus } from '../../core/doctor-accounting';
     ProcedurePosting,
     VisitTime,
     VisitControl,
+    SessionFinish,
     AllergyAlert,
   ],
   templateUrl: './plans.html',
 })
 export class Plans {
+  readonly AppointmentStatus = AppointmentStatus;
+  readonly PlanStatus = PlanStatus;
+  readonly planNames = planNames;
+  readonly appointmentLabel = appointmentLabel;
   readonly i18n = inject(LanguageService);
-  private saving = false;
   readonly store = inject(ClinicStore);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
-  private readonly feedback = inject(Feedback);
   readonly query = signal('');
   private readonly searchTerm = computed(() => searchText(this.query()));
-  readonly status = signal('');
+  readonly status = signal<PlanStatus | ''>('');
   readonly adding = signal(this.params.has('new'));
   readonly selected = signal(this.params.get('plan') ?? '');
   readonly preset = this.params.get('patient') ?? '';
   readonly tooth = this.params.get('tooth') ? Number(this.params.get('tooth')) : null;
   readonly dateOf = timestampDate;
-  readonly note = signal('');
-  readonly noteDate = signal(this.store.today());
-  readonly writing = signal(false);
-  readonly procedureNames = computed(() => {
-    const p = this.plan();
-    return new Map(p?.procedures.map((row, i) => [row.id ?? procedureRef(p.id, i), row.label]));
+  readonly writing = signal<SessionSource | null>(null);
+  readonly rows = computed(() => {
+    const plan = this.plan();
+    return plan ? procedureRows(plan) : [];
   });
-  readonly booked = computed(() =>
-    this.store
-      .visits()
-      .filter((v) => v.planId === this.selected())
-      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start)),
-  );
-  readonly records = computed(() => this.plan()?.sessions.filter((s) => !s.appointmentId) ?? []);
-  readonly visitNotes = computed(
-    () =>
-      new Map(
-        (this.plan()?.sessions ?? [])
-          .filter((s) => s.appointmentId)
-          .map((s) => [s.appointmentId, s.note]),
-      ),
-  );
+  readonly visits = computed(() => this.store.visits().filter((v) => v.planId === this.selected()));
+  readonly progress = computed(() => {
+    const plan = this.plan();
+    return plan && this.rows().length === 1
+      ? sessionProgress(plan, this.rows()[0].id, this.visits(), this.store.today())
+      : undefined;
+  });
+  readonly history = computed(() => {
+    const visits = new Map(this.visits().map((v) => [v.id, v]));
+    const rows = this.rows();
+    return [...(this.plan()?.sessions ?? [])]
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .map((entry) => ({
+        entry,
+        visit: entry.appointmentId ? visits.get(entry.appointmentId) : undefined,
+        completed: rows.filter((row) => row.completedSessionId === entry.id),
+        previous: rows.filter(
+          (row) => entry.procedureIds?.includes(row.id) && row.completedSessionId !== entry.id,
+        ),
+      }));
+  });
+  readonly appointments = computed(() => {
+    const logged = new Set(this.plan()?.sessions.map((s) => s.appointmentId));
+    return this.visits()
+      .filter((v) => !logged.has(v.id))
+      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  });
   count(plan: Plan) {
     return plan.sessions.filter((s) => !s.labOrderId).length;
   }
-  readonly error = signal('');
   readonly statuses = planStatuses;
   readonly procedureStatus = procedureStatus;
   readonly posting = signal<{ index?: number; next?: PlanStatus } | null>(null);
@@ -99,63 +113,10 @@ export class Plans {
   );
   open(id: string): void {
     this.selected.set(id);
-    this.writing.set(false);
-    this.noteDate.set(this.store.today());
-    this.note.set('');
-    this.error.set('');
+    this.writing.set(null);
   }
   changeStatus(status: PlanStatus): void {
     this.posting.set({ next: status });
-  }
-  async addSession(): Promise<void> {
-    if (!this.noteDate() || this.noteDate() > this.store.today()) {
-      this.error.set('Choose today or an earlier date.');
-      return;
-    }
-    if (!this.note().trim()) {
-      this.error.set('Enter a session note.');
-      return;
-    }
-    if (this.saving) return;
-    this.saving = true;
-    try {
-      await this.store.mutate(
-        (s) => ({
-          ...s,
-          plans: s.plans.map((p) =>
-            p.id === this.selected()
-              ? {
-                  ...p,
-                  sessions: [
-                    {
-                      id: newId(),
-                      at:
-                        this.noteDate() === this.store.today()
-                          ? new Date().toISOString()
-                          : this.noteDate(),
-                      note: this.note().trim(),
-                      author: this.store.profile().name,
-                    },
-                    ...p.sessions,
-                  ],
-                }
-              : p,
-          ),
-        }),
-        (api, next) => {
-          const plan = next.plans.find((p) => p.id === this.selected())!;
-          return api.plans.addSession(plan.id, plan.sessions[0]);
-        },
-      );
-      this.note.set('');
-      this.error.set('');
-      this.writing.set(false);
-      this.feedback.show('Session recorded.');
-    } catch (e) {
-      this.error.set(errorText(e));
-    } finally {
-      this.saving = false;
-    }
   }
   print(): void {
     window.print();

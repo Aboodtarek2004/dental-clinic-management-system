@@ -59,9 +59,9 @@
                 >
               </td>
               <td>
-                <strong>{{ store.patientName(r.i.patientId) }}</strong><small>{{
-                  r.c.provider
-                }}</small>
+                <strong>{{ store.patientName(r.i.patientId) }}</strong><small
+                  >{{ r.c.provider }} · {{ r.c.member }}</small
+                >
               </td>
               <td><ui-badge [value]="r.c.status" /></td>
               <td class="amount nowrap">{{ i18n.money(r.c.requested) }} {{ i18n.t('JOD') }}</td>
@@ -110,14 +110,36 @@
             (change)="choosePolicy()"
             [attr.disabled]="lockedPolicy() ? true : null"
           >
-            <option value="">{{ i18n.t('Select policy or enter details') }}</option>
+            <option
+              value=""
+              [disabled]="!!activeInvoice()?.coverage?.length || !!activeInvoice()?.policyId"
+            >
+              {{
+                i18n.t(
+                  activeInvoice()?.coverage?.length || activeInvoice()?.policyId
+                    ? 'Choose an available policy on this invoice.'
+                    : 'Select policy or enter details'
+                )
+              }}
+            </option>
             @for (p of policies(); track p.id) {
               <option [value]="p.id">
-                {{ p.provider }} · {{ p.member }} · {{ i18n.percent(p.percent) }}
+                {{ p.provider }} · {{ p.member }}
+                @if (p.percent != null) {
+                  · {{ i18n.percent(p.percent) }}
+                }
               </option>
             }
           </select></label
         >
+      }
+      @if (allocation(); as share) {
+        <div class="message">
+          {{ i18n.t('Allocated share') }} · {{ i18n.money(share.amount) }} {{ i18n.t('JOD') }}
+          @if (share.percent != null) {
+            · {{ i18n.percent(share.percent) }}
+          }
+        </div>
       }
       <div class="form-grid">
         <label

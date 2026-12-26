@@ -1,8 +1,8 @@
+import { PlanStatus, Invoice } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
 import { RecordCorrections } from './record-corrections';
 import { balances } from './finance';
-import { Invoice } from './models';
 import { fixedCommission, invoiceCommissionPreview } from './invoice-commission';
 import { LaboratoryStore } from './laboratory-store';
 import { postProcedures, quoteProcedure } from './doctor-accounting';
@@ -112,7 +112,7 @@ describe('correction of clinic records', () => {
     expect(order().cost).toBe(45000);
     const other = store
       .data()
-      .plans.find((p) => p.id !== sample.planId && p.status !== 'Cancelled')!;
+      .plans.find((p) => p.id !== sample.planId && p.status !== PlanStatus.Cancelled)!;
     await labs.saveOrder(
       { ...order(), patientId: other.patientId, planId: other.id },
       0,

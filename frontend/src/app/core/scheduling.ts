@@ -1,7 +1,7 @@
-import { Appointment, Staff } from './models';
+import { AppointmentStatus, Appointment, Staff } from './models';
 import { clockAt, dateKey, minutesAt } from './date';
 export function occupiesSlot(status: Appointment['status']): boolean {
-  return status !== 'Cancelled' && status !== 'No-Show';
+  return status !== AppointmentStatus.Cancelled && status !== AppointmentStatus.NoShow;
 }
 export function scheduleError(
   visit: Appointment,
@@ -66,7 +66,13 @@ export function firstOpening(
   for (let t = first; t + draft.minutes <= minutesAt(dentist.end); t += 5) {
     const start = clockAt(t);
     for (const roomId of rooms) {
-      if (!scheduleError({ ...draft, roomId, start, status: 'Confirmed' }, daily, dentist))
+      if (
+        !scheduleError(
+          { ...draft, roomId, start, status: AppointmentStatus.Confirmed },
+          daily,
+          dentist,
+        )
+      )
         return { start, roomId };
     }
   }

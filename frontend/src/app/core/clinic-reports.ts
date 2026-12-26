@@ -1,10 +1,12 @@
+import { AppointmentStatus, type Appointment, type ClinicData } from './models';
+import { visitNames } from './contracts';
 import { timings } from './visit-timing';
 import type { ReportSection } from './account-reports';
 import { sumAmount } from './accounts';
 import { balances } from './finance';
+import { receivedFor } from './insurance-shares';
 import type { LanguageService } from './i18n/language';
 import { labExpenseActivity, type LabOrder } from './laboratory';
-import type { Appointment, ClinicData } from './models';
 
 export interface ReportRange {
   start: string;
@@ -17,15 +19,16 @@ function visitSections(
   language: Pick<LanguageService, 'label'>,
 ): ReportSection[] {
   const dentists = new Map<string, { scheduled: number; completed: number; missed: number }>();
-  const procedures = new Map<string, number>();
+  const procedures = new Map<Appointment['type'], number>();
   for (const visit of visits) {
     const counts = dentists.get(visit.dentistId) ?? { scheduled: 0, completed: 0, missed: 0 };
     counts.scheduled++;
-    if (visit.status === 'Completed') {
+    if (visit.status === AppointmentStatus.Completed) {
       counts.completed++;
       procedures.set(visit.type, (procedures.get(visit.type) ?? 0) + 1);
     }
-    if (visit.status === 'Cancelled' || visit.status === 'No-Show') counts.missed++;
+    if (visit.status === AppointmentStatus.Cancelled || visit.status === AppointmentStatus.NoShow)
+      counts.missed++;
     dentists.set(visit.dentistId, counts);
   }
   return [
@@ -44,7 +47,7 @@ function visitSections(
       columns: ['Visit type', 'Completed'],
       rows: [...procedures]
         .sort(([, left], [, right]) => right - left)
-        .map(([type, count]) => [language.label(type), count]),
+        .map(([type, count]) => [language.label(visitNames[type]), count]),
     },
   ];
 }
@@ -60,8 +63,10 @@ export function clinicActivityReport(
   const payments = data.invoices
     .flatMap((invoice) => invoice.payments)
     .filter((payment) => inRange(payment.date));
-  const invoiceIds = new Set(
-    data.invoices.filter((invoice) => inRange(invoice.date)).map((invoice) => invoice.id),
+  const invoicesById = new Map(
+    data.invoices
+      .filter((invoice) => inRange(invoice.date))
+      .map((invoice) => [invoice.id, invoice]),
   );
 
   const sections: ReportSection[] = [
@@ -72,7 +77,7 @@ export function clinicActivityReport(
       rows: [...new Set(visits.filter((v) => v.actualEnd).map((v) => v.type))].map((type) => {
         const stats = timings(visits.filter((v) => v.type === type));
         return [
-          language.label(type),
+          language.label(visitNames[type]),
           stats.count,
           stats.planned,
           stats.duration,
@@ -90,14 +95,27 @@ export function clinicActivityReport(
     },
     {
       title: 'Insurance by invoice date',
-      columns: ['Claim', 'Status', 'Requested (JOD)', 'Approved (JOD)'],
+      columns: [
+        'Claim',
+        'Invoice',
+        'Provider',
+        'Membership ID',
+        'Status',
+        'Requested (JOD)',
+        'Approved (JOD)',
+        'Received (JOD)',
+      ],
       rows: data.claims
-        .filter((claim) => invoiceIds.has(claim.invoiceId))
+        .filter((claim) => invoicesById.has(claim.invoiceId))
         .map((claim) => [
           claim.id,
+          claim.invoiceId,
+          claim.provider,
+          claim.member,
           language.label(claim.status),
           claim.requested / 1000,
           claim.approved / 1000,
+          receivedFor(invoicesById.get(claim.invoiceId)!, claim) / 1000,
         ]),
     },
     {

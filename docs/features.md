@@ -11,11 +11,11 @@ For each screen's server paths and Angular API file, see the [feature endpoint d
 | Screen and URL | What the team can do | Other roles with access | Start in the code |
 | --- | --- | --- | --- |
 | Dashboard · `/overview` | Pick a day, review appointments and collections, check alerts and open related records. | None | [Overview](../frontend/src/app/features/overview/overview.ts) |
-| Appointments · `/appointments` | Book from the calendar or waiting list, group by room or dentist, record patient entry and exit, and review past visits in History. Dentists see their own visits. | Dentist, Receptionist | [Calendar](../frontend/src/app/features/appointments/appointments.ts) · [Booking form](../frontend/src/app/features/appointments/appointment-editor.ts) |
+| Appointments · `/appointments` | Book from the calendar or waiting list, group by room or dentist, record patient entry and exit, undo an accidental start, and review past visits in History. Dentists see their own visits. | Dentist, Receptionist | [Calendar](../frontend/src/app/features/appointments/appointments.ts) · [Booking form](../frontend/src/app/features/appointments/appointment-editor.ts) |
 | Patients · `/patients` | Search patients, open a record, and register a patient with an intake profile. Dentists see patients linked through visits, plans or waiting entries. | Dentist, Receptionist | [Directory](../frontend/src/app/features/patients/patients.ts) · [Patient form](../frontend/src/app/features/patients/patient-editor.ts) |
 | Patient record · `/patients/:id` | Review a patient's history. Clinical profiles can record allergies and notes and open the chart, plans, lab orders and files. Reception opens the overview tab. | Dentist, Receptionist | [Patient record](../frontend/src/app/features/patients/patient-record.ts) · [Files](../frontend/src/app/features/patients/files.ts) |
-| Dental chart · `/patients/:id?section=chart` | Choose a permanent or primary tooth, record a finding, and carry the selected FDI tooth number into a plan. The sidebar shortcut first asks which patient to open. | Dentist | [Chart workflow](../frontend/src/app/features/patients/dental-chart.ts) · [Shared tooth chart](../frontend/src/app/ui/tooth-chart.ts) |
-| Treatment plans · `/plans` | Create general or tooth-specific procedures, schedule sessions, and track completed sessions against the expected count. Administrators can open billing for a plan. | Dentist | [Plans](../frontend/src/app/features/plans/plans.ts) · [Procedure posting](../frontend/src/app/features/plans/procedure-posting.ts) |
+| Dental chart · `/patients/:id?section=chart` | Choose a permanent or primary tooth, record one of 15 problems with an optional surface, and carry the selected FDI tooth number into a plan. The sidebar shortcut first asks which patient to open. | Dentist | [Chart workflow](../frontend/src/app/features/patients/dental-chart.ts) · [Shared tooth chart](../frontend/src/app/ui/tooth-chart.ts) |
+| Treatment plans · `/plans` | Create general or tooth-specific procedures, book a plan session, and record completed procedures and notes at checkout. An estimated session count allows additional visits. Administrators can open billing for a plan. | Dentist | [Plans](../frontend/src/app/features/plans/plans.ts) · [Procedure posting](../frontend/src/app/features/plans/procedure-posting.ts) |
 
 ## Laboratories
 
@@ -35,8 +35,8 @@ Both areas are available to the administrator and accountant.
 | Screen and URL | What the team can do | Start in the code |
 | --- | --- | --- |
 | Billing · `/billing` | Issue a standalone invoice or bill an existing treatment plan. Set the treating doctor and the invoice's commission terms. | [Billing list](../frontend/src/app/features/billing/billing.ts) · [Invoice editor](../frontend/src/app/features/billing/invoice-editor.ts) |
-| Invoice · `/billing/:id` | Review charges, patient and insurer shares, receipts and doctor commission. Add insurance after issue or correct an eligible invoice. | [Invoice detail](../frontend/src/app/features/billing/invoice-detail.ts) · [Correction rules](../frontend/src/app/core/record-corrections.ts) |
-| Insurance · `/insurance` | Manage multiple policies per patient and select one eligible policy per invoice when filing a claim. Record the insurer's payment on the invoice. | [Claims](../frontend/src/app/features/operations/insurance.ts) · [Policies and providers](../frontend/src/app/features/operations/coverage.ts) |
+| Invoice · `/billing/:id` | Review charges, patient and per-insurer shares, receipts and doctor commission. Add insurance after issue or correct an eligible invoice. | [Invoice detail](../frontend/src/app/features/billing/invoice-detail.ts) · [Correction rules](../frontend/src/app/core/record-corrections.ts) |
+| Insurance · `/insurance` | Use multiple policies on one invoice. Track approvals and payments for each claim separately. | [Claims](../frontend/src/app/features/operations/insurance.ts) · [Policies and providers](../frontend/src/app/features/operations/coverage.ts) |
 
 ## Inventory, finance and administration
 

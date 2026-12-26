@@ -4,7 +4,7 @@ Dental Clinic OS is an English and Arabic Angular 22 app for a single dental pra
 
 **The demo runs locally with fictional records.** You can try every role without a server account or database. Use fictional names and files only. Anyone with access to the same browser profile can switch demo roles and view saved data.
 
-Use the browser demo for V2. It saves records and attachments separately from V1. The optional [API client](docs/backend-integration.md) requires a separately hosted ASP.NET Core service and additional integration for rooms and session timing.
+Use the browser demo for V2. It saves records and attachments separately from V1. The optional [API client](docs/backend-integration.md) requires a separately hosted ASP.NET Core service and additional integration for rooms and session timing. See the [numeric values agreed for the .NET contracts](docs/enum-contracts.md).
 
 [Try a visit](#try-one-complete-visit) · [Documentation](#documentation) · [Troubleshooting](#troubleshooting-a-first-run) · [License](#license)
 
@@ -36,10 +36,10 @@ For API mode, start the backend and sign in to a test employee session on the sa
 
 ## Explore V2
 
-- Open **Maya Haddad** (`P-1042`) to see a severe allergy and two insurance policies. When billing, select one policy valid on the invoice date.
+- Open **Maya Haddad** (`P-1042`) to see a severe allergy and two insurance policies. On a new invoice, use **Add another policy** to allocate a share to each insurer. For example, 20% and 30% of a 100 JOD invoice leave 50 JOD for the patient.
 - In **Appointments**, group visits by room or dentist. **Find first available time and room** checks the selected day for a slot that fits the patient, dentist and room.
-- Choose **Patient in** on a pending or confirmed visit today, then **Patient out** when treatment ends. **History** compares scheduled and recorded times. The sample data includes past visits.
-- In **Treatment plans**, open `PL-0103` and select **Schedule session**. Choose a specific procedure or a general session. A procedure can cover the whole mouth without a tooth number.
+- Choose **Patient in** on a pending or confirmed visit today. Use **Undo session start** if you clicked by mistake. Choose **Patient out** when treatment ends. **History** compares the planned and actual times.
+- In **Treatment plans**, open `PL-0103` and select **Schedule session**. Book the plan without choosing procedures. At the end of the session, mark the procedures you completed and write a note about work still in progress.
 - In **Laboratories**, use the order's next action or open its history to see the available stages.
 
 ## Try one complete visit
@@ -47,7 +47,7 @@ For API mode, start the backend and sign in to a test employee session on the sa
 Stay signed in as **Salma Ali** for this example. Note the amount in **Daily collections** for today before you begin.
 
 1. On the dashboard, choose **Add patient**. Enter a fictional name and phone number and save. On the new patient record, select **Book visit** and choose a dentist, room and available time.
-2. Open **Dental chart** in the sidebar and find the patient. Select tooth **16**, use **Add finding** and save. Choose **Plan procedure**. The plan should already show the same patient and tooth.
+2. Open **Dental chart** in the sidebar and find the patient. Select tooth **16**, use **Add finding**, choose **Caries**, optionally select a surface and save. Choose **Plan procedure**. The plan should already show the same patient and tooth.
 3. Give the plan a title, enter one procedure priced at **100 JOD** and save. Choose **Create invoice**, leave the discount and insurer share at zero, and confirm the treating doctor and commission.
 4. On the invoice, select **Record payment** and save a patient payment of **30 JOD**. The outstanding patient balance should be **70 JOD**. Today's **Daily collections** should increase by **30 JOD**.
 5. Reload the page and reopen the invoice to check that the payment persisted. To split the remaining balance with an insurer, continue with the [insured invoice example](docs/data-and-workflows.md#follow-an-insured-invoice).
@@ -63,7 +63,7 @@ See the V1 [calendar](design-previews/blue/appointment-calendar-live.jpg), [dent
 | Receptionist | Scheduling, waiting list, patient registration, administrative patient details and laboratory tracking |
 | Accountant | Patient billing, insurance, laboratory accounts, supplier balances, clinic expenses, doctor compensation and reports |
 
-Use the language switch in the sidebar or mobile header to change between English and العربية. Arabic uses a right-to-left layout. The tooth chart preserves the patient’s anatomical left and right. Under **Appearance** in the sidebar, each staff profile can choose Classic blue or Ice blue on this browser.
+Use the language switch in the sidebar or mobile header to change between English and العربية. Arabic uses a right-to-left layout and digits 0–9. The tooth chart preserves the patient’s anatomical left and right. Under **Appearance** in the sidebar, each staff profile can choose Classic blue or Ice blue on this browser.
 
 ## Documentation
 

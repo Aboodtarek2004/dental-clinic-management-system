@@ -525,7 +525,6 @@ export const arabic = {
   'Select an invoice.': 'اختر فاتورة.',
   'An existing claim must stay linked to its original invoice.':
     'يجب أن تبقى المطالبة مرتبطة بفاتورتها الأصلية.',
-  'A claim already exists for this invoice.': 'توجد مطالبة مرتبطة بهذه الفاتورة مسبقًا.',
   'Check the requested and approved amounts against the insurer share and actual receipts.':
     'تحقق من المبالغ المطلوبة والموافق عليها مقارنةً بحصة شركة التأمين والمقبوضات الفعلية.',
   'The approval amount must match the claim status. Paid claims need a matching insurer receipt.':

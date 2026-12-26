@@ -9,7 +9,7 @@
     }
   </datalist>
   @for (item of items(); track $index; let index = $index) {
-    <div class="procedure-row">
+    <div class="procedure-row" [class.treatment]="withSessions()">
       <label
         >{{ i18n.t('Procedure')
         }}<input
@@ -31,6 +31,22 @@
           [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="change(index, { tooth: $event })"
       /></label>
+      @if (withSessions()) {
+        <label
+          >{{ i18n.t('Expected sessions') }}
+          <input
+            dir="ltr"
+            type="number"
+            min="1"
+            max="999"
+            step="1"
+            required
+            [ngModel]="item.expectedSessions"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="change(index, { expectedSessions: $event })"
+          />
+        </label>
+      }
       <label
         >{{ i18n.t('Fee (JOD)')
         }}<input

@@ -1,7 +1,7 @@
 # Connect Angular to ASP.NET Core
 
 > **V2 integration status**
-> Use `npm start` to try V2 with local data. The existing HTTP adapter covers the earlier workflows. Before using V2 with a server, support the [updated models](../frontend/src/app/core/models.ts), add room management and enforce booking conflicts on the server. Entry and exit must update the visit and any linked plan session atomically. The API build alone does not verify a backend.
+> Use `npm start` to try V2 with local data. The existing HTTP adapter covers the earlier workflows. Before using V2 with a server, support the [updated models](../frontend/src/app/core/models.ts), read and write the [agreed numeric enum codes](enum-contracts.md), add room management and enforce booking conflicts on the server. Entry and exit must update the visit and any linked plan session atomically. The API build alone does not verify a backend. Support multiple insurer shares on one invoice and check receipts against the correct claim.
 
 The frontend has two build modes. From `frontend/`, run `npm start` for the browser demo or `npm run start:api` for the connected app. Both use `http://127.0.0.1:4201`. In API mode the development server forwards `/api/**` to `http://localhost:5080`. Set the target in [proxy.api.json](../frontend/proxy.api.json) to your ASP.NET Core listener and restart Angular. Use a trusted certificate if the target uses HTTPS.
 
@@ -97,7 +97,7 @@ Validate the request, persist the supplied stable ID, and return 201 with the ne
 
 ## Operations that affect several records
 
-Each user action sends one business write. Recording an insurer payment calls `POST /api/invoices/{id}/payments` with the payer, amount, method, date and request ID. The backend posts the payment and updates the claim in the same transaction. Similarly, the appointment endpoint consumes a linked waiting entry, the purchase receipt endpoint updates stock, and fitting a lab order adds a treatment-plan session. Derive permissions, audit authors, balances and earnings on the server. Preserve request IDs on payments and other operations that support retries.
+Each user action sends one business write. Recording an insurer payment calls `POST /api/invoices/{id}/payments` with the payer, the applicable claim ID for insurer receipts, amount, method, date and request ID. The backend posts the payment and updates the claim in the same transaction. Similarly, the appointment endpoint consumes a linked waiting entry, the purchase receipt endpoint updates stock, and fitting a lab order adds a treatment-plan session. Derive permissions, audit authors, balances and earnings on the server. Preserve request IDs on payments and other operations that support retries.
 
 ## Attachments
 

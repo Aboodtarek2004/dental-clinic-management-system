@@ -80,10 +80,10 @@ export const laboratoryArabic = {
   'Actual delivery date': 'تاريخ التسليم الفعلي',
   'Reschedule delivery': 'تعديل موعد التسليم',
   'Delivery rescheduled': 'عُدّل موعد التسليم',
-  'Due within 7 days': 'مستحقة خلال ٧ أيام',
+  'Due within 7 days': 'مستحقة خلال 7 أيام',
   Overdue: 'متأخرة عن التسليم',
   'Laboratory orders needing follow-up': 'طلبات مختبر تحتاج إلى متابعة',
-  'Laboratory deliveries in the next 7 days': 'طلبات المختبر المستحقة خلال ٧ أيام',
+  'Laboratory deliveries in the next 7 days': 'طلبات المختبر المستحقة خلال 7 أيام',
   'No laboratory deliveries due in the next 7 days.':
     'لا توجد طلبات مختبر مستحقة خلال الأيام السبعة المقبلة.',
   'View laboratory orders': 'عرض طلبات المختبر',

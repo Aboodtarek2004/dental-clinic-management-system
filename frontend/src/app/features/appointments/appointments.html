@@ -144,14 +144,16 @@
             @for (visit of col.visits; track visit.id) {
               <button
                 class="event"
-                [class.running]="visit.status === 'With dentist'"
-                [class.finished]="visit.status === 'Completed'"
-                [class.pending]="visit.status === 'Pending'"
+                [class.running]="isRunning(visit)"
+                [class.finished]="visit.status === AppointmentStatus.Completed"
+                [class.pending]="!isRunning(visit) && visit.status === AppointmentStatus.Pending"
                 [class.compact]="visit.minutes <= 15"
                 (click)="edit(visit)"
                 [style.top.px]="(minutesAt(visit.start) - startHour() * 60) * 1.3"
                 [style.height.px]="visit.minutes * 1.3 - 2"
-                [title]="i18n.label(visit.type) + ' · ' + i18n.label(visit.status)"
+                [title]="
+                  i18n.label(visitNames[visit.type]) + ' · ' + i18n.label(appointmentLabel(visit))
+                "
               >
                 <strong
                   ><bdi dir="ltr">{{ i18n.time(visit.start) }}</bdi> ·
@@ -162,7 +164,8 @@
                       ? store.staffName(visit.dentistId)
                       : store.roomName(visit.roomId)
                   }}
-                  · {{ i18n.label(visit.type) }} · {{ i18n.label(visit.status) }}</small
+                  · {{ i18n.label(visitNames[visit.type]) }} ·
+                  {{ i18n.label(appointmentLabel(visit)) }}</small
                 >
               </button>
             }
@@ -182,10 +185,10 @@
         ><span
           ><strong>{{ store.patientName(v.patientId) }}</strong
           ><small
-            >{{ i18n.label(v.type) }} · {{ store.staffName(v.dentistId) }} ·
+            >{{ i18n.label(visitNames[v.type]) }} · {{ store.staffName(v.dentistId) }} ·
             {{ store.roomName(v.roomId) }}</small
           ></span
-        ><ui-badge [value]="v.status" />
+        ><ui-badge [value]="appointmentLabel(v)" />
       </button>
     } @empty {
       <p class="empty">{{ i18n.t('No appointments on this day.') }}</p>
@@ -197,7 +200,7 @@
       @for (v of outside(); track v.id) {
         <button class="btn" (click)="edit(v)">
           <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi> · {{ store.patientName(v.patientId) }} ·
-          {{ i18n.label(v.status) }}
+          {{ i18n.label(appointmentLabel(v)) }}
         </button>
       }
     </section>
@@ -271,10 +274,10 @@
       <div class="stack">
         <ui-patient-picker [(value)]="waitPatient" /><label class="field"
           >{{ i18n.t('Visit type')
-          }}<select #visitType (change)="waitType.set(visitType.value)">
+          }}<select [(ngModel)]="waitType">
             @for (type of types; track type) {
-              <option [value]="type" [selected]="type === waitType()">
-                {{ i18n.label(type) }}
+              <option [ngValue]="type">
+                {{ i18n.label(visitNames[type]) }}
               </option>
             }
           </select></label
@@ -310,7 +313,11 @@
           <li class="inline">
             <div>
               <strong>{{ store.patientName(w.patientId) }}</strong><small
-                >{{ i18n.label(w.type) }} · {{ store.staffName(w.dentistId) }}</small
+                >{{ i18n.label(visitNames[w.type]) }}
+                @if (w.legacyVisitType) {
+                  · {{ i18n.label(w.legacyVisitType) }}
+                }
+                · {{ store.staffName(w.dentistId) }}</small
               >
             </div>
             <button class="btn push" (click)="newVisit(w)">{{ i18n.t('Book visit') }}</button>

@@ -1,10 +1,14 @@
+import { PlanStatus, ClinicData, Invoice, InvoiceCommission, Plan, Procedure } from './models';
 import { commission, DoctorEarning, procedureRef, sumAmount } from './accounts';
 import { newId } from './date';
-import { ClinicData, Invoice, InvoiceCommission, Plan, Procedure } from './models';
 
 export const procedureStatus = (plan: Plan, row: Procedure) =>
   row.status ??
-  (plan.status === 'Completed' || plan.status === 'Cancelled' ? plan.status : 'Planned');
+  (plan.status === PlanStatus.Completed
+    ? 'Completed'
+    : plan.status === PlanStatus.Cancelled
+      ? 'Cancelled'
+      : 'Planned');
 
 export function validPercent(value: unknown): value is number {
   return (

@@ -1,10 +1,13 @@
+import { planStatuses } from './contracts';
 import { commission, DoctorEarning, procedureRef, sumAmount } from './accounts';
 import { invoiceForProcedure, procedureStatus } from './invoice-commission';
 export { procedureStatus } from './invoice-commission';
 import { newId } from './date';
 import { ClinicData, Plan, PlanStatus } from './models';
+import { completionSessions } from './plan-sessions';
 export interface ProcedureChange {
   index: number;
+  completedSessionId?: string;
   status: 'Planned' | 'Completed' | 'Cancelled';
   value: number;
 }
@@ -57,7 +60,8 @@ export function postProcedures(
   planStatus?: PlanStatus,
 ): ClinicData {
   const p = s.plans.find((x) => x.id === planId);
-  if (!p) throw new Error('Treatment plan unavailable.');
+  if (!p || (planStatus !== undefined && !planStatuses.includes(planStatus)))
+    throw new Error('Treatment plan unavailable.');
   if (new Set(changes.map((c) => c.index)).size !== changes.length)
     throw new Error('The treatment changed. Reopen the preview.');
   const quotes = changes.map((c) => quoteProcedure(s, p, c));
@@ -69,8 +73,23 @@ export function postProcedures(
   const entries: DoctorEarning[] = [];
   changes.forEach((change, i) => {
     const q = quotes[i];
+    const row = procedures[change.index];
+    const linked = completionSessions(p, q.id);
+    const completedSessionId =
+      change.status === 'Completed'
+        ? (change.completedSessionId ?? row.completedSessionId)
+        : undefined;
+    if (
+      (completedSessionId && !linked.some((s) => s.id === completedSessionId)) ||
+      (change.status === 'Completed' &&
+        row.status !== 'Completed' &&
+        linked.length &&
+        !completedSessionId)
+    )
+      throw new Error('Choose a session for this procedure.');
     procedures[change.index] = {
       ...procedures[change.index],
+      completedSessionId,
       id: q.id,
       status: change.status,
       fee: change.value,
@@ -99,10 +118,10 @@ export function postProcedures(
   const status =
     planStatus ??
     (procedures.every((r) => r.status === 'Cancelled')
-      ? 'Cancelled'
+      ? PlanStatus.Cancelled
       : procedures.every((r) => r.status !== 'Planned')
-        ? 'Completed'
-        : 'In Progress');
+        ? PlanStatus.Completed
+        : PlanStatus.InProgress);
   return {
     ...s,
     earnings: [...entries, ...s.earnings],

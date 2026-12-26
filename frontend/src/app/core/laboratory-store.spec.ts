@@ -1,3 +1,4 @@
+import { PlanStatus } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
 import { shiftDay } from './date';
@@ -92,7 +93,7 @@ describe('laboratory workflow', () => {
     });
     const plan = clinic.plans().find((p) => p.id === saved.planId)!;
     expect(plan.sessions.filter((s) => s.labOrderId === id)).toHaveLength(1);
-    expect(plan.status).toBe('In Progress');
+    expect(plan.status).toBe(PlanStatus.InProgress);
     expect(labNeedsAttention(saved, today)).toBe(false);
   });
 
