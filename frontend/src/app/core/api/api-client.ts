@@ -68,9 +68,10 @@ export class ApiClient {
         ),
     };
   }
-  upload<T>(path: string, file: File): Promise<T> {
+  upload<T>(path: string, file: File, fields: Record<string, string> = {}): Promise<T> {
     const form = new FormData();
     form.append('file', file, file.name);
+    for (const [key, value] of Object.entries(fields)) form.append(key, value);
     return firstValueFrom(this.http.post<T>(this.base + path, form));
   }
   download(path: string): Promise<Blob> {

@@ -5,6 +5,7 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../app.routes';
 import { ClinicStore } from '../core/clinic-store';
+import { ClinicFiles } from '../core/attachments';
 import { LanguageService } from '../core/i18n/language';
 import { Dialog } from '../ui/dialog';
 
@@ -78,6 +79,166 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(store.patient(p.id)?.allergies[0].status).toBe(3);
     expect(page().querySelector('.message.high')).toBeNull();
   });
+  it('registers several history types and records quick notes in the same history', async () => {
+    await go('/patients?new=1');
+    const editor = page().querySelector('patient-editor')!;
+    field(editor.querySelector<HTMLInputElement>('[formControlName="name"]')!, 'History test');
+    field(editor.querySelector<HTMLInputElement>('[formControlName="phone"]')!, '0770000000');
+    for (const [type, description] of [
+      [1, 'Example disease'],
+      [2, 'Example medication'],
+    ] as const) {
+      await click('Add history entry', editor);
+      const dialog = editor.querySelector('patient-medical-history ui-dialog')!;
+      dialog.querySelectorAll<HTMLInputElement>('input[type=radio]')[type - 1].click();
+      field(dialog.querySelector('textarea')!, description);
+      await click('Save entry', dialog);
+    }
+    expect(editor.querySelectorAll('patient-medical-history article')).toHaveLength(2);
+    await click('Register patient', editor);
+    const id = store.data().patients[0].id;
+    expect(
+      store
+        .medicalHistoryFor(id)
+        .map((e) => e.type)
+        .sort(),
+    ).toEqual([1, 2]);
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('h1')?.textContent).toContain('History test');
+    });
+    await click('Add note');
+    field(page().querySelector<HTMLTextAreaElement>('textarea[name=note]')!, 'Quick entry');
+    await click('Save note');
+    expect(store.medicalHistoryFor(id)[0]).toMatchObject({ type: 4, description: 'Quick entry' });
+    expect(store.medicalHistoryFor(id)[0]).not.toHaveProperty('author');
+    const timelineNote = [...page().querySelectorAll('.note-list li')].find((item) =>
+      item.textContent.includes('Quick entry'),
+    )!;
+    expect(timelineNote.querySelector('small')).toBeNull();
+    expect(timelineNote.textContent).not.toContain(store.profile().name);
+    expect(store.data().notes).toEqual([]);
+    await click('Medical history', page().querySelector('.tabs')!);
+    const history = page().querySelector('patient-medical-history')!;
+    expect(history.querySelectorAll('article')).toHaveLength(3);
+    const filter = history.querySelector('select')!;
+    field(filter, filter.options[4].value);
+    await settle();
+    expect(history.querySelectorAll('article')).toHaveLength(1);
+    expect(history.textContent).toContain('Quick entry');
+  });
+  it('shows the description with its Arabic type and status without author or creation date', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await go('/patients/P-1042?section=history');
+    const history = page().querySelector('patient-medical-history')!;
+    expect(history.textContent).toContain('التاريخ الطبي');
+    await click('إضافة سجل طبي', history);
+    const dialog = history.querySelector('ui-dialog')!;
+    await click('حفظ السجل', dialog);
+    expect(dialog.querySelector('[role=alert]')).toBeTruthy();
+    expect([...dialog.querySelectorAll('.choices label')].map((o) => o.textContent.trim())).toEqual(
+      ['مرض', 'دواء', 'عملية جراحية', 'ملاحظة سريرية', 'أخرى'],
+    );
+    dialog.querySelectorAll<HTMLInputElement>('input[type=radio]')[2].click();
+    field(dialog.querySelector('textarea')!, 'Example text وصف تجريبي');
+    await click('حفظ السجل', dialog);
+    const row = history.querySelector('article')!;
+    expect(row.textContent).toContain('وصف تجريبي');
+    expect(row.querySelector('p bdi')?.textContent).toContain('Example text');
+    expect(history.textContent).not.toContain('تاريخ التسجيل');
+    expect(history.textContent).not.toContain('Dr. Lina Saleh');
+    expect(history.textContent).not.toContain(store.profile().name);
+    expect(history.textContent).not.toMatch(/\d{1,2}:\d{2}/);
+    expect(row.textContent).not.toMatch(/[٠-٩]/);
+    await click('تعديل', row);
+    history.querySelector<HTMLInputElement>('ui-dialog input[type=checkbox]')!.click();
+    await click('حفظ السجل', history);
+    expect(history.textContent).toContain('منتهٍ');
+    expect(history.textContent).not.toContain('تاريخ الانتهاء');
+    expect(store.medicalHistoryFor('P-1042').find((e) => e.type === 3)?.resolvedAt).toBeTruthy();
+    await click('تعديل', history.querySelector('article:has(.state.closed)')!);
+    expect(history.querySelector('ui-dialog')!.textContent).toContain('تاريخ الانتهاء');
+    expect(history.querySelector('ui-dialog')!.textContent).toMatch(
+      /(^|[^\d:])\d{2}:\d{2} (AM|PM)/,
+    );
+    await click('إلغاء', history);
+    store.switchProfile('dina');
+    await settle();
+    expect(page().querySelector('patient-medical-history')).toBeNull();
+    expect(page().textContent).not.toContain('وصف تجريبي');
+  });
+  it('links and unlinks files from both tabs, scopes uploads and resets the picker between patients', async () => {
+    const storage = TestBed.inject(ClinicFiles);
+    const sample = {
+      id: 'f1',
+      name: 'x-ray.png',
+      patientId: 'P-1042',
+      size: 1024,
+      date: '2026-12-02',
+    };
+    const entry = store.medicalHistoryFor(sample.patientId)[0];
+    const linked = { ...sample, id: 'f2', name: 'document.txt', historyId: entry.historyId };
+    vi.spyOn(storage, 'listPatientFiles').mockImplementation(async (id) =>
+      id === sample.patientId ? [sample, linked] : [],
+    );
+    const relink = vi.spyOn(storage, 'setPatientFileHistory').mockResolvedValue();
+    const upload = vi.spyOn(storage, 'uploadPatientFile').mockResolvedValue();
+    const files = () => page().querySelector('patient-files')!;
+    const attach = async () => {
+      const input = files().querySelector<HTMLInputElement>('input[type=file]')!;
+      const file = new File(['test'], 'new.txt');
+      Object.defineProperty(input, 'files', { value: [file], configurable: true });
+      input.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => {
+        app.detectChanges();
+        expect(input.disabled).toBe(false);
+      });
+      await settle();
+      return file;
+    };
+    await go('/patients/P-1042?section=files');
+    expect(files().querySelectorAll('li')).toHaveLength(2);
+    const generalFile = await attach();
+    expect(upload).toHaveBeenLastCalledWith('P-1042', generalFile, null);
+    await click('Link file', files().querySelector('li')!);
+    const edit = files().querySelector<HTMLSelectElement>('li select')!;
+    field(edit, edit.options[1].value);
+    await click('Save changes', files());
+    expect(relink).toHaveBeenCalledWith(sample, entry.historyId);
+    await click('Medical history', page().querySelector('.tabs')!);
+    const attachmentButton = page().querySelector<HTMLButtonElement>('article button.linked')!;
+    expect(attachmentButton.textContent).toContain('Attachments');
+    expect(attachmentButton.querySelector('.attachment-count')?.textContent.trim()).toBe('1');
+    attachmentButton.click();
+    await settle();
+    expect(page().querySelector('article patient-files')).toBeNull();
+    expect(page().querySelector('ui-dialog patient-files')).toBeTruthy();
+    expect(page().querySelector('ui-dialog patient-files .panel')).toBeNull();
+    expect(files().querySelectorAll('li')).toHaveLength(1);
+    expect(files().querySelector('li')!.textContent).toContain('document.txt');
+    const linkedFile = await attach();
+    expect(upload).toHaveBeenLastCalledWith('P-1042', linkedFile, entry.historyId);
+    const existing = files().querySelector('select')!;
+    field(existing, existing.options[1].value);
+    await click('Link file', files());
+    expect(files().querySelectorAll('li')).toHaveLength(2);
+    expect(attachmentButton.querySelector('.attachment-count')?.textContent.trim()).toBe('2');
+    await click('Change link', files().querySelectorAll('li')[1]);
+    const change = files().querySelector<HTMLSelectElement>('li select')!;
+    field(change, change.options[0].value);
+    await click('Save changes', files());
+    expect(relink).toHaveBeenLastCalledWith(linked, null);
+    expect(attachmentButton.querySelector('.attachment-count')?.textContent.trim()).toBe('1');
+    expect(files().querySelectorAll('li')).toHaveLength(1);
+    await go('/patients/P-1042?section=files');
+    const picker = files().querySelector('select')!;
+    field(picker, picker.options[1].value);
+    await go('/patients/P-1043?section=files');
+    expect(files().querySelector('select')!.options).toHaveLength(1);
+    expect(files().textContent).not.toContain('document.txt');
+    const otherFile = await attach();
+    expect(upload).toHaveBeenLastCalledWith('P-1043', otherFile, null);
+  });
   it('issues one 100 JOD invoice, opens two policy claims and receives each insurer payment separately', async () => {
     const input = (selector: string) => page().querySelector<HTMLInputElement>(selector)!;
     const select = (selector: string) => page().querySelector<HTMLSelectElement>(selector)!;
@@ -92,7 +253,9 @@ describe('V2 patient, booking and laboratory screens', () => {
     )!;
     maya.click();
     await settle();
-    field(input('procedure-editor input[list]'), 'Cleaning');
+    const procedure = input('procedure-editor input[type="text"]');
+    expect(procedure.list).toBeNull();
+    field(procedure, 'Custom cleaning and polish');
     field(input('procedure-editor input[step=".001"]'), '120');
     field(input('input[name=discount]'), '20');
     field(select('insurance-split select[name=policy-0]'), 'POL-6402');
@@ -113,7 +276,9 @@ describe('V2 patient, booking and laboratory screens', () => {
       app.detectChanges();
       expect(page().querySelectorAll('.insurer-breakdown tbody tr')).toHaveLength(2);
     });
-    const id = store.invoices().find((i) => i.coverage?.length === 2)!.id;
+    const invoice = store.invoices().find((i) => i.coverage?.length === 2)!;
+    expect(invoice.items[0].label).toBe('Custom cleaning and polish');
+    const id = invoice.id;
     const findClaim = (policyId: string) =>
       store.data().claims.find((c) => c.invoiceId === id && c.policyId === policyId)!;
     for (const [policy, amount] of [
@@ -317,7 +482,7 @@ describe('V2 patient, booking and laboratory screens', () => {
     );
     expect(editor.querySelector('session-procedures')).toBeNull();
     expect(editor.textContent).not.toContain('Crown placement');
-    field(editor.querySelector<HTMLInputElement>('[formControlName="start"]')!, '08:00');
+    field(editor.querySelector<HTMLSelectElement>('[formControlName="start"] .hour')!, '8');
     await click('Book appointment', editor);
     const visit = store.visits().find((v) => v.planId === 'PL-0103' && v.start === '08:00')!;
     expect(visit.procedureIds).toBeUndefined();
@@ -329,6 +494,7 @@ describe('V2 patient, booking and laboratory screens', () => {
     await click('Patient out', page().querySelector('.live-strip')!);
     const panel = () => page().querySelector('session-finish')!;
     expect(panel().textContent).toContain('Procedures completed in this session');
+    expect(panel().querySelector('.exit-time bdi')?.textContent).toMatch(/^\d{2}:\d{2} (AM|PM)$/);
     expect(
       [...panel().querySelectorAll<HTMLInputElement>('input[type=checkbox]')].map((x) => x.checked),
     ).toEqual([false, false]);
@@ -369,12 +535,19 @@ describe('V2 patient, booking and laboratory screens', () => {
     field(editor.querySelector<HTMLInputElement>('[formControlName=title]')!, 'Clean Mouth');
     field(editor.querySelector<HTMLSelectElement>('[formControlName=dentistId]')!, 'lina');
     const row = editor.querySelector('.procedure-row')!;
-    field(row.querySelector('input')!, 'Cleaning');
+    const procedure = row.querySelector<HTMLInputElement>('input[type="text"]')!;
+    expect(procedure.hasAttribute('list')).toBe(false);
+    expect(procedure.autocomplete).toBe('off');
+    field(procedure, 'تنظيف وتلميع الأسنان');
     field(row.querySelector<HTMLInputElement>('input[max="999"]')!, '4');
     await settle();
     await click('Create plan', editor);
     const plan = store.plans().find((p) => p.title === 'Clean Mouth')!;
-    expect(plan.procedures[0]).toMatchObject({ expectedSessions: 4, tooth: null });
+    expect(plan.procedures[0]).toMatchObject({
+      label: 'تنظيف وتلميع الأسنان',
+      expectedSessions: 4,
+      tooth: null,
+    });
     expect(plan.expectedSessions).toBeUndefined();
     await go('/appointments?new=1&patient=P-1042&plan=' + plan.id);
     expect(page().querySelector('session-procedures')).toBeNull();
@@ -436,7 +609,8 @@ describe('V2 patient, booking and laboratory screens', () => {
     const dialog = () => strip().querySelector('ui-dialog')!;
     expect(dialog().textContent).toContain('قيد الانتظار');
     expect(dialog().textContent).toContain(store.patientName(store.running()[0].patientId));
-    expect(dialog().textContent).toMatch(/\d\d:\d\d:\d\d/);
+    expect(dialog().textContent).toMatch(/الدخول\s+\d{2}:\d{2} (AM|PM)/);
+    expect(dialog().textContent).not.toMatch(/\d{2}:\d{2}:\d{2}/);
     await click('متابعة الجلسة', dialog());
     expect(store.running()).toHaveLength(1);
     expect(dialog()).toBeNull();
@@ -488,10 +662,54 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(plan().procedures[1].completedSessionId).toBeUndefined();
     expect(page().querySelector('.plan-sessions')?.textContent).toContain('باقي التلبيسة');
   });
+  it('shows whole minutes in the Arabic dashboard for short and half-minute visits', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    const stamp = (time: string) => new Date(store.today() + 'T' + time).toISOString();
+    await store.mutate((data) => ({
+      ...data,
+      appointments: data.appointments.map((v) => {
+        if (v.id !== 'A-2-0' && v.id !== 'A-2-1') return v;
+        return {
+          ...v,
+          status: AppointmentStatus.Completed,
+          actualStart: stamp('14:44:11'),
+          actualEnd: stamp(v.id === 'A-2-0' ? '14:44:14' : '14:44:41'),
+        };
+      }),
+    }));
+    await go('/overview');
+    const visits = page().querySelectorAll('ui-visit-time');
+    expect(visits.length).toBeGreaterThanOrEqual(2);
+    expect([...visits[0].querySelectorAll('.stamp bdi')].map((el) => el.textContent)).toEqual([
+      '02:44 PM',
+      '02:44 PM',
+    ]);
+    expect(visits[0].querySelector('.duration bdi')?.textContent).toBe('0 دقيقة');
+    expect(visits[1].querySelector('.duration bdi')?.textContent).toBe('1 دقيقة');
+  });
+  it('shows AM and PM on the dashboard, calendar, shift headers and laboratory history', async () => {
+    await go('/overview');
+    expect(page().querySelector('.visit-time')?.textContent).toContain('09:00 AM');
+    await go('/appointments');
+    expect(page().querySelector('.time-column')?.textContent).toContain('12:00 PM');
+    expect(page().querySelector('.time-column')?.textContent).toContain('05:00 PM');
+    expect(page().querySelector('.day-grid')?.textContent).toContain('04:30 PM');
+    await click('By dentist');
+    expect(page().querySelector('.cal-head small')?.textContent).toContain('08:00 AM – 06:00 PM');
+    await go('/laboratories/orders/LO-0100');
+    expect(page().querySelector('.lab-event')?.textContent).toContain('08:00 AM');
+  });
   it('shows past visits and durations without opening editing controls, also in Arabic', async () => {
     await TestBed.inject(LanguageService).setLanguage('ar');
     await go('/appointments?history=1');
     expect(page().textContent).toContain('متوسط المدة الفعلية');
+    expect(page().querySelector('visit-list')?.textContent).toContain('03:30 PM');
+    const times = page().querySelectorAll('visit-list .stamp bdi');
+    expect(times.length).toBeGreaterThan(0);
+    for (const time of times) expect(time.textContent).toMatch(/^\d{2}:\d{2} (AM|PM)$/);
+    expect(page().querySelector('visit-list')?.textContent).not.toMatch(
+      /\d+:\d+:\d+|\d+ ث(?:\s|$)/,
+    );
     expect(page().querySelectorAll('visit-list article').length).toBeGreaterThanOrEqual(28);
     page().querySelector<HTMLButtonElement>('article .icon-button')!.click();
     await settle();

@@ -110,6 +110,32 @@ An existing browser keeps its seed date and overlays saved collections. When add
 
 Run `npm run start:api` for server-backed records and attachments. The connected build loads employee identity from the server, sends changes through `ClinicStore.mutate()` and refreshes the affected resource lists. See the [backend integration guide](../docs/backend-integration.md) for proxy setup, endpoints, example payloads and first-run checks.
 
+## Medical history and patient files
+
+The V2 patient record exposes `?section=history` to dentists with patient access and clinic administrators. A history entry has a numeric `historyId`, the existing patient reference `patientId`, numeric `type`, `description`, `recordedAt` and nullable `resolvedAt`. The numeric values in [contracts.ts](src/app/core/contracts.ts) match `enMedicalHistoryType`.
+
+| Type | Value |
+| --- | --- |
+| Disease | 1 |
+| Medication | 2 |
+| Surgery | 3 |
+| ClinicalNote | 4 |
+| Other | 5 |
+
+Snapshot version 6 preserves prior notes as clinical notes and converts legacy medication and unclassified history text to types 2 and 5. Undated text keeps a null recording time in the demo. New entries use the time of creation. Resolving an entry sets its end time and reopening clears it. Each patient file can reference one history entry for the same patient or remain general. Missing and null `historyId` values both denote general files. The link can change without replacing the file. Laboratory attachments remain separate.
+
+The optional [API adapter](src/app/features/patients/patients.api.ts) assumes the following routes for backend integration. The offline demo uses local storage and IndexedDB.
+
+| Request | Expected behavior |
+| --- | --- |
+| `GET /medical-history` | Return the authorized list with numeric IDs and type codes. Existing `/clinical-notes` rows are shown separately in the timeline. Return each note in one collection only. |
+| `POST /patients/{patientId}/medical-history` | Create an entry and assign its history ID on the server. Patient registration can include a `medicalHistory` array in the same transaction. |
+| `PUT /patients/{patientId}/medical-history/{historyId}` | Edit the entry, retaining its ID, owner and recording time. History writes follow the workspace revision protocol. |
+| `POST /patients/{patientId}/files` | Accept multipart `file` with optional `historyId`. Include the nullable link in the files list. |
+| `PUT /patients/{patientId}/files/{fileId}/history` | Change the link using `historyId` and `previousHistoryId`. A null target removes the link. Reject stale updates and cross-patient references. |
+
+The server must enforce clinical access and matching patient ownership on every read and write. These routes are covered with mock HTTP tests.
+
 ## Making and checking a change
 
 For a new financial report, start in [account-reports.ts](src/app/core/account-reports.ts). Clinic activity and laboratory expense calculations live in [clinic-reports.ts](src/app/core/clinic-reports.ts). The [reports screen](src/app/features/operations/reports.ts) selects the sections and summary figures for the current filters. The [Excel export](src/app/features/operations/report-workbook.ts) uses those same sections and figures.

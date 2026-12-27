@@ -91,6 +91,75 @@ describe('laboratory screens', () => {
     field.value = value;
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  it('corrects a closed order in Arabic from the register and the order details', async () => {
+    const labs = TestBed.inject(LaboratoryStore);
+    const id = 'LO-0100';
+    const order = () => clinic.labOrders().find((o) => o.id === id)!;
+    await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+    await labs.changeStatus(id, 'Ready for delivery', 'Delivered to clinic', '', clinic.today());
+    await labs.changeStatus(
+      id,
+      'Delivered to clinic',
+      'Fitted / completed',
+      'Incorrect fitting',
+      '',
+    );
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await harness.navigateByUrl('/laboratories');
+    await clickButton('تصحيح الحالة');
+    const choices = () => root().querySelector<HTMLSelectElement>('select[name="restoreTo"]')!;
+    expect(choices().selectedOptions[0].textContent).toContain('سُلّم للعيادة');
+    expect(root().querySelector('lab-order-action')?.textContent).toContain('سيُزال تسجيل التركيب');
+    await clickButton('إلغاء');
+    expect(order().status).toBe('Fitted / completed');
+    await clickButton('تصحيح الحالة');
+    const reason = root().querySelector<HTMLTextAreaElement>('textarea[name="note"]')!;
+    reason.value = 'اخترت طلبًا آخر';
+    reason.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    await clickButton('تأكيد التصحيح');
+    expect(order().status).toBe('Delivered to clinic');
+    expect(root().querySelector('lab-order-action')).toBeNull();
+    await harness.navigateByUrl('/laboratories/orders/' + id);
+    expect(root().querySelector('.lab-event')?.textContent).toContain('اخترت طلبًا آخر');
+    expect(root().querySelector('.lab-event .badge')?.textContent).toContain('صُحّحت لاحقًا');
+    expect(root().querySelector('.lab-event')?.textContent).toContain(
+      'من «تم التركيب / اكتمل» إلى «سُلّم للعيادة»',
+    );
+    await clickButton('تصحيح الحالة');
+    const work = [...choices().options].find((o) => o.textContent.trim() === 'قيد التنفيذ')!;
+    await select('restoreTo', work.value);
+    expect(root().querySelector('lab-order-action')?.textContent).toContain('سيُمسح تاريخ التسليم');
+    await clickButton('تأكيد التصحيح');
+    expect(order()).toMatchObject({ status: 'In Progress', deliveredDate: '' });
+    expect(root().querySelectorAll('.lab-event .badge')).toHaveLength(3);
+    expect(root().querySelector('[aria-current="step"]')?.textContent).toContain('قيد التنفيذ');
+    await harness.navigateByUrl('/patients/P-1043');
+    expect(root().textContent).not.toContain('Incorrect fitting');
+    await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+    await labs.changeStatus(id, 'Ready for delivery', 'Delivered to clinic', '', clinic.today());
+    await labs.changeStatus(id, 'Delivered to clinic', 'Fitted / completed', 'Correct fitting', '');
+    await settle();
+    expect(root().textContent).toContain('Correct fitting');
+    expect(root().textContent).not.toContain('Incorrect fitting');
+  });
+
+  it('keeps a stale correction from overwriting newer work and hides it for accounting', async () => {
+    const labs = TestBed.inject(LaboratoryStore);
+    await harness.navigateByUrl('/laboratories/orders/LO-0100');
+    await clickButton('Correct status');
+    await labs.changeStatus('LO-0100', 'In Progress', 'Ready for delivery', '', '');
+    await settle();
+    await clickButton('Confirm correction');
+    expect(root().querySelector('[role="alert"]')?.textContent).toContain('This record changed');
+    expect(clinic.labOrders()[0].status).toBe('Ready for delivery');
+    await clickButton('Cancel');
+    clinic.switchProfile('rana');
+    await settle();
+    expect(root().textContent).not.toContain('Correct status');
+    await harness.navigateByUrl('/laboratories');
+    expect(root().querySelector('.correct-status')).toBeNull();
+  });
   it('registers a laboratory and opens a new order with its services selected from the profile', async () => {
     await harness.navigateByUrl('/laboratories?view=directory');
     await clickButton('Add laboratory');

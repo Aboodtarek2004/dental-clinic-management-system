@@ -16,7 +16,7 @@
 }
 .day-grid {
   display: grid;
-  grid-template-columns: 64px repeat(var(--columns), minmax(225px, 1fr));
+  grid-template-columns: max(84px, 5.25rem) repeat(var(--columns), minmax(225px, 1fr));
 }
 .cal-head {
   padding: 12px 9px;
@@ -29,6 +29,7 @@
   font-weight: 450;
 }
 .time-mark {
+  white-space: nowrap;
   height: 78px;
   color: var(--muted);
   font-size: 0.78rem;
@@ -187,6 +188,10 @@
 }
 .agenda-item span {
   flex: 1;
+}
+.agenda-item bdi,
+.day-tile bdi {
+  white-space: nowrap;
 }
 .agenda-item small {
   display: block;

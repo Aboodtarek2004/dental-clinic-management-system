@@ -1,5 +1,6 @@
 import {
   AppointmentStatus,
+  MedicalHistoryType,
   PlanStatus,
   ToothProblem,
   VisitType,
@@ -359,12 +360,15 @@ export function createDemo(today: string): ClinicData {
         author: 'Dr. Lina Saleh',
       },
     ],
-    notes: [
+    notes: [],
+    medicalHistory: [
       {
-        id: 'N-1',
+        historyId: 1,
         patientId: patients[0].id,
-        text: 'Medical history reviewed at the visit.',
-        at: new Date(shiftDay(today, -1) + 'T09:00:00').toISOString(),
+        type: MedicalHistoryType.ClinicalNote,
+        description: 'Medical history reviewed at the visit.',
+        recordedAt: new Date(shiftDay(today, -1) + 'T09:00:00').toISOString(),
+        resolvedAt: null,
         author: 'Dr. Lina Saleh',
       },
     ],

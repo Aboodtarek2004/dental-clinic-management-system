@@ -1,5 +1,5 @@
 import { computed, DOCUMENT, inject, Injectable, signal } from '@angular/core';
-import { localDay } from '../date';
+import { formatClock, localDay } from '../date';
 import type { MessageKey } from './arabic';
 
 export type Language = 'en' | 'ar';
@@ -11,7 +11,6 @@ function createFormats(locale: string) {
     plurals: new Intl.PluralRules(locale),
     number: new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
     percent: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }),
-    clockPart: new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false }),
     short: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }),
     long: new Intl.DateTimeFormat(locale, {
       weekday: 'long',
@@ -115,12 +114,15 @@ export class LanguageService {
   date(key: string, style: 'short' | 'long' | 'month' | 'weekday' | 'dayMonth' = 'short'): string {
     return this.formats()[style].format(localDay(key));
   }
-  time(value: string): string {
-    if (this.current() === 'en') return value;
-    const { clockPart } = this.formats();
-    return value
-      .split(':')
-      .map((part) => clockPart.format(Number(part)))
-      .join(':');
+  readonly time = formatClock;
+
+  duration(totalMinutes: number | null): string {
+    if (totalMinutes === null) return '—';
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (!hours) return this.t('{minutes} min', { minutes });
+    return minutes
+      ? this.t('{hours}h {minutes}m', { hours, minutes })
+      : this.t('{hours}h', { hours });
   }
 }

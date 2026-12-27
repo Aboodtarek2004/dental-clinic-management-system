@@ -32,6 +32,23 @@ export const laboratoryArabic = {
   'Order history': 'سجلّ الطلب',
   'Order status': 'حالة الطلب',
   'Update order status': 'تحديث حالة الطلب',
+  'Correct status': 'تصحيح الحالة',
+  'Correct order status': 'تصحيح حالة الطلب',
+  'Corrected status': 'الحالة الصحيحة',
+  'Reason for correction (optional)': 'سبب التصحيح (اختياري)',
+  'Confirm correction': 'تأكيد التصحيح',
+  'Laboratory status corrected.': 'تمّ تصحيح حالة طلب المختبر.',
+  'Status corrected': 'تصحيح الحالة',
+  'Corrected later': 'صُحّحت لاحقًا',
+  'From {previous} to {current}': 'من «{previous}» إلى «{current}»',
+  'The fitting will be removed from the treatment plan and patient timeline.':
+    'سيُزال تسجيل التركيب من جلسات خطة العلاج وسجلّ المريض.',
+  'The actual delivery date will be cleared.': 'سيُمسح تاريخ التسليم الفعلي من الطلب.',
+  'The correction will appear in the order history. Costs and payments will stay the same.':
+    'سيظهر التصحيح في سجلّ الطلب. ستبقى التكلفة والدفعات كما هي.',
+  'The original delivery date is missing or invalid.': 'تاريخ التسليم الأصلي مفقود أو غير صالح.',
+  'Check the linked fitting session before correcting this order.':
+    'راجع جلسة التركيب المرتبطة بالخطة قبل تصحيح هذا الطلب.',
   'Current status': 'الحالة الحالية',
   'New status': 'الحالة الجديدة',
   'Status note': 'ملاحظة حول الحالة',

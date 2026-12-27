@@ -11,7 +11,9 @@ import {
   LabOrderSpecs,
   LabPayment,
   LabStatus,
+  labCorrectionTargets,
   labPaid,
+  labStatusVersion,
   labWorkTypes,
   nextLabStatuses,
   openLabOrder,
@@ -191,12 +193,14 @@ export class LaboratoryStore {
     to: LabStatus,
     note: string,
     deliveryDate: string,
+    expectedEventId?: string,
   ): Promise<void> {
     await this.clinic.mutate(
       (data) => {
         const order = this.order(data, id);
         if (
           order.status !== from ||
+          (expectedEventId !== undefined && labStatusVersion(order) !== expectedEventId) ||
           !nextLabStatuses(order.status, this.clinic.role()).includes(to)
         )
           throw new Error('This status change is no longer available.');
@@ -237,6 +241,67 @@ export class LaboratoryStore {
         };
       },
       (api) => api.laboratories.status(id, from, to, note, deliveryDate),
+    );
+  }
+  async correctStatus(original: LabOrder, restoreEventId: string, note = ''): Promise<void> {
+    const expectedEventId = labStatusVersion(original);
+    await this.clinic.mutate(
+      (data) => {
+        const order = this.order(data, original.id);
+        if (order.status !== original.status || labStatusVersion(order) !== expectedEventId)
+          throw new Error('This record changed. Reopen it before editing.');
+        const target = labCorrectionTargets(order, this.clinic.role()).find(
+          (event) => event.id === restoreEventId,
+        );
+        if (!target) throw new Error('This status change is no longer available.');
+        const deliveredDate = target.action === 'Delivered to clinic' ? target.deliveryDate : '';
+        if (
+          deliveredDate === undefined ||
+          (target.action === 'Delivered to clinic' && !validDay(deliveredDate))
+        )
+          throw new Error('The original delivery date is missing or invalid.');
+
+        const event = this.event('Status corrected', note);
+        event.correction = { from: order.status, to: target.action, restoreEventId };
+        const updated = replaceOrder(data, {
+          ...order,
+          status: target.action,
+          deliveredDate,
+          history: [...order.history, event],
+        });
+        if (order.status !== 'Fitted / completed') return updated;
+
+        // Fitting creates exactly one session with the same ID as its status event.
+        const plan = data.plans.find((p) => p.id === order.planId);
+        const fitting = plan?.sessions.find(
+          (s) => s.id === expectedEventId && s.labOrderId === order.id,
+        );
+        if (
+          !plan ||
+          !fitting ||
+          fitting.appointmentId ||
+          fitting.procedureIds?.length ||
+          plan.procedures.some((p) => p.completedSessionId === fitting.id)
+        )
+          throw new Error('Check the linked fitting session before correcting this order.');
+        return {
+          ...updated,
+          plans: updated.plans.map((p) =>
+            p === plan ? { ...p, sessions: p.sessions.filter((s) => s !== fitting) } : p,
+          ),
+        };
+      },
+      (api, next) => {
+        const order = next.labOrders.find((o) => o.id === original.id)!;
+        return api.laboratories.status(
+          original.id,
+          original.status,
+          order.status,
+          note.trim(),
+          order.deliveredDate,
+          { expectedEventId, restoreEventId },
+        );
+      },
     );
   }
   async reschedule(id: string, previous: string, dueDate: string): Promise<void> {

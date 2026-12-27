@@ -37,10 +37,11 @@ For API mode, start the backend and sign in to a test employee session on the sa
 ## Explore V2
 
 - Open **Maya Haddad** (`P-1042`) to see a severe allergy and two insurance policies. On a new invoice, use **Add another policy** to allocate a share to each insurer. For example, 20% and 30% of a 100 JOD invoice leave 50 JOD for the patient.
+- In **Medical history**, add an entry and open **Attachments** to link a file. The **Files** tab also accepts general patient files.
 - In **Appointments**, group visits by room or dentist. **Find first available time and room** checks the selected day for a slot that fits the patient, dentist and room.
-- Choose **Patient in** on a pending or confirmed visit today. Use **Undo session start** if you clicked by mistake. Choose **Patient out** when treatment ends. **History** compares the planned and actual times.
-- In **Treatment plans**, open `PL-0103` and select **Schedule session**. Book the plan without choosing procedures. At the end of the session, mark the procedures you completed and write a note about work still in progress.
-- In **Laboratories**, use the order's next action or open its history to see the available stages.
+- Choose **Patient in** on a pending or confirmed visit today. Use **Undo session start** if you clicked by mistake. Choose **Patient out** when treatment ends. **History** compares planned and actual times. Clocks show hours and minutes with AM/PM. Durations round to the nearest minute using precise timestamps.
+- In **Treatment plans**, enter procedure names as free text. Open `PL-0103` and select **Schedule session**. Book the plan without choosing procedures. At the end of the session, mark the procedures you completed and write a note about work still in progress.
+- In **Laboratories**, use the order's next action or open its history to see the available stages. Use **Correct status** to undo a mistaken stage change.
 
 ## Try one complete visit
 

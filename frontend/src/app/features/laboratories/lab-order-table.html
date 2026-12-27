@@ -40,7 +40,19 @@
               >
             </td>
           }
-          <td [attr.data-label]="i18n.t('Status')"><ui-badge [value]="order.status" /></td>
+          <td [attr.data-label]="i18n.t('Status')">
+            <ui-badge [value]="order.status" />
+            @if (correctable().has(order.id)) {
+              <button
+                type="button"
+                class="row-link correct-status no-print"
+                [attr.aria-label]="i18n.t('Correct status') + ' · ' + order.id"
+                (click)="updating.set({ order, action: 'correct' })"
+              >
+                <ui-icon name="edit" />{{ i18n.t('Correct status') }}
+              </button>
+            }
+          </td>
           <td [attr.data-label]="i18n.t('Expected delivery')">
             <time [attr.datetime]="order.dueDate">{{ i18n.date(order.dueDate) }}</time>
             @if (deadline(order, store.today()); as timing) {
@@ -52,7 +64,7 @@
           @if (store.role() !== 'Accountant') {
             <td [attr.data-label]="i18n.t('Next step')">
               @if (next(order.status, store.role())[0]; as status) {
-                <button class="btn step-btn" (click)="updating.set(order)">
+                <button class="btn step-btn" (click)="updating.set({ order, action: 'status' })">
                   {{ i18n.label(labels[status]) }}
                 </button>
               } @else {
@@ -80,5 +92,9 @@
   </table>
 </div>
 @if (updating(); as current) {
-  <lab-order-action [order]="current" action="status" (dismissed)="updating.set(null)" />
+  <lab-order-action
+    [order]="current.order"
+    [action]="current.action"
+    (dismissed)="updating.set(null)"
+  />
 }

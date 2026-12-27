@@ -28,7 +28,9 @@
       </button>
     }
   </div>
-  @if (tab() === 'Allergies' && store.clinical()) {
+  @if (tab() === 'Medical history' && store.clinical()) {
+    <patient-medical-history [patientId]="p.id" />
+  } @else if (tab() === 'Allergies' && store.clinical()) {
     <patient-allergies [patientId]="p.id" [entries]="p.allergies" />
   } @else if (tab() === 'Insurance' && store.intake()) {
     <insurance-coverage view="Policies" [patientId]="p.id" />
@@ -145,7 +147,12 @@
         </section>
         @if (store.clinical()) {
           <section class="panel pad">
-            <h2>{{ i18n.t('Medical history') }}</h2>
+            <div class="panel-head">
+              <h2>{{ i18n.t('Medical history') }}</h2>
+              <button type="button" class="row-link" (click)="selectTab('Medical history')">
+                {{ i18n.t('View medical history') }} ({{ i18n.number(history().length) }})
+              </button>
+            </div>
             <dl class="facts">
               <div>
                 <dt>{{ i18n.t('Allergies') }}</dt>
@@ -157,14 +164,23 @@
                   </button>
                 </dd>
               </div>
-              <div>
-                <dt>{{ i18n.t('Medications') }}</dt>
-                <dd>{{ p.medications || i18n.t('None recorded') }}</dd>
-              </div>
+              @for (row of openHistory().slice(0, 3); track row.historyId) {
+                <div>
+                  <dt>{{ i18n.label(historyLabels[row.type]) }}</dt>
+                  <dd style="overflow-wrap: anywhere">
+                    <bdi>{{ row.description }}</bdi>
+                  </dd>
+                </div>
+              }
             </dl>
-            <p class="muted">
-              {{ p.history || i18n.t('No additional medical history recorded.') }}
-            </p>
+            @if (!openHistory().length) {
+              <p class="muted">{{ i18n.t('No open medical history entries.') }}</p>
+            }
+            @if (openHistory().length > 3) {
+              <button type="button" class="row-link" (click)="selectTab('Medical history')">
+                {{ i18n.t('View all open entries') }} ({{ i18n.number(openHistory().length) }})
+              </button>
+            }
           </section>
         }
         @if (store.finance()) {
@@ -192,8 +208,13 @@
         <ul class="note-list">
           @for (event of activity(); track event.id) {
             <li>
-              <small>{{ i18n.date(dateOf(event.at)) }}</small><strong>{{ event.title }}</strong>
-              <p dir="auto">{{ event.note }}</p>
+              @if (!event.hideDate) {
+                <small>{{ i18n.date(dateOf(event.at)) }}</small>
+              }
+              <strong>{{ event.title }}</strong>
+              <p>
+                <bdi>{{ event.note }}</bdi>
+              </p>
             </li>
           } @empty {
             <li class="muted">{{ i18n.t('No visits or clinical entries recorded yet.') }}</li>
@@ -205,7 +226,7 @@
   @if (editing()) {
     <patient-editor [patient]="p" (dismissed)="editing.set(false)" (saved)="editing.set(false)" />
   }
-  @if (addingNote()) {
+  @if (addingNote() && store.clinical()) {
     <ui-dialog [heading]="i18n.t('Add clinical note')" (dismissed)="addingNote.set(false)"
       ><form (ngSubmit)="saveNote()">
         <label

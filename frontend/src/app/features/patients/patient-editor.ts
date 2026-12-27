@@ -2,13 +2,14 @@ import { Component, inject, input, OnInit, output, signal } from '@angular/core'
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { Patient } from '../../core/models';
+import { Patient, HistoryDraft } from '../../core/models';
+import { MedicalHistory } from './medical-history';
 import { AllergyList } from './allergy-list';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'patient-editor',
-  imports: [ReactiveFormsModule, Dialog, AllergyList],
+  imports: [ReactiveFormsModule, Dialog, AllergyList, MedicalHistory],
   templateUrl: './patient-editor.html',
 })
 export class PatientEditor implements OnInit {
@@ -21,14 +22,12 @@ export class PatientEditor implements OnInit {
   readonly saved = output<string>();
   readonly error = signal('');
   readonly allergies = signal<Patient['allergies']>([]);
+  readonly historyDrafts = signal<HistoryDraft[]>([]);
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
     phone: ['', Validators.required],
     email: ['', Validators.email],
     birthDate: [''],
-
-    medications: [''],
-    history: [''],
   });
   ngOnInit(): void {
     this.form.patchValue(this.patient() ?? {});
@@ -47,13 +46,18 @@ export class PatientEditor implements OnInit {
     if (this.saving) return;
     this.saving = true;
     try {
-      const id = await this.store.savePatient({
-        ...v,
-        allergies: this.patient()?.allergies ?? this.allergies(),
-        name: v.name.trim(),
-        id: this.patient()?.id ?? '',
-        registered: this.patient()?.registered ?? this.store.today(),
-      });
+      const id = await this.store.savePatient(
+        {
+          ...v,
+          medications: this.patient()?.medications ?? '',
+          history: this.patient()?.history ?? '',
+          allergies: this.patient()?.allergies ?? this.allergies(),
+          name: v.name.trim(),
+          id: this.patient()?.id ?? '',
+          registered: this.patient()?.registered ?? this.store.today(),
+        },
+        this.historyDrafts(),
+      );
       this.feedback.show(this.patient() ? 'Patient updated.' : 'Patient registered.');
       this.saved.emit(id);
     } catch (e) {

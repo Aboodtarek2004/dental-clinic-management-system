@@ -7,6 +7,14 @@ th {
 .soon {
   color: var(--amber);
 }
+.correct-status {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.85rem;
+  min-height: 28px;
+  margin-top: 2px;
+}
 @media (max-width: 650px) {
   .data-table,
   tbody {

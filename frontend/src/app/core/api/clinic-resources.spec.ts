@@ -27,6 +27,8 @@ import { ClinicStore } from '../clinic-store';
 import { ClinicFiles } from '../attachments';
 import { API_BASE, reloadWorkspace } from './api-client';
 import { RecordCorrections } from '../record-corrections';
+import { LaboratoryStore } from '../laboratory-store';
+import { createDemo } from '../seed';
 
 const person: Staff = {
   id: 'server-staff',
@@ -145,10 +147,22 @@ describe('connected clinic workspace', () => {
         icon: 'users',
         records: [{ title: 'Second result', detail: 'P2', path: ['/patients', 'P2'] }],
       },
+      {
+        label: 'Appointments',
+        icon: 'calendar',
+        records: [
+          {
+            title: 'Visit',
+            detail: '26 Dec · 15:45:46.123 – 04:15:30 PM',
+            path: ['/appointments'],
+          },
+        ],
+      },
     ]);
     await tick();
     TestBed.tick();
     expect(search.groups()[0].records[0].title).toBe('Second result');
+    expect(search.groups()[1].records[0].detail).toBe('26 Dec · 03:45 PM – 04:15 PM');
   });
   it('loads the two dashboards and alert counts through their feature endpoints', async () => {
     await load();
@@ -347,6 +361,45 @@ describe('connected clinic workspace', () => {
     patientReq.flush(null, { headers: updated });
     await update;
   });
+  it('submits a lab status correction with the original event and refreshes the order and plan together', async () => {
+    const { labOrders, plans } = createDemo('2026-01-02');
+    const order = labOrders[0];
+    await load([person], { '/api/lab-orders': labOrders, '/api/treatment-plans': plans });
+    const restoreEventId = order.history[2].id;
+    const expectedEventId = order.history[3].id;
+    const saved = TestBed.inject(LaboratoryStore).correctStatus(
+      order,
+      restoreEventId,
+      ' Wrong stage ',
+    );
+    await tick();
+    const put = http.expectOne({ method: 'PUT', url: '/api/lab-orders/' + order.id + '/status' });
+    expect(put.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(put.request.body).toEqual({
+      from: 'In Progress',
+      to: 'Accepted',
+      note: 'Wrong stage',
+      deliveryDate: '',
+      correction: { expectedEventId, restoreEventId },
+    });
+    put.flush(null, { headers: updated });
+    await tick();
+    const event = {
+      action: 'Status corrected',
+      id: 'server-correction',
+      author: person.name,
+      at: '2026-01-02T11:00:00Z',
+      note: 'Wrong stage',
+      correction: { from: 'In Progress', to: 'Accepted', restoreEventId },
+    };
+    http
+      .expectOne('/api/lab-orders')
+      .flush([{ ...order, status: 'Accepted', history: [...order.history, event] }]);
+    http.expectOne('/api/treatment-plans').flush(plans);
+    await saved;
+    expect(store.labOrders()[0].status).toBe('Accepted');
+    expect(store.labOrders()[0].history.at(-1)).toEqual(event);
+  });
   it('books a waiting-list patient with one server transaction', async () => {
     await load();
     const booking = TestBed.inject(ClinicResources).appointments.save(
@@ -404,12 +457,83 @@ describe('connected clinic workspace', () => {
     await expect(pending).rejects.toThrow('Invalid name.');
     expect(store.storageNotice()).toBe('');
   });
+  it('posts numeric history codes and uses the persisted ID for edits and patient file links', async () => {
+    await load();
+    const history = '/api/medical-history';
+    const path = patients + '/p1/medical-history';
+    const draft = { type: 3 as const, description: 'Surgery example' };
+    const created = store.saveMedicalHistory('p1', draft);
+    await tick();
+    const post = http.expectOne({ method: 'POST', url: path });
+    expect(post.request.body).toEqual({
+      ...draft,
+      patientId: 'p1',
+      recordedAt: expect.any(String),
+      resolvedAt: null,
+    });
+    expect(post.request.headers.get('If-Match')).toBe(etag.ETag);
+    const entry = { ...post.request.body, historyId: 501 };
+    post.flush(null, { headers: updated });
+    await tick();
+    http.expectOne(history).flush([entry]);
+    await created;
+    expect(store.medicalHistoryFor('p1')).toEqual([entry]);
+    const changed = store.saveMedicalHistory('p1', { ...draft, resolved: true }, entry);
+    await tick();
+    const put = http.expectOne({ method: 'PUT', url: path + '/501' });
+    expect(put.request.body).toEqual({ ...entry, resolvedAt: expect.any(String) });
+    put.flush(null, { headers: { ETag: '"v3"' } });
+    await tick();
+    http.expectOne(history).flush([put.request.body]);
+    await changed;
+    const files = TestBed.inject(ClinicFiles);
+    const file = new File(['fake'], 'test.txt');
+    const attach = files.uploadPatientFile('p1', file, 501);
+    const multipart = http.expectOne({ method: 'POST', url: patients + '/p1/files' });
+    expect(multipart.request.body.get('historyId')).toBe('501');
+    expect(multipart.request.body.get('file').name).toBe('test.txt');
+    multipart.flush(null);
+    await attach;
+    const meta = {
+      id: 'scan/1',
+      patientId: 'p1',
+      name: 'test.txt',
+      date: '2026-12-10',
+      size: 4,
+      historyId: 501,
+    };
+    const read = files.listPatientFiles('p1');
+    http.expectOne(patients + '/p1/files').flush([meta, { ...meta, patientId: 'p2' }]);
+    expect(await read).toEqual([meta]);
+    const detach = files.setPatientFileHistory(meta, null);
+    const saved = http.expectOne({ method: 'PUT', url: patients + '/p1/files/scan%2F1/history' });
+    expect(saved.request.body).toEqual({ historyId: null, previousHistoryId: 501 });
+    saved.flush(null);
+    await detach;
+  });
+  it('rejects unsupported medical history codes from the server', async () => {
+    await expect(
+      load([person], {
+        '/api/medical-history': [
+          {
+            patientId: patient.id,
+            historyId: 501,
+            type: 6,
+            description: 'test',
+            recordedAt: '2026-12-10T09:00:00Z',
+            resolvedAt: null,
+          },
+        ],
+      }),
+    ).rejects.toThrow(/unsupported clinic code/);
+  });
   it('routes patient files over HTTP and waits for a lab upload before linking it', async () => {
     const files = TestBed.inject(ClinicFiles);
     const file = new File(['test'], 'scan.txt');
-    const patientUpload = files.uploadPatientFile('P/1', file);
+    const patientUpload = TestBed.inject(ClinicResources).patients.uploadFile('P/1', file);
     const request = http.expectOne({ method: 'POST', url: '/api/patients/P%2F1/files' });
     expect(request.request.body.get('file').name).toBe('scan.txt');
+    expect(request.request.body.has('historyId')).toBe(false);
     request.flush(null);
     await patientUpload;
     let saved = false;

@@ -48,7 +48,7 @@ describe('Arabic and English workspaces', () => {
     expect(i18n.number(1234567.5)).toBe('1,234,567.5');
     expect(i18n.money(7335000)).toBe('7,335');
     expect(i18n.percent(30.25).replace(/[\u200e\u200f]/g, '')).toBe('30.25%');
-    expect(i18n.time('09:03:59')).toBe('09:03:59');
+    expect(i18n.time('09:03:59')).toBe('09:03 AM');
     expect(i18n.date('2026-12-26', 'long')).toMatch(/26 .+ 2026/);
     expect(i18n.date('2026-12-26', 'dayMonth')).toContain('26');
     expect(i18n.date('2026-12-26', 'month')).toContain('2026');

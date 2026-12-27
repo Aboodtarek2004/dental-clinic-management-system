@@ -11,6 +11,13 @@ export enum enVisitType {
   FollowUp = 2,
   Treatment = 3,
 }
+export enum enMedicalHistoryType {
+  Disease = 1,
+  Medication = 2,
+  Surgery = 3,
+  ClinicalNote = 4,
+  Other = 5,
+}
 export enum enAllergyType {
   Drug = 1,
   Food = 2,
@@ -66,6 +73,15 @@ export enum TreatmentPlanStatus {
 function codes<T extends number>(values: Record<string, string | T>): T[] {
   return Object.values(values).filter((v): v is T => typeof v === 'number');
 }
+
+export const medicalHistoryTypes = codes<enMedicalHistoryType>(enMedicalHistoryType);
+export const historyTypeNames: Record<enMedicalHistoryType, string> = {
+  [enMedicalHistoryType.Disease]: 'Disease',
+  [enMedicalHistoryType.Medication]: 'Medication',
+  [enMedicalHistoryType.Surgery]: 'Surgery',
+  [enMedicalHistoryType.ClinicalNote]: 'Clinical note',
+  [enMedicalHistoryType.Other]: 'Other',
+};
 
 export const allergyTypes = codes<enAllergyType>(enAllergyType);
 export const severities = codes<enAllergySeverity>(enAllergySeverity);

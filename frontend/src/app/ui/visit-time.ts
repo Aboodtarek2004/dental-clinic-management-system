@@ -1,7 +1,7 @@
 import { AppointmentStatus, Appointment } from '../core/models';
 import { Component, computed, inject, input, signal, effect } from '@angular/core';
 import { LanguageService } from '../core/i18n/language';
-import { elapsed, timeOf } from '../core/visit-timing';
+import { elapsedMinutes, timeOf } from '../core/visit-timing';
 import { timestampDate } from '../core/date';
 
 @Component({
@@ -24,7 +24,7 @@ import { timestampDate } from '../core/date';
       </span>
       <b class="duration" [class.live]="!v.actualEnd"
         >{{ i18n.t(v.actualEnd ? 'Actual duration' : 'With dentist') }} ·
-        <bdi dir="ltr">{{ i18n.time(duration()) }}</bdi></b
+        <bdi>{{ i18n.duration(duration()) }}</bdi></b
       >
     } @else if (v.status === AppointmentStatus.Completed) {
       <small>{{ i18n.t('Time not recorded') }}</small>
@@ -45,6 +45,9 @@ import { timestampDate } from '../core/date';
       font-size: 0.82rem;
       color: var(--muted);
     }
+    .stamp bdi {
+      white-space: nowrap;
+    }
     .duration {
       font-size: 0.86rem;
       white-space: nowrap;
@@ -62,15 +65,25 @@ export class VisitTime {
   readonly day = timestampDate;
   private readonly now = signal(Date.now());
   readonly duration = computed(() =>
-    elapsed(this.visit(), this.visit().actualEnd ? 0 : this.now()),
+    elapsedMinutes(this.visit(), this.visit().actualEnd ? 0 : this.now()),
   );
   constructor() {
     effect((cleanup) => {
       const v = this.visit();
       if (v.actualStart && !v.actualEnd) {
-        this.now.set(Date.now());
-        const timer = window.setInterval(() => this.now.set(Date.now()), 1000);
-        cleanup(() => window.clearInterval(timer));
+        const start = Date.parse(v.actualStart);
+        if (!Number.isFinite(start)) return;
+        // The rounded minute changes at 0:30, 1:30, 2:30, … from this visit's start.
+        let timer: number;
+        const refresh = () => {
+          const now = Date.now();
+          this.now.set(now);
+          const age = Math.max(0, now - start);
+          const delay = 60_000 - ((age + 30_000) % 60_000);
+          timer = window.setTimeout(refresh, delay);
+        };
+        refresh();
+        cleanup(() => window.clearTimeout(timer));
       }
     });
   }

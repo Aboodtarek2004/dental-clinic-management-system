@@ -12,9 +12,10 @@ import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
+import { TimeInput } from '../../ui/time-input';
 @Component({
   selector: 'app-staff',
-  imports: [ReactiveFormsModule, Badge, Dialog, Icon],
+  imports: [ReactiveFormsModule, Badge, Dialog, Icon, TimeInput],
   templateUrl: './staff.html',
 })
 export class StaffPage {

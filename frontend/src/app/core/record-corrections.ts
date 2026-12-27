@@ -66,6 +66,7 @@ export class RecordCorrections {
         s.invoices,
         s.labOrders,
         s.notes,
+        s.medicalHistory,
         s.findings,
         s.waiting,
         s.policies,

@@ -4,6 +4,42 @@
       <bdi>{{ initial.id }}</bdi> · <bdi>{{ store.patientName(initial.patientId) }}</bdi>
     </p>
     @switch (action()) {
+      @case ('correct') {
+        <div class="inline">
+          {{ i18n.t('Current status') }} <ui-badge [value]="initial.status" />
+        </div>
+        <label>
+          {{ i18n.t('Corrected status') }}
+          <select name="restoreTo" required [(ngModel)]="restoreTo">
+            @for (target of targets; track target.id) {
+              <option [ngValue]="target">{{ i18n.label(target.action) }}</option>
+            }
+          </select>
+        </label>
+        <div class="message" aria-live="polite">
+          @if (initial.status === 'Fitted / completed') {
+            <div>
+              {{
+                i18n.t('The fitting will be removed from the treatment plan and patient timeline.')
+              }}
+            </div>
+          }
+          @if (restoreTo?.deliveryDate; as restoredDate) {
+            <div>{{ i18n.t('Actual delivery date') }} · {{ i18n.date(restoredDate) }}</div>
+          } @else if (initial.deliveredDate) {
+            <div>{{ i18n.t('The actual delivery date will be cleared.') }}</div>
+          }
+          {{
+            i18n.t(
+              'The correction will appear in the order history. Costs and payments will stay the same.'
+            )
+          }}
+        </div>
+        <label>
+          {{ i18n.t('Reason for correction (optional)') }}
+          <textarea name="note" dir="auto" maxlength="4000" [(ngModel)]="note"></textarea>
+        </label>
+      }
       @case ('status') {
         <p>
           {{ i18n.t('Current status') }} · <strong>{{ i18n.label(initial.status) }}</strong>
@@ -115,10 +151,17 @@
       <button
         class="btn primary"
         [disabled]="
-          editor.invalid || busy() || (action() === 'note' && !note.trim() && !pending().length)
+          editor.invalid ||
+          busy() ||
+          (action() === 'correct' && !restoreTo) ||
+          (action() === 'note' && !note.trim() && !pending().length)
         "
       >
-        {{ action() === 'status' && status ? i18n.label(steps[status]) : i18n.t('Save changes') }}
+        @if (action() === 'correct') {
+          {{ i18n.t('Confirm correction') }}
+        } @else {
+          {{ action() === 'status' && status ? i18n.label(steps[status]) : i18n.t('Save changes') }}
+        }
       </button>
     </div>
   </form>

@@ -22,6 +22,7 @@ import { Feedback } from '../../ui/feedback';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { VisitTime } from '../../ui/visit-time';
 import { VisitControl } from '../../ui/visit-control';
+import { TimeInput } from '../../ui/time-input';
 @Component({
   selector: 'appointment-editor',
   imports: [
@@ -32,6 +33,7 @@ import { VisitControl } from '../../ui/visit-control';
     AllergyAlert,
     VisitTime,
     VisitControl,
+    TimeInput,
   ],
   templateUrl: './appointment-editor.html',
   styles: `

@@ -147,6 +147,7 @@ footer a ui-icon {
 }
 .visit-time {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .person-link,
 .stock-link {

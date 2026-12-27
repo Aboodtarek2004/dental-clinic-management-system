@@ -1,5 +1,5 @@
 import { AppointmentStatus, Appointment, Staff } from './models';
-import { clockAt, dateKey, minutesAt } from './date';
+import { clockAt, dateKey, formatClock, minutesAt } from './date';
 export function occupiesSlot(status: Appointment['status']): boolean {
   return status !== AppointmentStatus.Cancelled && status !== AppointmentStatus.NoShow;
 }
@@ -8,7 +8,7 @@ export function scheduleError(
   existing: readonly Appointment[],
   dentist?: Staff,
   outsideHours = (start: string, end: string) =>
-    `Choose a time within the dentist’s working hours (${start}–${end}).`,
+    `Choose a time within the dentist’s working hours (${formatClock(start)}–${formatClock(end)}).`,
 ): string {
   if (!dentist || dentist.role !== 'Dentist') return 'Choose a dentist.';
   if (!occupiesSlot(visit.status)) return '';

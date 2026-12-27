@@ -126,10 +126,7 @@
             >{{ i18n.t('Date')
             }}<input type="date" required formControlName="date" [min]="store.today()"
           /></label>
-          <label
-            >{{ i18n.t('Start time')
-            }}<input dir="ltr" type="time" required formControlName="start" step="300"
-          /></label>
+          <ui-time-input formControlName="start" [label]="i18n.t('Start time')" [minuteStep]="5" />
           <label
             >{{ i18n.t('Visit type')
             }}<select formControlName="type">

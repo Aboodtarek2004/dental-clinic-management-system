@@ -6,6 +6,7 @@ The Angular client uses [these numeric enums](../frontend/src/app/core/contracts
 | --- | --- | --- | --- |
 | `Appointments` | `enAppointmentStatus` | `Appointment.status`, `activeEntry.previousStatus` (1 or 2) | `Pending = 1`, `Confirmed = 2`, `Completed = 3`, `Cancelled = 4`, `NoShow = 5` |
 | `Appointments` | `enVisitType` | `Appointment.type`, `WaitEntry.type` | `Consultation = 1`, `FollowUp = 2`, `Treatment = 3` |
+| — | `enMedicalHistoryType` | `MedicalHistoryEntry.type` | `Disease = 1`, `Medication = 2`, `Surgery = 3`, `ClinicalNote = 4`, `Other = 5` |
 | `PatientAllergy` | `enAllergyType` | `Allergy.type` | `Drug = 1`, `Food = 2`, `Material = 3`, `Environmental = 4`, `Other = 5` |
 | `PatientAllergy` | `enAllergySeverity` | `Allergy.severity` | `Unknown = 0`, `Mild = 1`, `Moderate = 2`, `Severe = 3` |
 | `PatientAllergy` | `enAllergyStatus` | `Allergy.status` | `Unknown = 0`, `Active = 1`, `Inactive = 2`, `Resolved = 3` |
@@ -24,6 +25,6 @@ The Angular client uses [these numeric enums](../frontend/src/app/core/contracts
 
 The demo reads earlier V2 snapshots and saves the numeric form on the next successful edit. It maps checkups and consultations to Consultation, crown reviews and follow-ups to FollowUp, and cleaning, orthodontics and restorations to Treatment. Previously stored visit details remain available in the visit list. Both Planned and In Progress become InProgress. A running visit without a stored prior status falls back to Confirmed and asks for the prior status on undo.
 
-The old Decay label becomes Caries. Old Sound observations retain their notes with a null condition. Sound is a chart label with no problem code. The migration leaves procedure outcomes, clinical notes, laboratory orders and financial records unchanged.
+The old Decay label becomes Caries. Old Sound observations retain their notes with a null condition. Sound is a chart label with no problem code. Snapshot version 6 preserves clinical notes as type 4, medication text as type 2 and unclassified history as type 5. Procedure outcomes, laboratory orders and financial records stay unchanged.
 
 The [contract tests](../frontend/src/app/core/contracts.spec.ts) check every code and the demo migration. The [HTTP tests](../frontend/src/app/core/api/clinic-resources.spec.ts) verify numeric requests and rejection of unsupported values.

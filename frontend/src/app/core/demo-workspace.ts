@@ -1,4 +1,5 @@
 import { upgradeCodes } from './legacy-contracts';
+import { upgradeMedicalHistory } from './medical-history';
 import type { WritableSignal } from '@angular/core';
 import { dateKey } from './date';
 import type { ClinicData } from './models';
@@ -37,6 +38,8 @@ function readSnapshot(raw: string | null): Snapshot {
     };
   }
   if ((value.version ?? 1) < 5) value.changes = upgradeCodes(value.changes);
+  if ((value.version ?? 1) < 6)
+    upgradeMedicalHistory(value.changes, () => createDemo(value.anchor));
   if ((value.version ?? 1) < 4 && (value.changes.plans || value.changes.appointments)) {
     const linked = linkPreviousSessions({ ...createDemo(value.anchor), ...value.changes });
     if (value.changes.plans) value.changes.plans = linked.plans;
@@ -104,7 +107,7 @@ export class DemoWorkspace {
     for (const key of Object.keys(next) as (keyof ClinicData)[]) {
       if (next[key] !== current[key]) Object.assign(changes, { [key]: next[key] });
     }
-    const snapshot = { version: 5, anchor: latest.anchor, changes };
+    const snapshot = { version: 6, anchor: latest.anchor, changes };
     try {
       const serialized = JSON.stringify(snapshot);
       localStorage.setItem(storageKey, serialized);

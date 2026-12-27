@@ -3,6 +3,7 @@ import { LaboratoriesApi } from '../features/laboratories/laboratories.api';
 import { inject, Injectable } from '@angular/core';
 import { API_BASE, apiError } from './api/api-client';
 import { dateKey, newId } from './date';
+import { ClinicStore } from './clinic-store';
 import type { LabAttachment, LabFileType } from './laboratory';
 
 let database: Promise<IDBDatabase> | undefined;
@@ -72,9 +73,10 @@ async function withDemoLabFiles<T>(
     throw reason;
   }
 }
-async function readDemoFile(id: string): Promise<Blob> {
+async function readDemoFile(id: string, patientId?: string): Promise<Blob> {
   const record = await fileOperation('readonly', (store) => store.get(id));
-  if (!record?.file) throw new Error('The attachment could not be stored or read.');
+  if (!record?.file || record.patientId !== patientId)
+    throw new Error('The attachment could not be stored or read.');
   return record.file;
 }
 async function fileOperation<T>(
@@ -94,6 +96,7 @@ async function fileOperation<T>(
 export interface PatientFile {
   id: string;
   patientId: string;
+  historyId?: number | null;
   name: string;
   date: string;
   size: number;
@@ -101,24 +104,48 @@ export interface PatientFile {
 
 @Injectable({ providedIn: 'root' })
 export class ClinicFiles {
+  private readonly clinic = inject(ClinicStore);
   private readonly base = inject(API_BASE);
   private readonly patients = this.base ? inject(PatientsApi) : null;
   private readonly labs = this.base ? inject(LaboratoriesApi) : null;
 
-  async listPatientFiles(id: string): Promise<PatientFile[]> {
-    if (!this.patients)
-      return fileOperation('readonly', (store) => store.index('patientId').getAll(id));
-    return this.request(this.patients.listFiles(id));
+  private checkPatient(patientId: string, historyId: number | null = null): void {
+    if (!this.clinic.clinical() || !this.clinic.canOpenPatient(patientId))
+      throw new Error('This action is unavailable in your workspace.');
+    if (
+      historyId !== null &&
+      !this.clinic.medicalHistoryFor(patientId).some((row) => row.historyId === historyId)
+    )
+      throw new Error('Choose a medical history entry for this patient.');
   }
 
-  async uploadPatientFile(id: string, file: File): Promise<void> {
+  async listPatientFiles(id: string): Promise<PatientFile[]> {
+    this.checkPatient(id);
+    const records: PatientFile[] = this.patients
+      ? await this.request(this.patients.listFiles(id))
+      : await fileOperation('readonly', (store) => store.index('patientId').getAll(id));
+    return records
+      .filter((row) => row.patientId === id)
+      .map(({ id, patientId, name, date, size, historyId }) => ({
+        id,
+        patientId,
+        name,
+        date,
+        size,
+        historyId: historyId ?? null,
+      }));
+  }
+
+  async uploadPatientFile(id: string, file: File, historyId: number | null = null): Promise<void> {
+    this.checkPatient(id, historyId);
     if (this.patients) {
-      await this.request(this.patients.uploadFile(id, file));
+      await this.request(this.patients.uploadFile(id, file, historyId));
     } else {
       await fileOperation('readwrite', (store) =>
         store.add({
           id: newId(),
           patientId: id,
+          historyId,
           name: file.name,
           date: dateKey(),
           size: file.size,
@@ -128,8 +155,29 @@ export class ClinicFiles {
     }
   }
 
-  readPatientFile(meta: PatientFile): Promise<Blob> {
-    if (!this.patients) return readDemoFile(meta.id);
+  async setPatientFileHistory(meta: PatientFile, historyId: number | null): Promise<void> {
+    this.checkPatient(meta.patientId, historyId);
+    if (this.patients) return this.request(this.patients.updateFileHistory(meta, historyId));
+    let updated = false;
+    await fileBatch((store) => {
+      const request = store.get(meta.id);
+      request.onsuccess = () => {
+        const record = request.result;
+        if (
+          record?.patientId !== meta.patientId ||
+          (record.historyId ?? null) !== (meta.historyId ?? null)
+        )
+          return;
+        store.put({ ...record, historyId });
+        updated = true;
+      };
+    });
+    if (!updated) throw new Error('This record changed. Reopen it before editing.');
+  }
+
+  async readPatientFile(meta: PatientFile): Promise<Blob> {
+    this.checkPatient(meta.patientId);
+    if (!this.patients) return readDemoFile(meta.id, meta.patientId);
     return this.request(this.patients.downloadFile(meta.patientId, meta.id));
   }
   readLabFile(id: string): Promise<Blob> {

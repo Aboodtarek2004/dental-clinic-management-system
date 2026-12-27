@@ -5,6 +5,9 @@ import { pad, timestampDate } from '../../core/date';
 import { LanguageService } from '../../core/i18n/language';
 import {
   labDeadline,
+  labCorrectionTargets,
+  isLabStep,
+  labStatusPath,
   labPaid,
   nextLabStatuses,
   openLabOrder,
@@ -28,6 +31,20 @@ export class LabOrderDetail {
   readonly store = inject(ClinicStore);
   readonly i18n = inject(LanguageService);
   readonly order = computed(() => this.store.labOrders().find((o) => o.id === this.id()));
+  readonly canCorrect = computed(() => {
+    const order = this.order();
+    return !!order && labCorrectionTargets(order, this.store.role()).length > 0;
+  });
+  readonly correctedIds = computed(() => {
+    const order = this.order();
+    if (!order?.history.some((event) => event.correction)) return new Set<string>();
+    const current = new Set(labStatusPath(order).map((event) => event.id));
+    return new Set(
+      order.history
+        .filter((event) => isLabStep(event) && !current.has(event.id))
+        .map((event) => event.id),
+    );
+  });
   readonly plan = computed(() => this.store.plans().find((p) => p.id === this.order()?.planId));
   readonly emailDraft = computed(() => {
     const o = this.order();

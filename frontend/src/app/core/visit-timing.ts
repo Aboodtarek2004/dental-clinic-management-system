@@ -24,15 +24,19 @@ export const isPast = (v: Appointment, now: number) =>
   !isRunning(v) && (v.status === AppointmentStatus.Completed || scheduledAt(v) < now);
 export const timeOf = (stamp: string | number) => {
   const value = new Date(stamp);
-  return [value.getHours(), value.getMinutes(), value.getSeconds()].map(pad).join(':');
+  return pad(value.getHours()) + ':' + pad(value.getMinutes());
 };
-export function elapsed(v: Appointment, now: number): string {
-  if (!v.actualStart) return '—';
-  const s = Math.max(
-    0,
-    Math.floor(((v.actualEnd ? Date.parse(v.actualEnd) : now) - Date.parse(v.actualStart)) / 1000),
-  );
-  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(pad).join(':');
+
+// Subtract the original timestamps before rounding. Offsets can be early or late.
+function roundedMinutes(milliseconds: number): number {
+  const minutes = Math.round(Math.abs(milliseconds) / 60_000);
+  return milliseconds < 0 && minutes !== 0 ? -minutes : minutes;
+}
+export function elapsedMinutes(v: Appointment, now: number): number | null {
+  if (!v.actualStart) return null;
+  const end = v.actualEnd ? Date.parse(v.actualEnd) : now;
+  const duration = end - Date.parse(v.actualStart);
+  return Number.isFinite(duration) ? roundedMinutes(Math.max(0, duration)) : null;
 }
 export function timings(rows: readonly Appointment[]) {
   const recorded = rows.filter(
@@ -41,8 +45,8 @@ export function timings(rows: readonly Appointment[]) {
   const count = recorded.length;
   const avg = (milliseconds: (v: Appointment) => number) => {
     if (!count) return 0;
-    const totalMinutes = recorded.reduce((sum, v) => sum + milliseconds(v), 0) / 60_000;
-    return Math.round((totalMinutes / count) * 10) / 10;
+    const total = recorded.reduce((sum, v) => sum + milliseconds(v), 0);
+    return roundedMinutes(total / count);
   };
   return {
     count,

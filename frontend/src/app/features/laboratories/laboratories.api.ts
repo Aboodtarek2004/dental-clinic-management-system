@@ -50,11 +50,18 @@ export class LaboratoriesApi {
       { ...specs, id, attachments, initialCost },
     );
   }
-  status(id: string, from: LabStatus, to: LabStatus, note: string, deliveryDate: string) {
+  status(
+    id: string,
+    from: LabStatus,
+    to: LabStatus,
+    note: string,
+    deliveryDate: string,
+    correction?: { expectedEventId: string; restoreEventId: string },
+  ) {
     return this.client.write(
       'PUT',
       itemPath(labOrders, id) + '/status',
-      { from, to, note, deliveryDate },
+      { from, to, note, deliveryDate, ...(correction ? { correction } : {}) },
       ['plans'],
     );
   }

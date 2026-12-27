@@ -70,7 +70,6 @@ export class ProcedureEditor {
   readonly items = model.required<Procedure[]>();
   readonly withSessions = input(false);
   readonly fils = toFils;
-  readonly general = ['Cleaning', 'Orthodontics', 'Checkup', 'Consultation'];
   add(): void {
     const item = blankProcedure();
     if (this.withSessions()) item.expectedSessions = 1;

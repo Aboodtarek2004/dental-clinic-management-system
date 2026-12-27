@@ -3,20 +3,17 @@
   <small>{{
     i18n.t('Leave the tooth blank for cleaning, orthodontics or other general care.')
   }}</small>
-  <datalist id="procedure-options">
-    @for (type of general; track type) {
-      <option [value]="i18n.label(type)"></option>
-    }
-  </datalist>
   @for (item of items(); track $index; let index = $index) {
     <div class="procedure-row" [class.treatment]="withSessions()">
       <label
         >{{ i18n.t('Procedure')
         }}<input
+          type="text"
+          dir="auto"
+          autocomplete="off"
           [attr.aria-label]="i18n.t('Procedure name')"
           [placeholder]="i18n.t('e.g. Composite filling')"
           maxlength="100"
-          list="procedure-options"
           [ngModel]="item.label"
           [ngModelOptions]="{ standalone: true }"
           (ngModelChange)="change(index, { label: $event })"

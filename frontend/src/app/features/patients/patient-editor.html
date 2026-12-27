@@ -16,18 +16,9 @@
         }}<input type="date" formControlName="birthDate" [max]="store.today()"
       /></label>
     </div>
-    @if (store.clinical()) {
-      @if (!patient()) {
-        <patient-allergies [(entries)]="allergies" />
-      }
-      <label
-        >{{ i18n.t('Current medications')
-        }}<input dir="auto" formControlName="medications" maxlength="500"
-      /></label>
-      <label
-        >{{ i18n.t('Medical history')
-        }}<textarea dir="auto" formControlName="history" maxlength="4000"></textarea>
-      </label>
+    @if (store.clinical() && !patient()) {
+      <patient-allergies [(entries)]="allergies" />
+      <patient-medical-history [(drafts)]="historyDrafts" />
     }
     @if (error()) {
       <p class="message error" role="alert">{{ i18n.label(error()) }}</p>

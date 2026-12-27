@@ -1,6 +1,7 @@
 import {
   enAppointmentStatus as AppointmentStatus,
   enVisitType as VisitType,
+  enMedicalHistoryType as MedicalHistoryType,
   enAllergyType as AllergyType,
   enAllergySeverity as AllergySeverity,
   enAllergyStatus as AllergyStatus,
@@ -25,6 +26,7 @@ export interface Staff {
 export {
   AppointmentStatus,
   VisitType,
+  MedicalHistoryType,
   AllergyType,
   AllergySeverity,
   AllergyStatus,
@@ -120,6 +122,19 @@ export interface ClinicalNote {
   at: string;
   author: string;
 }
+export interface MedicalHistoryEntry {
+  historyId: number;
+  patientId: string;
+  type: MedicalHistoryType;
+  description: string;
+  /** Older free-text fields did not record a date. */
+  recordedAt: string | null;
+  resolvedAt: string | null;
+  author?: string;
+}
+export type HistoryDraft = Pick<MedicalHistoryEntry, 'type' | 'description'> & {
+  resolved?: boolean;
+};
 export interface Procedure {
   id?: string;
   expectedSessions?: number;
@@ -261,6 +276,7 @@ export interface ClinicData extends Accounts {
   waiting: WaitEntry[];
   findings: Finding[];
   notes: ClinicalNote[];
+  medicalHistory: MedicalHistoryEntry[];
   plans: Plan[];
   invoices: Invoice[];
   claims: Claim[];

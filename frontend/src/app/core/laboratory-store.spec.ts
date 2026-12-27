@@ -4,10 +4,13 @@ import { ClinicStore } from './clinic-store';
 import { shiftDay } from './date';
 import {
   LabOrderSpecs,
+  labCorrectionTargets,
   labDeadline,
   labExpenseActivity,
   labNeedsAttention,
   labPaid,
+  labStatusPath,
+  labStatusVersion,
   labTotals,
 } from './laboratory';
 import { LaboratoryStore } from './laboratory-store';
@@ -95,6 +98,170 @@ describe('laboratory workflow', () => {
     expect(plan.sessions.filter((s) => s.labOrderId === id)).toHaveLength(1);
     expect(plan.status).toBe(PlanStatus.InProgress);
     expect(labNeedsAttention(saved, today)).toBe(false);
+  });
+
+  it('keeps an audit trail and concurrent edits, and only offers stages on the current path', async () => {
+    const id = 'LO-0100';
+    const original = order(id);
+    const choices = labCorrectionTargets(original, clinic.role());
+    expect(choices.map((event) => event.action)).toEqual([
+      'Accepted',
+      'Sent to laboratory',
+      'Draft',
+    ]);
+    await labs.addNote(id, 'Keep this note', []);
+    await labs.changeCost(id, 65000, 66000);
+    await labs.recordPayment(id, {
+      id: 'paid',
+      date: clinic.today(),
+      amount: 1000,
+      method: 'Cash',
+    });
+    const before = order(id);
+    await expect(labs.correctStatus(original, before.history.at(-1)!.id)).rejects.toThrow();
+    await labs.correctStatus(original, choices[1].id, '  Wrong order  ');
+    const saved = order(id);
+    expect(saved.status).toBe('Sent to laboratory');
+    expect(saved.cost).toBe(before.cost);
+    expect(saved.payments).toEqual(before.payments);
+    expect(saved.history.slice(0, -1)).toEqual(before.history);
+    expect(saved.history.at(-1)).toMatchObject({
+      action: 'Status corrected',
+      author: clinic.profile().name,
+      note: 'Wrong order',
+      correction: { from: 'In Progress', to: 'Sent to laboratory', restoreEventId: choices[1].id },
+    });
+    expect(labCorrectionTargets(saved, clinic.role()).map((s) => s.action)).toEqual(['Draft']);
+    await expect(labs.correctStatus(saved, choices[0].id)).rejects.toThrow();
+    await labs.changeStatus(id, 'Sent to laboratory', 'Accepted', '', '');
+    await labs.changeStatus(id, 'Accepted', 'In Progress', '', '');
+    await expect(labs.correctStatus(original, choices[1].id)).rejects.toThrow('changed');
+    await expect(
+      labs.changeStatus(
+        id,
+        'In Progress',
+        'Ready for delivery',
+        '',
+        '',
+        labStatusVersion(original),
+      ),
+    ).rejects.toThrow();
+    const latest = order(id);
+    const target = labCorrectionTargets(latest, clinic.role())[0];
+    expect(target.id).not.toBe(choices[0].id);
+    const corrections = await Promise.allSettled([
+      labs.correctStatus(latest, target.id),
+      labs.correctStatus(latest, target.id),
+    ]);
+    expect(corrections.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    TestBed.resetTestingModule();
+    clinic = TestBed.inject(ClinicStore);
+    expect(order(id).status).toBe('Accepted');
+    expect(labStatusPath(order(id)).at(-1)?.id).toBe(target.id);
+    expect(order(id).history.filter((e) => e.action === 'Status corrected')).toHaveLength(2);
+  });
+
+  it('restores the right delivery after a remake and reactivates deadlines when receipt was premature', async () => {
+    const id = 'LO-0100';
+    const today = clinic.today();
+    const yesterday = shiftDay(today, -1);
+    for (const day of [yesterday, today]) {
+      await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+      await labs.changeStatus(id, 'Ready for delivery', 'Delivered to clinic', '', day);
+      await labs.changeStatus(id, 'Delivered to clinic', 'Revision required', 'Adjust', '');
+      if (day === yesterday)
+        await labs.changeStatus(id, 'Revision required', 'In Progress', '', '');
+    }
+    const choices = labCorrectionTargets(order(id), clinic.role());
+    expect(choices.filter((step) => step.action === 'Delivered to clinic')).toHaveLength(1);
+    expect(choices[0].deliveryDate).toBe(today);
+    await labs.correctStatus(order(id), choices[0].id);
+    expect(order(id)).toMatchObject({ status: 'Delivered to clinic', deliveredDate: today });
+    expect(labDeadline(order(id), shiftDay(today, 2))).toBe('');
+    await labs.correctStatus(order(id), choices[1].id);
+    expect(order(id)).toMatchObject({ status: 'Ready for delivery', deliveredDate: '' });
+    expect(labDeadline(order(id), shiftDay(today, 2))).toBe('Overdue');
+    expect(
+      order(id)
+        .history.filter((e) => e.action === 'Delivered to clinic')
+        .map((e) => e.deliveryDate),
+    ).toEqual([yesterday, today]);
+  });
+
+  it('reopens a mistaken fitting or cancellation without changing other treatment sessions', async () => {
+    const id = 'LO-0100';
+    const plan = () => clinic.plans().find((p) => p.id === specs.planId)!;
+    const startingSessions = plan().sessions;
+    const originalMoney = labTotals([order(id)]);
+    await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+    await labs.changeStatus(id, 'Ready for delivery', 'Delivered to clinic', '', clinic.today());
+    const receipt = labStatusVersion(order(id));
+    for (const action of ['Fitted / completed', 'Cancelled'] as const) {
+      await labs.changeStatus(id, 'Delivered to clinic', action, 'Incorrect step', '');
+      const closed = order(id);
+      for (const profile of ['dina', 'rana', 'lina']) {
+        clinic.switchProfile(profile);
+        await expect(labs.correctStatus(closed, receipt)).rejects.toThrow();
+      }
+      clinic.switchProfile('omar');
+      await labs.correctStatus(closed, receipt);
+      expect(order(id)).toMatchObject({
+        status: 'Delivered to clinic',
+        deliveredDate: clinic.today(),
+      });
+      expect(plan().sessions).toEqual(startingSessions);
+      expect(labTotals([order(id)])).toEqual(originalMoney);
+      expect(labStatusPath(order(id)).some((e) => e.action === action)).toBe(false);
+    }
+    await labs.changeStatus(id, 'Delivered to clinic', 'Fitted / completed', 'Final fitting', '');
+    expect(plan().sessions.filter((s) => s.labOrderId === id)).toHaveLength(1);
+    expect(plan().sessions[0].note).toBe('Final fitting');
+  });
+
+  it('rejects a correction atomically when the fitting is referenced by another record', async () => {
+    const id = 'LO-0100';
+    await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+    await labs.changeStatus(id, 'Ready for delivery', 'Delivered to clinic', '', clinic.today());
+    const receipt = labStatusVersion(order(id));
+    await labs.changeStatus(id, 'Delivered to clinic', 'Fitted / completed', 'Linked fitting', '');
+    const fittingId = labStatusVersion(order(id));
+    await clinic.mutate((data) => ({
+      ...data,
+      plans: data.plans.map((p) =>
+        p.id === specs.planId
+          ? {
+              ...p,
+              procedures: p.procedures.map((row, i) =>
+                i === 0 ? { ...row, completedSessionId: fittingId } : row,
+              ),
+            }
+          : p,
+      ),
+    }));
+    const before = clinic.data();
+    await expect(labs.correctStatus(order(id), receipt)).rejects.toThrow('linked fitting');
+    expect(clinic.data()).toBe(before);
+  });
+
+  it('allows reception to correct logistics but stops at clinical decisions', async () => {
+    const id = await labs.saveOrder(specs, 0, []);
+    expect(labCorrectionTargets(order(id), clinic.role())).toEqual([]);
+    const draft = order(id).history[0].id;
+    clinic.switchProfile('dina');
+    await labs.changeStatus(id, 'Draft', 'Sent to laboratory', '', '');
+    await labs.correctStatus(order(id), draft);
+    expect(order(id).status).toBe('Draft');
+    await labs.changeStatus(id, 'Draft', 'Sent to laboratory', '', '');
+    await labs.changeStatus(id, 'Sent to laboratory', 'Accepted', '', '');
+    clinic.switchProfile('omar');
+    await labs.changeStatus(id, 'Accepted', 'Revision required', 'New scan', '');
+    clinic.switchProfile('dina');
+    expect(labCorrectionTargets(order(id), clinic.role())).toEqual([]);
+    await labs.changeStatus(id, 'Revision required', 'In Progress', '', '');
+    await labs.changeStatus(id, 'In Progress', 'Ready for delivery', '', '');
+    await expect(labs.correctStatus(order(id), draft)).rejects.toThrow();
+    await labs.correctStatus(order(id), labCorrectionTargets(order(id), clinic.role())[0].id);
+    expect(order(id).status).toBe('In Progress');
   });
 
   it('records a partial supplier payment once and reports costs and cash on their effective dates', async () => {

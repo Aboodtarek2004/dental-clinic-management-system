@@ -38,6 +38,31 @@ export function minutesAt(time: string): number {
 export function clockAt(minutes: number): string {
   return pad(Math.floor(minutes / 60)) + ':' + pad(minutes % 60);
 }
+export type DayPeriod = 'AM' | 'PM';
+
+// Convert local clock fields directly. Booking values are not UTC timestamps.
+export function clockParts(value: string) {
+  // Accept precise server times and preformatted search results, but show only hours and minutes.
+  const match = /^([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?(?:\s?([AP]M))?$/i.exec(value);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  let period: DayPeriod = hour < 12 ? 'AM' : 'PM';
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return null;
+    period = match[3].toUpperCase() === 'AM' ? 'AM' : 'PM';
+  }
+  return { hour: hour % 12 || 12, minute: Number(match[2]), period };
+}
+
+export function formatClock(value: string): string {
+  const parts = clockParts(value);
+  if (!parts) return '—';
+  return pad(parts.hour) + ':' + pad(parts.minute) + ' ' + parts.period;
+}
+
+export function bookingTime(hour: number, minute: number, period: DayPeriod): string {
+  return clockAt(((hour % 12) + (period === 'PM' ? 12 : 0)) * 60 + minute);
+}
 export function initials(name: string): string {
   return name
     .replace(/^Dr\.\s*/i, '')

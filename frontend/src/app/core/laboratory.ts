@@ -67,11 +67,17 @@ export interface LabEvent {
   author: string;
   action:
     | LabStatus
+    | 'Status corrected'
     | 'Order note'
     | 'Specifications updated'
     | 'Lab cost updated'
     | 'Delivery rescheduled';
   note: string;
+  correction?: {
+    from: LabStatus;
+    to: LabStatus;
+    restoreEventId: string;
+  };
   deliveryDate?: string;
   dueDate?: string;
   costChange?: number;
@@ -124,6 +130,55 @@ export function nextLabStatuses(status: LabStatus, role: Role): LabStatus[] {
     );
   return transitions[status];
 }
+export type LabStep = LabEvent & { action: LabStatus };
+
+export function isLabStep(event: LabEvent): event is LabStep {
+  return labStatuses.some((status) => status === event.action);
+}
+
+// Keep the full audit log. A correction returns to a specific occurrence of a
+// stage, so a second delivery after a remake keeps its own date and history.
+export function labStatusPath(order: LabOrder) {
+  const steps: LabStep[] = [];
+  for (const event of order.history) {
+    if (isLabStep(event)) {
+      steps.push(event);
+    } else if (event.action === 'Status corrected') {
+      const correction = event.correction;
+      if (!correction || steps.at(-1)?.action !== correction.from) return [];
+      const index = steps.findIndex((s) => s.id === correction.restoreEventId);
+      if (index < 0 || steps[index].action !== correction.to) return [];
+      steps.length = index + 1;
+    }
+  }
+  return steps.at(-1)?.action === order.status ? steps : [];
+}
+
+export function labCorrectionTargets(order: LabOrder, role: Role) {
+  const targets: LabStep[] = [];
+  if (role === 'Accountant' || order.status === 'Draft') return targets;
+  const steps = labStatusPath(order);
+  const seen = new Set<LabStatus>([order.status]);
+  for (let i = steps.length - 1; i > 0; i--) {
+    const previous = steps[i - 1];
+    // Only allow undoing transitions this role is permitted to make.
+    if (!nextLabStatuses(previous.action, role).includes(steps[i].action)) break;
+    if (seen.has(previous.action)) continue;
+    seen.add(previous.action);
+    targets.push(previous);
+  }
+  return targets;
+}
+
+// Notes, payments and cost edits should not invalidate a pending correction.
+export function labStatusVersion(order: LabOrder) {
+  for (let i = order.history.length - 1; i >= 0; i--) {
+    const event = order.history[i];
+    if (event.action === 'Status corrected' || isLabStep(event)) return event.id;
+  }
+  return '';
+}
+
 export const openLabOrder = (order: LabOrder) =>
   order.status !== 'Cancelled' && order.status !== 'Fitted / completed';
 export function labDeadline(order: LabOrder, today: string): 'Overdue' | 'Due within 7 days' | '' {

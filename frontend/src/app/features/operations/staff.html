@@ -76,12 +76,9 @@
             <option [ngValue]="true">{{ i18n.t('Active') }}</option>
             <option [ngValue]="false">{{ i18n.t('Inactive') }}</option>
           </select></label
-        ><label
-          >{{ i18n.t('Workday starts')
-          }}<input formControlName="start" dir="ltr" type="time" required /></label
-        ><label
-          >{{ i18n.t('Workday ends') }}<input formControlName="end" dir="ltr" type="time" required
-        /></label>
+        >
+        <ui-time-input formControlName="start" [label]="i18n.t('Workday starts')" />
+        <ui-time-input formControlName="end" [label]="i18n.t('Workday ends')" />
       </div>
       @if (form.controls.role.value === 'Dentist') {
         <div class="form-grid">

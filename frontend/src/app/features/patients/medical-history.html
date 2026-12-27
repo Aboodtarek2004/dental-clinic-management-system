@@ -1,0 +1,192 @@
+<section class="history" [class.panel]="patientId()" [class.embedded]="!patientId()">
+  <header class="history-head">
+    @if (patientId()) {
+      <h2>
+        {{ i18n.t('Medical history') }}
+        @if (entries().length) {
+          <span class="total">{{ i18n.number(rows().length) }}</span>
+        }
+      </h2>
+    } @else {
+      <h3>{{ i18n.t('Medical history') }}</h3>
+    }
+    <div class="history-tools">
+      @if (patientId() && entries().length) {
+        <label class="type-filter">
+          <ui-icon name="filter" />
+          <select
+            [attr.aria-label]="i18n.t('History type')"
+            [ngModel]="filter()"
+            (ngModelChange)="filter.set($event)"
+            [ngModelOptions]="{ standalone: true }"
+          >
+            <option [ngValue]="null">{{ i18n.t('All history types') }}</option>
+            @for (type of types; track type) {
+              <option [ngValue]="type">{{ i18n.label(names[type]) }}</option>
+            }
+          </select>
+        </label>
+      }
+      <button class="btn" [class.primary]="patientId()" type="button" (click)="open()">
+        <ui-icon name="plus" />{{ i18n.t('Add history entry') }}
+      </button>
+    </div>
+  </header>
+  @for (row of rows(); track row.entry?.historyId ?? $index) {
+    <article class="history-row">
+      <span class="kind" [attr.data-type]="row.type"><ui-icon [name]="icons[row.type]" /></span>
+      <div class="content">
+        <div class="inline">
+          <strong>{{ i18n.label(names[row.type]) }}</strong>
+          <span class="state" [class.closed]="row.resolved">
+            @if (row.resolved) {
+              <ui-icon name="check" />
+            }
+            {{ i18n.t(row.resolved ? 'Resolved entry' : 'Open entry') }}
+          </span>
+        </div>
+        <p>
+          <bdi>{{ row.description }}</bdi>
+        </p>
+      </div>
+      <div class="row-actions">
+        @if (row.entry; as entry) {
+          @let count = fileCounts().get(entry.historyId);
+          <button
+            class="btn"
+            [class.linked]="count"
+            type="button"
+            aria-haspopup="dialog"
+            (click)="filesFor.set(entry.historyId)"
+          >
+            <ui-icon name="paperclip" />{{ i18n.t('Attachments') }}
+            @if (count) {
+              <span class="attachment-count">{{ i18n.number(count) }}</span>
+            }
+          </button>
+          <button class="btn" type="button" aria-haspopup="dialog" (click)="open(entry)">
+            <ui-icon name="edit" />{{ i18n.t('Edit') }}
+          </button>
+        } @else {
+          <button class="btn" type="button" (click)="open(undefined, $index)">
+            <ui-icon name="edit" />{{ i18n.t('Edit') }}
+          </button>
+          <button class="btn danger" type="button" (click)="remove($index)">
+            <ui-icon name="trash" />{{ i18n.t('Remove') }}
+          </button>
+        }
+      </div>
+    </article>
+  } @empty {
+    @if (patientId()) {
+      <div class="no-records">
+        <ui-icon [name]="filter() === null ? 'clipboard' : 'filter'" />
+        <p>
+          {{
+            i18n.t(filter() === null ? 'No medical history recorded.' : 'No entries of this type.')
+          }}
+        </p>
+        @if (filter() !== null) {
+          <button class="row-link" type="button" (click)="filter.set(null)">
+            {{ i18n.t('All history types') }}
+          </button>
+        }
+      </div>
+    }
+  }
+</section>
+
+@if (selected(); as entry) {
+  <ui-dialog
+    [heading]="i18n.t('Attachments for this entry')"
+    [wide]="true"
+    (dismissed)="filesFor.set(null)"
+  >
+    <div class="file-context">
+      <span class="kind" [attr.data-type]="entry.type"><ui-icon [name]="icons[entry.type]" /></span>
+      <div class="content">
+        <strong>{{ i18n.label(names[entry.type]) }}</strong>
+        <p>
+          <bdi>{{ entry.description }}</bdi>
+        </p>
+      </div>
+    </div>
+    <patient-files
+      [patientId]="patientId()"
+      [historyId]="entry.historyId"
+      (filesChanged)="attachments.set($event)"
+    />
+  </ui-dialog>
+}
+
+@if (editor(); as draft) {
+  <ui-dialog
+    [wide]="true"
+    [heading]="
+      i18n.t(
+        draft.previous || draft.draftIndex !== undefined
+          ? 'Edit history entry'
+          : 'Add history entry'
+      )
+    "
+    (dismissed)="!saving() && editor.set(null)"
+  >
+    <div class="stack">
+      <fieldset class="types">
+        <legend>{{ i18n.t('History type') }}</legend>
+        <div class="choices">
+          @for (type of types; track type) {
+            <label [attr.data-type]="type">
+              <input
+                type="radio"
+                name="medicalType"
+                [value]="type"
+                [checked]="draft.type === type"
+                (change)="draft.type = type"
+              />
+              <ui-icon [name]="icons[type]" />{{ i18n.label(names[type]) }}
+            </label>
+          }
+        </div>
+      </fieldset>
+      <label class="field"
+        >{{ i18n.t('Description') }}
+        <textarea
+          dir="auto"
+          rows="4"
+          maxlength="4000"
+          [(ngModel)]="draft.description"
+          [ngModelOptions]="{ standalone: true }"
+          required
+        ></textarea>
+      </label>
+      <div class="inline">
+        <label class="resolve">
+          <input
+            type="checkbox"
+            [(ngModel)]="draft.resolved"
+            [ngModelOptions]="{ standalone: true }"
+          />
+          {{ i18n.t('Mark as resolved') }}
+        </label>
+        @if (draft.resolved && draft.previous?.resolvedAt; as end) {
+          <small class="push"
+            >{{ i18n.t('Resolved at') }} {{ i18n.date(dateOf(end)) }} ·
+            <bdi dir="ltr">{{ i18n.time(timeOf(end)) }}</bdi></small
+          >
+        }
+      </div>
+      @if (error()) {
+        <p role="alert" class="message error">{{ i18n.label(error()) }}</p>
+      }
+      <div class="form-actions">
+        <button type="button" class="btn" [disabled]="saving()" (click)="editor.set(null)">
+          {{ i18n.t('Cancel') }}
+        </button>
+        <button type="button" class="btn primary" [disabled]="saving()" (click)="save()">
+          {{ i18n.t('Save entry') }}
+        </button>
+      </div>
+    </div>
+  </ui-dialog>
+}

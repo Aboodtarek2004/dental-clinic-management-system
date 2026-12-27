@@ -17,6 +17,13 @@ describe('DentalClinicOS byte contracts', () => {
     );
     expect(actual).toEqual({ Consultation: 1, FollowUp: 2, Treatment: 3 });
   });
+  it('matches enMedicalHistoryType', () => {
+    const numeric = Object.fromEntries(
+      Object.entries(contracts.enMedicalHistoryType).filter(([, v]) => typeof v === 'number'),
+    );
+    expect(numeric).toEqual({ Disease: 1, Medication: 2, Surgery: 3, ClinicalNote: 4, Other: 5 });
+    expect(contracts.medicalHistoryTypes).toEqual([1, 2, 3, 4, 5]);
+  });
   it('matches enAllergyType', () => {
     const actual = Object.fromEntries(
       Object.entries(contracts.enAllergyType).filter(([, v]) => typeof v === 'number'),
@@ -135,7 +142,7 @@ describe('DentalClinicOS byte contracts', () => {
       expect(data.appointments[0]).toMatchObject({ notes: 'old', status: 1, type: 3 });
       expect(data.appointments[0].actualStart).toBeUndefined();
       const stored = JSON.parse(localStorage.getItem(key)!);
-      expect(stored.version).toBe(5);
+      expect(stored.version).toBe(6);
       expect(stored.changes.findings[1].condition).toBe(1);
       expect(stored.changes.appointments[0].status).toBe(1);
       expect(stored.changes.patients).toBeUndefined();

@@ -35,6 +35,11 @@
       <div class="inline">
         <h3>{{ i18n.t('Order progress') }}</h3>
         <ui-badge [value]="o.status" />
+        @if (canCorrect()) {
+          <button type="button" class="row-link icon-link no-print" (click)="action.set('correct')">
+            <ui-icon name="edit" />{{ i18n.t('Correct status') }}
+          </button>
+        }
         @if (nextStatuses(o.status, store.role()).length) {
           <button class="row-link push no-print" (click)="action.set('status')">
             {{ i18n.t('Update order status') }}
@@ -248,15 +253,32 @@
       <ul class="note-list">
         @for (event of history(); track event.id) {
           <li class="lab-event">
-            <strong>{{ i18n.label(event.action) }}</strong>
+            <div class="inline">
+              <strong>{{ i18n.label(event.action) }}</strong>
+              @if (correctedIds().has(event.id)) {
+                <span class="badge">{{ i18n.t('Corrected later') }}</span>
+              }
+            </div>
+            @if (event.correction; as correction) {
+              <div>
+                {{
+                  i18n.t('From {previous} to {current}', {
+                    previous: i18n.label(correction.from),
+                    current: i18n.label(correction.to),
+                  })
+                }}
+              </div>
+            }
             <small
-              >{{ i18n.date(day(event.at)) }} · {{ time(event.at) }} ·
+              >{{ i18n.date(day(event.at)) }} · <bdi dir="ltr">{{ time(event.at) }}</bdi> ·
               <bdi>{{ event.author }}</bdi></small
             >
             @if (
               event.note &&
               (store.clinical() ||
                 (store.role() === 'Receptionist' &&
+                  event.correction?.from !== 'Fitted / completed' &&
+                  event.correction?.from !== 'Revision required' &&
                   event.action !== 'Revision required' &&
                   event.action !== 'Fitted / completed'))
             ) {

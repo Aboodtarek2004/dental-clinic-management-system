@@ -6,6 +6,8 @@ import {
   ClinicData,
   Invoice,
   Patient,
+  type HistoryDraft,
+  type MedicalHistoryEntry,
   Payment,
   Plan,
   type BookingStatus,
@@ -26,6 +28,7 @@ import {
 import { paymentLimit, validateInvoiceDraft } from './finance';
 import { claimShare, invoiceShares, matchesShare, receivedFor } from './insurance-shares';
 import { validateAllergies } from './allergies';
+import { historyRecord, nextHistoryId, patientHistory } from './medical-history';
 import { changeVisitClock, isRunning, undoVisitStart } from './visit-timing';
 import { saveSessionOutcome, type SessionOutcome } from './session-outcome';
 import { validSessionLinks, validEstimate } from './plan-sessions';
@@ -191,6 +194,11 @@ export class ClinicStore {
           'policies',
         ] as const;
         if (
+          // A restored V5 workspace can already contain history for archived patients.
+          (next.medicalHistory !== current.medicalHistory &&
+            next.medicalHistory.some(
+              (row) => deleted.has(row.patientId) && !current.medicalHistory.includes(row),
+            )) ||
           linked.some(
             (key) => next[key] !== current[key] && next[key].some((r) => deleted.has(r.patientId)),
           )
@@ -225,7 +233,7 @@ export class ClinicStore {
       throw apiError(error);
     }
   }
-  async savePatient(patient: Patient): Promise<string> {
+  async savePatient(patient: Patient, history: HistoryDraft[] = []): Promise<string> {
     let id = patient.id;
     await this.mutate(
       (s) => {
@@ -233,18 +241,23 @@ export class ClinicStore {
           throw new Error('This record changed. Reopen it before editing.');
         id ||= nextId('P-', [...s.patients, ...(s.removed?.patients ?? [])], 1042);
         const prior = s.patients.find((p) => p.id === id);
+        if (history.length && (prior || !this.clinical()))
+          throw new Error('This action is unavailable in your workspace.');
         const saved = {
           ...patient,
           id,
           allergies: prior?.allergies ?? (this.clinical() ? patient.allergies : []),
         };
         validateAllergies(saved.allergies);
-        if (!this.clinical() && prior) {
+        if (prior) {
           saved.medications = prior.medications;
           saved.history = prior.history;
         }
+        const firstId = nextHistoryId(s.medicalHistory);
+        const entries = history.map((draft, index) => historyRecord(id, draft, firstId + index));
         return {
           ...s,
+          medicalHistory: entries.length ? [...entries, ...s.medicalHistory] : s.medicalHistory,
           patients: patient.id
             ? s.patients.map((p) => (p.id === id ? saved : p))
             : [saved, ...s.patients],
@@ -253,9 +266,51 @@ export class ClinicStore {
       (api, next) =>
         patient.id
           ? api.patients.update(next.patients.find((p) => p.id === id)!)
-          : api.patients.create(next.patients[0]),
+          : api.patients.create(
+              next.patients[0],
+              next.medicalHistory.filter((row) => row.patientId === id),
+            ),
     );
     return id;
+  }
+  medicalHistoryFor(patientId: string): MedicalHistoryEntry[] {
+    if (!this.clinical() || !this.canOpenPatient(patientId)) return [];
+    return patientHistory(this.data().medicalHistory, patientId);
+  }
+
+  async saveMedicalHistory(
+    patientId: string,
+    draft: HistoryDraft,
+    previous?: MedicalHistoryEntry,
+  ): Promise<void> {
+    await this.mutate(
+      (data) => {
+        if (
+          !this.clinical() ||
+          !this.canOpenPatient(patientId) ||
+          !data.patients.some((p) => p.id === patientId)
+        )
+          throw new Error('This action is unavailable in your workspace.');
+        const current =
+          previous &&
+          data.medicalHistory.find(
+            (row) => row.historyId === previous.historyId && row.patientId === patientId,
+          );
+        if (previous && (!current || JSON.stringify(previous) !== JSON.stringify(current)))
+          throw new Error('This record changed. Reopen it before editing.');
+        const entry = historyRecord(
+          patientId,
+          draft,
+          current?.historyId ?? nextHistoryId(data.medicalHistory),
+          current,
+        );
+        return {
+          ...data,
+          medicalHistory: [entry, ...data.medicalHistory.filter((row) => row !== current)],
+        };
+      },
+      (api, next) => api.patients.saveMedicalHistory(next.medicalHistory[0], !!previous),
+    );
   }
   async saveAllergies(
     id: string,

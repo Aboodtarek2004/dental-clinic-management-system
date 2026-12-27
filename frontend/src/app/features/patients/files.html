@@ -1,27 +1,114 @@
-<section class="panel pad">
-  <div class="panel-head">
+<section [class]="historyId() === null ? 'panel pad' : 'entry-files'">
+  @if (historyId() === null) {
     <h2>{{ i18n.t('Files and X-rays') }}</h2>
-    <label class="btn"
-      ><ui-icon name="paperclip" />{{ i18n.t('Attach file')
-      }}<input class="file-input" type="file" (change)="upload($event)"
-    /></label>
+  }
+  <div class="inline file-actions">
+    @if (historyId() === null) {
+      <label class="field link-field"
+        >{{ i18n.t('Medical history link (optional)') }}
+        <select
+          [disabled]="busy()"
+          [ngModel]="uploadLink()"
+          (ngModelChange)="uploadLink.set($event)"
+        >
+          <option [ngValue]="null">{{ i18n.t('General patient file') }}</option>
+          @for (option of historyOptions(); track option.id) {
+            <option [ngValue]="option.id">{{ option.label }}</option>
+          }
+        </select>
+      </label>
+    } @else {
+      <span class="summary" role="status">
+        @if (busy()) {
+          {{ i18n.t('Loading attachments…') }}
+        } @else if (visible().length) {
+          {{ i18n.t('Attachments') }} ({{ i18n.number(visible().length) }})
+        } @else if (!error()) {
+          {{ i18n.t('No attachments yet.') }}
+        }
+      </span>
+    }
+    <label class="btn primary push" [class.waiting]="busy()">
+      <ui-icon name="paperclip" />{{ i18n.t('Attach file') }}
+      <input class="file-input" type="file" [disabled]="busy()" (change)="upload($event)" />
+    </label>
   </div>
+  @if (historyId() !== null && general().length) {
+    <div class="inline file-actions existing-file">
+      <label class="field link-field"
+        >{{ i18n.t('Link an existing patient file') }}
+        <select [disabled]="busy()" [ngModel]="existing()" (ngModelChange)="existing.set($event)">
+          <option [ngValue]="null">{{ i18n.t('Choose a general file') }}</option>
+          @for (file of general(); track file.id) {
+            <option [ngValue]="file">{{ file.name }} · {{ size(file.size) }}</option>
+          }
+        </select>
+      </label>
+      @if (existing(); as file) {
+        <button class="btn" type="button" [disabled]="busy()" (click)="relink(file, historyId())">
+          {{ i18n.t('Link file') }}
+        </button>
+      }
+    </div>
+  }
   @if (error()) {
     <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
   }
   <ul class="note-list">
-    @for (f of files(); track f.id) {
-      <li class="inline">
-        <ui-icon name="file" />
-        <div>
-          <strong>{{ f.name }}</strong><small>{{ i18n.date(f.date) }} · {{ size(f.size) }}</small>
+    @for (f of visible(); track f.id) {
+      <li>
+        <div class="inline">
+          <ui-icon name="file" />
+          <div class="details">
+            <strong
+              ><bdi>{{ f.name }}</bdi></strong
+            >
+            <small>
+              @if (historyId() === null) {
+                {{ i18n.date(f.date) }} ·
+              }
+              {{ size(f.size) }}</small
+            >
+            @if (historyId() === null) {
+              <small>{{ linkName(f) }}</small>
+            }
+          </div>
+          <button type="button" class="row-link" [disabled]="busy()" (click)="editLink(f)">
+            {{ i18n.t(f.historyId == null ? 'Link file' : 'Change link') }}
+          </button>
+          <button type="button" class="btn" (click)="download(f)">{{ i18n.t('Download') }}</button>
         </div>
-        <button class="btn push" (click)="download(f)">{{ i18n.t('Download') }}</button>
+        @if (editing()?.id === f.id) {
+          <div class="inline file-actions">
+            <label class="field link-field"
+              >{{ i18n.t('Medical history link (optional)') }}
+              <select [disabled]="busy()" [ngModel]="target()" (ngModelChange)="target.set($event)">
+                <option [ngValue]="null">{{ i18n.t('General patient file') }}</option>
+                @for (option of historyOptions(); track option.id) {
+                  <option [ngValue]="option.id">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <button type="button" class="btn" [disabled]="busy()" (click)="editing.set(null)">
+              {{ i18n.t('Cancel') }}
+            </button>
+            <button
+              type="button"
+              class="btn primary"
+              [disabled]="busy() || (f.historyId ?? null) === target()"
+              (click)="relink(f, target())"
+            >
+              {{ i18n.t('Save changes') }}
+            </button>
+          </div>
+        }
       </li>
     } @empty {
-      <li class="empty">
-        {{ i18n.t(busy() ? 'Loading attachments…' : 'No files attached to this record.') }}
-      </li>
+      @if (historyId() === null) {
+        <li class="empty">
+          {{ i18n.t(busy() ? 'Loading attachments…' : 'No files attached to this record.') }}
+        </li>
+      }
     }
   </ul>
 </section>

@@ -23,7 +23,7 @@
       </div>
       @if (context.kind === 'exit') {
         <div class="exit-time">
-          {{ i18n.t('Exit') }} · <bdi dir="ltr">{{ clock(context.at) }}</bdi>
+          {{ i18n.t('Exit') }} · <bdi dir="ltr">{{ i18n.time(clock(context.at)) }}</bdi>
         </div>
       } @else if (reviewed(); as entry) {
         <span>{{ i18n.date(dateOf(entry.at)) }}</span>

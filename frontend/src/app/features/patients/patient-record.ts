@@ -1,11 +1,27 @@
 import { appointmentLabel } from '../../core/visit-timing';
-import { visitNames, conditionName, planNames, surfaceNames } from '../../core/contracts';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import {
+  visitNames,
+  conditionName,
+  planNames,
+  surfaceNames,
+  historyTypeNames,
+} from '../../core/contracts';
+import { MedicalHistoryType } from '../../core/models';
+import {
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+  OnChanges,
+  SimpleChanges,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LanguageService } from '../../core/i18n/language';
+import { labStatusPath } from '../../core/laboratory';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { initials, newId, timestampDate } from '../../core/date';
+import { initials, timestampDate } from '../../core/date';
 import { netInvoiceTotal } from '../../core/finance';
 import { Badge } from '../../ui/badge';
 import { Icon } from '../../ui/icon';
@@ -13,6 +29,7 @@ import { Feedback } from '../../ui/feedback';
 import { Dialog } from '../../ui/dialog';
 import { DentalChart } from './dental-chart';
 import { PatientFiles } from './files';
+import { MedicalHistory } from './medical-history';
 import { AllergyList } from './allergy-list';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { Coverage } from '../operations/coverage';
@@ -23,6 +40,7 @@ import { LabFiles } from '../laboratories/lab-files';
 import { DeleteRecord } from '../../ui/delete-record';
 const recordSections: Record<string, string> = {
   overview: 'Overview',
+  history: 'Medical history',
   allergies: 'Allergies',
   appointments: 'Appointments',
   insurance: 'Insurance',
@@ -47,14 +65,16 @@ const recordSections: Record<string, string> = {
     DeleteRecord,
     DentalChart,
     PatientFiles,
+    MedicalHistory,
     LabOrderTable,
     LabFiles,
   ],
   templateUrl: './patient-record.html',
 })
-export class PatientRecord {
+export class PatientRecord implements OnChanges {
   readonly visitNames = visitNames;
   readonly planNames = planNames;
+  readonly historyLabels = historyTypeNames;
   readonly appointmentLabel = appointmentLabel;
   readonly i18n = inject(LanguageService);
   private saving = false;
@@ -64,6 +84,8 @@ export class PatientRecord {
   readonly patient = computed(() =>
     this.store.canOpenPatient(this.id()) ? this.store.patient(this.id()) : undefined,
   );
+  readonly history = computed(() => this.store.medicalHistoryFor(this.id()));
+  readonly openHistory = computed(() => this.history().filter((row) => !row.resolvedAt));
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   readonly section = input<string>();
@@ -102,19 +124,22 @@ export class PatientRecord {
       .map((invoice) => ({ id: invoice.id, total: netInvoiceTotal(invoice) }));
   });
   readonly activity = computed(() => {
-    const result = this.visits().map((v) => ({
-      id: v.id,
-      at: v.date + 'T' + v.start,
-      title: this.i18n.label(visitNames[v.type]) + ' · ' + this.i18n.label(appointmentLabel(v)),
-      note: [
-        this.i18n.time(v.start),
-        this.store.staffName(v.dentistId),
-        this.store.roomName(v.roomId),
-      ].join(' · '),
-    }));
+    const result: { id: string; at: string; title: string; note: string; hideDate?: boolean }[] =
+      this.visits().map((v) => ({
+        id: v.id,
+        at: v.date + 'T' + v.start,
+        title: this.i18n.label(visitNames[v.type]) + ' · ' + this.i18n.label(appointmentLabel(v)),
+        note: [
+          this.i18n.time(v.start),
+          this.store.staffName(v.dentistId),
+          this.store.roomName(v.roomId),
+        ].join(' · '),
+      }));
     if (this.store.clinical()) {
       for (const order of this.labOrders()) {
-        for (const event of order.history.filter((item) => item.action === 'Fitted / completed')) {
+        if (order.status !== 'Fitted / completed') continue;
+        const event = labStatusPath(order).at(-1);
+        if (event) {
           result.push({
             id: event.id,
             at: event.at,
@@ -125,11 +150,27 @@ export class PatientRecord {
           });
         }
       }
+      for (const entry of this.history()) {
+        if (!entry.recordedAt) continue;
+        result.push({
+          id: 'history-' + entry.historyId,
+          at: entry.recordedAt,
+          hideDate: true,
+          title: [
+            this.i18n.label(historyTypeNames[entry.type]),
+            entry.resolvedAt ? this.i18n.t('Resolved entry') : '',
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          note: entry.description,
+        });
+      }
       for (const n of this.store.data().notes.filter((n) => n.patientId === this.id()))
         result.push({
           id: n.id,
           at: n.at,
-          title: this.i18n.t('Clinical note') + ' · ' + n.author,
+          hideDate: true,
+          title: this.i18n.t('Clinical note'),
           note: n.text,
         });
       for (const f of this.store.data().findings.filter((f) => f.patientId === this.id()))
@@ -155,6 +196,14 @@ export class PatientRecord {
   });
   readonly dateOf = timestampDate;
   readonly initials = initials;
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['id']) {
+      this.addingNote.set(false);
+      this.editing.set(false);
+      this.note.set('');
+      this.error.set('');
+    }
+  }
   selectTab(title: string): void {
     const section = Object.keys(recordSections).find((key) => recordSections[key] === title);
     void this.router.navigate([], {
@@ -170,29 +219,19 @@ export class PatientRecord {
     }
     if (this.saving) return;
     this.saving = true;
+    const patientId = this.id();
     try {
-      await this.store.mutate(
-        (s) => ({
-          ...s,
-          notes: [
-            {
-              id: newId(),
-              patientId: this.id(),
-              text: this.note().trim(),
-              at: new Date().toISOString(),
-              author: this.store.profile().name,
-            },
-            ...s.notes,
-          ],
-        }),
-        (api, next) => api.patients.addNote(next.notes[0]),
-      );
+      await this.store.saveMedicalHistory(patientId, {
+        type: MedicalHistoryType.ClinicalNote,
+        description: this.note(),
+      });
+      if (this.id() !== patientId) return;
       this.note.set('');
       this.error.set('');
       this.addingNote.set(false);
       this.feedback.show('Clinical note added.');
     } catch (e) {
-      this.error.set(errorText(e));
+      if (this.id() === patientId) this.error.set(errorText(e));
     } finally {
       this.saving = false;
     }

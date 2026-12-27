@@ -37,8 +37,32 @@ export class WorkspaceSearch {
   readonly query = signal('');
   readonly term = computed(() => searchText(this.query()));
   readonly remote = searchQuery(this.term, this.i18n.language);
+  // The search endpoint supplies an already assembled appointment description.
+  // Isolate each clock so AM/PM stays after the digits inside Arabic text.
+  private appointmentDetail(text: string): string {
+    return text.replace(
+      /\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?![\d:])(?:\s?[AP]M\b)?/gi,
+      (value) => {
+        const time = this.i18n.time(value);
+        return this.i18n.language() === 'ar' ? '\u2066' + time + '\u2069' : time;
+      },
+    );
+  }
   readonly groups = computed(() => {
-    if (this.remote) return this.remote.hasValue() ? this.remote.value() : [];
+    if (this.remote) {
+      if (!this.remote.hasValue()) return [];
+      return this.remote.value().map((group) =>
+        group.label !== 'Appointments'
+          ? group
+          : {
+              ...group,
+              records: group.records.map((record) => ({
+                ...record,
+                detail: this.appointmentDetail(record.detail),
+              })),
+            },
+      );
+    }
     const groups: SearchGroup[] = [];
     const q = this.term();
     if (!q) return groups;
@@ -64,6 +88,7 @@ export class WorkspaceSearch {
                 v.id,
                 this.store.patientName(v.patientId),
                 v.date,
+                this.i18n.time(v.start),
                 visitNames[v.type],
                 this.store.roomName(v.roomId),
                 this.store.staffName(v.dentistId),
@@ -76,7 +101,7 @@ export class WorkspaceSearch {
             title: this.store.patientName(v.patientId),
             detail: [
               this.i18n.date(v.date),
-              this.i18n.time(v.start),
+              this.appointmentDetail(v.start),
               this.i18n.label(visitNames[v.type]),
               this.store.roomName(v.roomId),
             ].join(' · '),

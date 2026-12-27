@@ -43,14 +43,14 @@ All paths in these tables are relative to `/api`. Every list GET returns a JSON 
 
 | Service | List GET paths | Write paths |
 | --- | --- | --- |
-| [Patients](../frontend/src/app/features/patients/patients.api.ts) | `/patients`, `/clinical-notes`, `/tooth-findings` | POST `/patients`, PUT or DELETE `/patients/{id}`, POST `/patients/{id}/restore`, `/patients/{id}/notes` or `/patients/{id}/findings` |
+| [Patients](../frontend/src/app/features/patients/patients.api.ts) | `/patients`, `/medical-history`, `/clinical-notes`, `/tooth-findings` | POST `/patients`, PUT or DELETE `/patients/{id}`, POST `/patients/{id}/restore` or `/patients/{id}/findings`. See [medical history writes](../frontend/README.md#medical-history-and-patient-files). |
 | [Appointments](../frontend/src/app/features/appointments/appointments.api.ts) | `/appointments`, `/waiting-list` | POST `/appointments`, PUT `/appointments/{id}`, POST `/waiting-list`. Booking a waiting entry includes `?waitingId={id}` on the appointment write. |
 | [Treatment plans](../frontend/src/app/features/plans/plans.api.ts) | `/treatment-plans` | POST `/treatment-plans`, PUT `/treatment-plans/{id}`, POST `/treatment-plans/{id}/sessions` or `/treatment-plans/{id}/procedure-postings` |
 | [Invoices](../frontend/src/app/features/billing/invoices.api.ts) | `/invoices` | POST `/invoices`, PUT or DELETE `/invoices/{id}`, POST `/invoices/{id}/restore` or `/invoices/{id}/payments`, PUT `/invoices/{id}/commission` or `/invoices/{id}/coverage` |
 | [Insurance](../frontend/src/app/features/operations/insurance.api.ts) | `/insurance/providers`, `/insurance/policies`, `/insurance/claims` | POST to the collection to create. PUT to the collection followed by `/{id}` to update. |
 | [Inventory](../frontend/src/app/features/operations/inventory.api.ts) | `/inventory/items` | POST `/inventory/items` or `/inventory/items/{id}/movements` |
 | [Staff](../frontend/src/app/features/operations/staff.api.ts) | `/staff`, `/doctor-rates` | POST `/staff` or PUT `/staff/{id}`. The employee body can include a new `rate` effective on the given date. |
-| [Laboratories](../frontend/src/app/features/laboratories/laboratories.api.ts) | `/laboratories`, `/lab-orders` | POST to either collection or PUT to its `/{id}`. DELETE `/lab-orders/{id}`; POST to its `/restore`, `/notes` or `/payments`; PUT to its `/status`, `/due-date` or `/cost`. |
+| [Laboratories](../frontend/src/app/features/laboratories/laboratories.api.ts) | `/laboratories`, `/lab-orders` | POST to either collection or PUT to its `/{id}`. DELETE `/lab-orders/{id}`; POST to its `/restore`, `/notes` or `/payments`; PUT to its `/status`, `/due-date` or `/cost`. A status correction includes `correction.expectedEventId` and `correction.restoreEventId`. |
 | [Suppliers](../frontend/src/app/features/finance/suppliers.api.ts) | `/suppliers`, `/supplier-payments` | POST `/suppliers`, PUT `/suppliers/{id}`. A supplier payment settles a purchase invoice using the purchases service. |
 | [Purchases and receiving](../frontend/src/app/features/finance/purchases.api.ts) | `/purchases`, `/purchase-receipts` | POST `/purchases`, `/purchases/{id}/receipts` or `/purchases/{id}/payments`. |
 | [Clinic expenses](../frontend/src/app/features/finance/expenses.api.ts) | `/expenses`, `/expense-payments` | POST `/expenses` or `/expenses/{id}/payments`. |
@@ -103,8 +103,9 @@ Each user action sends one business write. Recording an insurer payment calls `P
 
 | Operation | Request and response |
 | --- | --- |
-| List a patient's files | GET `/patients/{patientId}/files` returns metadata rows with `id`, `patientId`, `name`, `date` and `size` in bytes. |
-| Attach a patient file | POST a multipart field named `file` to the same path. Return 204 after storing and linking it. |
+| List a patient's files | GET `/patients/{patientId}/files` returns metadata rows with `id`, `patientId`, `name`, `date`, nullable `historyId` and `size` in bytes. |
+| Attach a patient file | POST `file` and optional `historyId` as multipart fields to the same path. Return 204 after storing and linking it. |
+| Change a file link | PUT `{historyId, previousHistoryId}` to `/patients/{patientId}/files/{fileId}/history`. Check ownership and the previous link. A null target keeps the file as a general patient file. |
 | Read a patient file | GET `/patients/{patientId}/files/{fileId}` returns the bytes. |
 | Stage a laboratory file | POST a multipart field named `file` to `/lab-files`. Return 201 with `{"id":"file-123"}`. |
 | Read a laboratory file | GET `/lab-files/{id}` returns the bytes. |

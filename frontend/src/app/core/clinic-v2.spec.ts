@@ -1,7 +1,7 @@
 import {
   appointmentLabel,
   changeVisitClock,
-  elapsed,
+  elapsedMinutes,
   timings,
   isPast,
   entryKey,
@@ -499,14 +499,41 @@ describe('Independent V2 clinic', () => {
     const b = changeVisitClock(a, 'A-2-1', 'start', 'salma', at);
     const next = changeVisitClock(b, 'A-2-0', 'end', 'lina', new Date('2026-11-03T00:20:30'));
     const finished = next.appointments.find((v) => v.id === 'A-2-0')!;
-    expect(elapsed(finished, 0)).toBe('00:25:30');
+    expect(finished.actualEnd).toBe(new Date('2026-11-03T00:20:30').toISOString());
+    expect(elapsedMinutes(finished, 0)).toBe(26);
     expect(isPast(finished, +at)).toBe(true);
     expect(timings([finished, ...next.appointments.filter((v) => v.id === 'A-2-1')])).toMatchObject(
-      { count: 1, planned: 30, duration: 25.5 },
+      { count: 1, planned: 30, duration: 26 },
     );
     expect(() => changeVisitClock(b, 'A-2-0', 'end', 'lina', new Date(+at - 1000))).toThrow(
       'clock',
     );
+  });
+  it('rounds elapsed time and average minutes only after calculating with exact timestamps', () => {
+    const start = new Date('2026-11-02T14:44:59.900');
+    const running = visit({ actualStart: start.toISOString() });
+    expect(elapsedMinutes(visit(), +start)).toBeNull();
+    for (const [ms, minutes] of [
+      [0, 0],
+      [29999, 0],
+      [30000, 1],
+      [89999, 1],
+      [90000, 2],
+      [3570000, 60],
+      [86400000, 1440],
+    ]) {
+      expect(elapsedMinutes(running, +start + ms)).toBe(minutes);
+      expect(
+        elapsedMinutes({ ...running, actualEnd: new Date(+start + ms).toISOString() }, 0),
+      ).toBe(minutes);
+    }
+    const finished = (ms: number) => ({
+      ...running,
+      status: AppointmentStatus.Completed,
+      actualEnd: new Date(+start + ms).toISOString(),
+    });
+    expect(timings([finished(29000), finished(30000)]).duration).toBe(0);
+    expect(timings([finished(29000), finished(31000)]).duration).toBe(1);
   });
   it('blocks live room overruns, stale edits, cross-patient plans and forged clock values', async () => {
     const active = visit({ date: dateKey(), start: '08:00' });

@@ -8,17 +8,22 @@ import { LanguageService } from '../../core/i18n/language';
 import {
   LabOrder,
   LabStatus,
+  LabStep,
+  labCorrectionTargets,
+  labStatusVersion,
   labPaid,
   nextLabStatuses,
   labActionLabels,
 } from '../../core/laboratory';
 import { LaboratoryStore } from '../../core/laboratory-store';
 import { Dialog } from '../../ui/dialog';
+import { Badge } from '../../ui/badge';
 import { Feedback } from '../../ui/feedback';
 import { LabFiles } from './lab-files';
 
 export const labActions = {
   status: 'Update order status',
+  correct: 'Correct order status',
   due: 'Reschedule delivery',
   payment: 'Record laboratory payment',
   cost: 'Edit laboratory cost',
@@ -27,7 +32,7 @@ export const labActions = {
 export type LabAction = keyof typeof labActions;
 @Component({
   selector: 'lab-order-action',
-  imports: [FormsModule, Dialog, LabFiles],
+  imports: [FormsModule, Dialog, Badge, LabFiles],
   templateUrl: './order-action.html',
 })
 export class LabOrderAction implements OnInit {
@@ -48,6 +53,8 @@ export class LabOrderAction implements OnInit {
   initial!: LabOrder;
   statuses: LabStatus[] = [];
   status: LabStatus | '' = '';
+  targets: LabStep[] = [];
+  restoreTo?: LabStep;
   note = '';
   amount: number | null = null;
   date = '';
@@ -55,6 +62,10 @@ export class LabOrderAction implements OnInit {
   balance = 0;
   ngOnInit(): void {
     this.initial = this.order();
+    if (this.action() === 'correct') {
+      this.targets = labCorrectionTargets(this.initial, this.store.role());
+      this.restoreTo = this.targets[0];
+    }
     this.statuses = nextLabStatuses(this.initial.status, this.store.role());
     this.status = this.statuses[0] ?? '';
     this.balance = (this.initial.cost - labPaid(this.initial)) / 1000;
@@ -70,7 +81,18 @@ export class LabOrderAction implements OnInit {
       switch (this.action()) {
         case 'status':
           if (!this.status) throw new Error('This status change is no longer available.');
-          await this.labs.changeStatus(order.id, order.status, this.status, this.note, this.date);
+          await this.labs.changeStatus(
+            order.id,
+            order.status,
+            this.status,
+            this.note,
+            this.date,
+            labStatusVersion(order),
+          );
+          break;
+        case 'correct':
+          if (!this.restoreTo) throw new Error('This status change is no longer available.');
+          await this.labs.correctStatus(order, this.restoreTo.id, this.note);
           break;
         case 'due':
           await this.labs.reschedule(order.id, order.dueDate, this.date);
@@ -92,7 +114,9 @@ export class LabOrderAction implements OnInit {
           );
           break;
       }
-      this.feedback.show('Laboratory order updated.');
+      this.feedback.show(
+        this.action() === 'correct' ? 'Laboratory status corrected.' : 'Laboratory order updated.',
+      );
       this.dismissed.emit();
     } catch (reason) {
       this.error.set(errorText(reason));
