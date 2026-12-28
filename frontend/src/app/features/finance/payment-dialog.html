@@ -51,8 +51,13 @@
             required
         /></label>
         <label
-          >{{ i18n.label('Payment date')
-          }}<input type="date" [max]="store.today()" formControlName="date" required
+          >{{ i18n.label(kind() === 'expense' ? 'Settlement date' : 'Payment date')
+          }}<input
+            type="date"
+            [min]="expenseDate()"
+            [max]="store.today()"
+            formControlName="date"
+            required
         /></label>
         <label
           >{{ i18n.label('Payment method')
@@ -66,6 +71,14 @@
           >{{ i18n.label('Reference number') }}<input formControlName="reference" maxlength="80"
         /></label>
       </div>
+      @if (
+        expenseDate() &&
+        (form.controls.date.value < expenseDate() || form.controls.date.value > store.today())
+      ) {
+        <span class="message error" role="alert">{{
+          i18n.t('Choose a payment date between the expense date and today.')
+        }}</span>
+      }
       <label
         >{{ i18n.label('Notes')
         }}<textarea dir="auto" formControlName="notes" maxlength="1000"></textarea>

@@ -18,7 +18,7 @@
           <h3>{{ i18n.t(group.label) }}</h3>
           @for (r of group.records; track r.params?.['visit'] ?? r.path.join('/')) {
             <a [routerLink]="r.path" [queryParams]="r.params" (click)="dismissed.emit()">
-              <ui-icon [name]="group.icon" /><span
+              <ui-icon art="accent" [name]="group.icon" /><span
                 ><strong
                   ><bdi>{{ r.title }}</bdi></strong
                 ><small

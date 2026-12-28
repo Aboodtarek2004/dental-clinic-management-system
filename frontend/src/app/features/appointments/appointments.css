@@ -21,7 +21,7 @@
 .cal-head {
   padding: 12px 9px;
   font-weight: 680;
-  background: #f8faff;
+  background: var(--canvas);
   border-bottom: 1px solid var(--line);
 }
 .cal-head small {
@@ -42,9 +42,9 @@
   background: repeating-linear-gradient(
     to bottom,
     transparent 0 38px,
-    #e9eef5 38px 39px,
+    var(--soft-line) 38px 39px,
     transparent 39px 77px,
-    #dce4ee 77px 78px
+    var(--line) 77px 78px
   );
 }
 .event {
@@ -55,8 +55,8 @@
   border: 0;
   border-inline-start: 3px solid #326dc3;
   border-radius: 4px;
-  background: #e0edff;
-  color: #183d71;
+  background: var(--info-soft);
+  color: var(--info);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -79,9 +79,9 @@
   color: inherit;
 }
 .event.pending {
-  background: #fff0ce;
+  background: var(--warning-soft);
   border-color: #b57b20;
-  color: #6b4510;
+  color: var(--warning);
 }
 .live-strip {
   display: grid;
@@ -92,8 +92,8 @@
 .live-strip article {
   border-radius: 14px;
   padding: 14px 18px;
-  background: #edfaf6;
-  border: 1px solid #abdfcd;
+  background: var(--positive-soft);
+  border: 1px solid var(--positive-border);
 }
 .live-strip small {
   display: block;
@@ -107,9 +107,9 @@
   color: white;
 }
 .event.finished {
-  background: #e8eeef;
+  background: var(--canvas);
   border-color: #7b9196;
-  color: #364e51;
+  color: var(--muted);
 }
 .event.compact small {
   display: none;
@@ -134,7 +134,7 @@
 .weekday {
   padding: 10px;
   text-align: center;
-  background: #f8faff;
+  background: var(--canvas);
   color: var(--muted);
   font-size: 0.85rem;
 }
@@ -143,7 +143,7 @@
   border-width: 0;
   border-block-start-width: 1px;
   border-inline-end-width: 1px;
-  background: #fff;
+  background: var(--surface);
   min-height: 85px;
   display: flex;
   align-items: flex-start;
@@ -159,14 +159,14 @@
 }
 .day-tile > span {
   border-radius: 5px;
-  background: #e5efff;
-  color: #164a91;
+  background: var(--info-soft);
+  color: var(--info);
   padding: 2px 5px;
   font-size: 0.82rem;
 }
 .day-tile.dim {
-  color: #7b8b9c;
-  background: #f7f8fa;
+  color: var(--muted);
+  background: var(--canvas);
 }
 .week .day-tile {
   min-height: 230px;
@@ -179,7 +179,7 @@
   width: 100%;
   border: 0;
   border-top: 1px solid var(--soft-line);
-  background: white;
+  background: var(--surface);
   display: flex;
   align-items: center;
   text-align: start;

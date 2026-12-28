@@ -34,6 +34,7 @@ import { AllergyList } from './allergy-list';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { Coverage } from '../operations/coverage';
 import { VisitTime } from '../../ui/visit-time';
+import { ReminderButton } from '../../ui/appointment-reminder';
 import { PatientEditor } from './patient-editor';
 import { LabOrderTable } from '../laboratories/lab-order-table';
 import { LabFiles } from '../laboratories/lab-files';
@@ -62,6 +63,7 @@ const recordSections: Record<string, string> = {
     AllergyAlert,
     Coverage,
     VisitTime,
+    ReminderButton,
     DeleteRecord,
     DentalChart,
     PatientFiles,
@@ -72,6 +74,17 @@ const recordSections: Record<string, string> = {
   templateUrl: './patient-record.html',
 })
 export class PatientRecord implements OnChanges {
+  readonly tabIcons: Record<string, string> = {
+    Overview: 'home',
+    'Medical history': 'activity',
+    Allergies: 'alert',
+    Appointments: 'calendar',
+    Insurance: 'shield',
+    'Dental chart': 'tooth',
+    'Treatment plans': 'plan',
+    'Laboratory orders': 'laboratory',
+    Files: 'paperclip',
+  };
   readonly visitNames = visitNames;
   readonly planNames = planNames;
   readonly historyLabels = historyTypeNames;

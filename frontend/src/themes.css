@@ -1,0 +1,200 @@
+/* The picker thumbnails and workspace use the same palette and sidebar layers. */
+:root {
+  --surface: #fff;
+  --field-edge: #bdcbdc;
+  --tip: #161c2e;
+  --negative: #973746;
+  --negative-soft: #fff0ef;
+  --positive: #096753;
+  --positive-soft: #e2f7ef;
+  --positive-border: #a6d6c5;
+  --warning: #81450a;
+  --warning-soft: #fff1d5;
+  --info: #185298;
+  --info-soft: #e3efff;
+  --purple: #664698;
+  --purple-soft: #f2eeff;
+  --theme-dark: #102d3c;
+  --theme-accent: #00786f;
+  --theme-light: #e0f8f4;
+  --chart-1: var(--theme-accent);
+  --chart-2: #7659f8;
+  --chart-3: #169bde;
+  --chart-4: #ffa239;
+  --chart-5: #ee5274;
+  --chart-6: #88a1bd;
+  --card-edge: color-mix(in srgb, var(--theme-accent) 3%, #eff1f6);
+  --card-shadow: 0 3px 5px #222b5005, 0 9px 26px #1d244405;
+  --card-radius: 16px;
+  --accent-fill: linear-gradient(
+    118deg,
+    color-mix(in srgb, var(--theme-accent) 83%, var(--chart-1)),
+    var(--theme-accent) 68%,
+    color-mix(in srgb, var(--theme-accent) 90%, var(--theme-dark))
+  );
+  --focus-fill:
+    radial-gradient(ellipse at 8% -25%, #ffffff12, transparent 60%),
+    linear-gradient(
+      126deg,
+      var(--theme-accent) 5%,
+      color-mix(in srgb, var(--theme-accent) 77%, var(--theme-dark))
+    );
+  --navy: var(--theme-dark);
+  --blue: var(--theme-accent);
+  --blue-hover: color-mix(in srgb, var(--blue) 73%, black);
+  --blue-soft: color-mix(in srgb, var(--theme-light) 90%, var(--blue));
+  --blue-wash: color-mix(in srgb, var(--theme-light) 67%, white);
+  --canvas: color-mix(in srgb, var(--theme-light) 15%, #f6f7fb);
+  --ink: color-mix(in srgb, var(--theme-dark) 16%, #181d30);
+  --muted: color-mix(in srgb, var(--theme-dark) 8%, #667084);
+  --line: color-mix(in srgb, var(--blue) 6%, #dbe3eb);
+  --soft-line: color-mix(in srgb, var(--blue) 2%, #ebeef4);
+  accent-color: var(--blue);
+}
+:root,
+[data-sidebar] {
+  --rail-fill: linear-gradient(
+    164deg,
+    color-mix(in srgb, var(--theme-dark) 58%, var(--theme-accent)),
+    var(--theme-dark) 68%
+  );
+  --rail-text: #fff;
+  --rail-active: var(--theme-light);
+  --rail-active-text: var(--theme-dark);
+  --rail-hover: color-mix(in srgb, var(--theme-dark) 80%, white);
+  --rail-border: color-mix(in srgb, var(--theme-dark) 62%, white);
+  --rail-edge: var(--theme-dark);
+  --pattern-ink: #ffffff13;
+  --rail-bg: var(--rail-pattern, none), var(--rail-fill);
+}
+[data-sidebar='solid'] {
+  --rail-fill: var(--theme-dark);
+}
+[data-sidebar='light'] {
+  --rail-fill: linear-gradient(white, white);
+  --rail-text: color-mix(in srgb, var(--theme-dark) 20%, #525c72);
+  --rail-hover: color-mix(in srgb, var(--theme-light) 50%, white);
+  --rail-active: var(--theme-light);
+  --rail-active-text: var(--theme-accent);
+  --rail-border: color-mix(in srgb, var(--theme-light) 42%, #dfe3ed);
+  --rail-edge: var(--soft-line);
+  --pattern-ink: color-mix(in srgb, var(--theme-accent) 9%, transparent);
+}
+[data-pattern='plain'] {
+  --rail-pattern: none;
+}
+[data-pattern='dots'] {
+  --rail-pattern: radial-gradient(circle, var(--pattern-ink) 1.1px, transparent 1.45px) 0 0/12px
+    12px;
+}
+[data-pattern='grid'] {
+  --rail-pattern:
+    linear-gradient(var(--pattern-ink) 1px, transparent 1px) 0 0/20px 20px,
+    linear-gradient(90deg, var(--pattern-ink) 1px, transparent 1px) 0 0/20px 20px;
+}
+[data-pattern='stripes'] {
+  --rail-pattern: repeating-linear-gradient(
+    135deg,
+    transparent 0 12px,
+    var(--pattern-ink) 12px 13px
+  );
+}
+@media screen {
+  :root[data-density='compact'] body {
+    .panel,
+    .dash-panel,
+    .metrics,
+    .account-metrics .metric {
+      border-radius: 9px;
+    }
+    .data-table th,
+    .data-table td,
+    .dash-table th,
+    .dash-table td {
+      padding: 8px 11px;
+    }
+    .sidebar nav,
+    .drawer-content nav {
+      gap: 2px;
+      margin-top: 16px;
+    }
+    .sidebar nav :is(a, button) {
+      min-height: 36px;
+    }
+    .page-heading,
+    .filters,
+    .account-tabs {
+      margin-bottom: 12px;
+    }
+    .panel-head,
+    .panel.pad {
+      padding: 14px;
+    }
+    .stack {
+      gap: 12px;
+    }
+    .topbar {
+      min-height: 58px;
+      padding-block: 7px;
+    }
+    .btn.large {
+      padding: 7px 14px;
+      min-height: 39px;
+    }
+    .account-tabs a {
+      min-height: 36px;
+      padding-block: 5px;
+    }
+  }
+}
+/* Summary and report cards use the same icon order, with a neutral surface for the numbers. */
+:is(.kpis article, .account-metric, .summary-card) {
+  --tone: var(--chart-1);
+  &:nth-child(2) {
+    --tone: var(--chart-3);
+  }
+  &:nth-child(3) {
+    --tone: var(--chart-4);
+  }
+  &:nth-child(4) {
+    --tone: var(--chart-5);
+  }
+  &:nth-child(5) {
+    --tone: var(--chart-2);
+  }
+  &:nth-child(6) {
+    --tone: var(--chart-6);
+  }
+}
+.kpis .emblem,
+.account-metric .emblem,
+.summary-card .tile-icon {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--tone) 10%, var(--surface));
+  color: color-mix(in srgb, var(--tone) 87%, var(--ink));
+  border-radius: 38%;
+  width: var(--tile-size, clamp(42px, 3.4vw, 54px));
+  aspect-ratio: 1;
+  flex: none;
+  font-size: var(--tile-font, 1.2rem);
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(.summary-card, .account-metric) {
+    transition:
+      box-shadow 0.2s,
+      transform 0.2s,
+      border-color 0.2s;
+  }
+  :is(.summary-card, .account-metric):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--theme-accent) 9%, transparent);
+  }
+}
+@media screen {
+  :root[data-density='compact'] :is(.kpis article, .account-metric, .summary-card, plot-card) {
+    padding: 13px;
+    border-radius: 12px;
+    --tile-size: 36px;
+  }
+}

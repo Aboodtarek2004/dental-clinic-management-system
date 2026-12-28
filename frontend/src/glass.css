@@ -1,0 +1,370 @@
+/* Screen-only material with an opaque fallback for clients without backdrop filters. */
+@media screen {
+  :root[data-glass='true'] {
+    --glass-edge: var(--line);
+    --glass-surface: var(--blue-wash);
+    --glass-rim: inset 0 1px 1px #ffffff16;
+    --card-radius: 24px;
+    --wallpaper-strength: 0.62;
+    --lens-edge: light-dark(#ffffffa8, #ffffff29);
+  }
+  :root[data-glass='true'] app-root {
+    isolation: isolate;
+  }
+  :root[data-glass='true'][data-mode='dark'] {
+    --wallpaper-strength: 0.52;
+  }
+  :root[data-glass='true'][data-mode='midnight'] {
+    --wallpaper-strength: 0.38;
+  }
+  :root[data-glass='true'] body {
+    .btn,
+    .icon-button,
+    .search-trigger,
+    .round,
+    .date-picker,
+    .date-controls,
+    .seg,
+    .switch,
+    .modes,
+    .step,
+    .seg button,
+    .switch button,
+    .modes button,
+    app-reports .controls select,
+    .view button,
+    .sidebar nav :is(button, a),
+    .appearance-trigger .sample {
+      border-radius: 999px;
+    }
+    .step input {
+      border-radius: 10px;
+    }
+    .brand-mark {
+      border-radius: 35%;
+    }
+    .badge {
+      box-shadow: inset 0 1px 2px #ffffff21;
+    }
+    .btn.primary,
+    .brand-mark,
+    .controls .seg button[aria-pressed='true'],
+    .display-bar .modes button[aria-pressed='true'] {
+      background:
+        linear-gradient(175deg, #ffffff29, transparent 48%, #0001 82%, #ffffff17),
+        var(--accent-fill);
+      background-origin: border-box;
+      border-color: #ffffff33;
+      color: white;
+      box-shadow:
+        inset 0 1.5px 1px #ffffff42,
+        inset 0 -1px 1px #0002,
+        0 4px 12px color-mix(in srgb, var(--theme-accent) 21%, transparent);
+    }
+    .step-choices .btn {
+      border-radius: 15px;
+    }
+    .btn.primary:hover {
+      filter: brightness(1.06);
+    }
+    .sidebar nav a.active::after {
+      display: none;
+    }
+    .sidebar nav a.active {
+      box-shadow:
+        inset 0 1px 1px #ffffff36,
+        inset 0 -1px 2px #11193212;
+    }
+    .topbar {
+      border-radius: 24px;
+    }
+    .sidebar {
+      border-radius: 28px;
+    }
+    .dialog {
+      border-radius: 28px;
+    }
+    .dialog-heading .icon-button,
+    .profile-trigger .staff-avatar {
+      border-radius: 50%;
+    }
+  }
+  @media (min-width: 851px) {
+    :root[data-glass='true'] body {
+      .sidebar {
+        inset-block: 12px;
+        inset-inline-start: 12px;
+        width: calc(var(--rail) - 5px);
+        padding: 17px 10px 12px;
+      }
+      .workspace {
+        margin-inline-start: calc(var(--rail) + 12px);
+      }
+      .topbar {
+        margin: 12px var(--workspace-gutter) 0;
+        padding: 8px 18px;
+        min-height: 60px;
+      }
+      .sidebar nav {
+        margin-top: clamp(14px, 3vh, 34px);
+      }
+      .sidebar .brand {
+        padding: 0 5px;
+      }
+      .page-title {
+        font-weight: 710;
+      }
+    }
+  }
+  @media (max-width: 850px) {
+    :root[data-glass='true'] body .topbar {
+      margin: 8px 8px 0;
+    }
+  }
+}
+@supports (backdrop-filter: blur(1px)) {
+  @media screen and (forced-colors: none) {
+    :root[data-glass='true'] {
+      --glass-edge: light-dark(#ffffffa8, #f0eeff27);
+      --glass-rim:
+        inset 0 1.15px 1px light-dark(#fff, #ffffff30),
+        inset 1px 0 1px light-dark(#ffffff94, #ffffff0e),
+        inset 0 -1px 1px light-dark(#ffffff75, #a5cbff0d);
+      --glass-base: color-mix(in srgb, var(--surface) 65%, transparent);
+      --glass-surface:
+        linear-gradient(
+          137deg,
+          light-dark(#ffffff78, #ffffff10),
+          transparent 44%,
+          light-dark(#ffffff26, #dbe6ff06)
+        ),
+        var(--glass-base);
+      --glass-strong: color-mix(in srgb, var(--surface) 87%, transparent);
+      --glass-shadow:
+        var(--glass-rim), 0 5px 22px light-dark(#2025580a, #0002), 0 1px 3px #15162708;
+      --glass-blur: blur(22px) saturate(145%);
+      --control-face: light-dark(#ffffff8c, #ffffff0c);
+      --control-shadow: inset 0 1px 1px light-dark(#ffffffcf, #ffffff1c), 0 2px 5px #14172806;
+      --soft-line: light-dark(#25365d19, #ffffff1c);
+      --line: light-dark(#2937562b, #ffffff30);
+      --muted: light-dark(#4e5970, #ccd1e2);
+    }
+    :root[data-glass='true'][data-mode='midnight'] {
+      --glass-base: color-mix(in srgb, var(--surface) 77%, transparent);
+    }
+    /* Glass is opt-in. Keep the highlights but give text denser backing on
+       devices that prefer less transparency. */
+    @media (prefers-reduced-transparency: reduce) {
+      :root[data-glass='true'][data-mode] {
+        --glass-base: color-mix(in srgb, var(--surface) 79%, transparent);
+        --glass-strong: color-mix(in srgb, var(--surface) 95%, transparent);
+        --control-face: light-dark(#ffffffc9, #ffffff14);
+      }
+      :root[data-glass='true'][data-mode='midnight'] {
+        --glass-base: color-mix(in srgb, var(--surface) 86%, transparent);
+      }
+    }
+    :root[data-glass='true'] body {
+      .topbar,
+      .panel,
+      .dash-panel,
+      .metrics,
+      .account-metrics .metric,
+      .summary-card,
+      .kpis article,
+      .stat,
+      plot-card,
+      activity-map section,
+      .no-results {
+        background: var(--glass-surface);
+        border: 1px solid var(--glass-edge);
+        box-shadow: var(--glass-shadow);
+        backdrop-filter: var(--glass-blur);
+      }
+      .sidebar,
+      .drawer-content {
+        border: 1px solid color-mix(in srgb, var(--rail-text) 9%, transparent);
+        background:
+          var(--rail-pattern, none), linear-gradient(140deg, #ffffff0c, transparent 40%),
+          color-mix(in srgb, var(--theme-dark) 78%, transparent);
+        box-shadow: var(--glass-shadow);
+        backdrop-filter: var(--glass-blur);
+      }
+      .dialog {
+        background: var(--glass-strong);
+        border: 1px solid var(--glass-edge);
+        box-shadow:
+          var(--glass-rim),
+          0 28px 100px #08092652;
+        backdrop-filter: blur(35px) saturate(150%);
+      }
+      .dialog::backdrop {
+        background: #0f152844;
+        backdrop-filter: blur(6px);
+      }
+      ui-appearance-picker .form-actions {
+        background: var(--glass-strong);
+        backdrop-filter: blur(16px);
+      }
+      ui-appearance-picker .miniature {
+        background: linear-gradient(135deg, var(--first), transparent), var(--surface);
+      }
+      ui-appearance-picker .sheet {
+        background: color-mix(in srgb, var(--surface) 80%, transparent);
+      }
+      ui-appearance-picker .choices label {
+        border-radius: 15px;
+      }
+      .search-trigger,
+      .scheme,
+      .btn:not(.primary, .danger, .step-btn, .clock, .send, .remind, [aria-pressed]),
+      .date-picker,
+      .date-controls,
+      .controls :is(select, .step, .seg, .switch),
+      .modes,
+      .seg,
+      .icon-button {
+        background: var(--control-face);
+        border-color: var(--glass-edge);
+        box-shadow: var(--control-shadow);
+      }
+      .controls :is(.step, .seg, .switch, select),
+      :is(.actions, .quick-actions)
+        .btn:not(.primary, .danger, .send, .clock, .remind, [aria-pressed]),
+      .date-controls,
+      .date-picker {
+        background: var(--glass-surface);
+        backdrop-filter: var(--glass-blur);
+      }
+      .tabs,
+      .account-tabs {
+        max-width: 100%;
+        width: fit-content;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 22px;
+        border: 1px solid var(--glass-edge);
+        box-shadow: var(--glass-rim);
+        background: var(--glass-surface);
+        backdrop-filter: var(--glass-blur);
+      }
+      .tabs .tab-button,
+      .account-tabs a {
+        border: 0;
+        padding: 7px 13px;
+        min-height: 35px;
+        border-radius: 999px;
+      }
+      .tab-button:hover,
+      .account-tabs a:hover {
+        background: var(--control-face);
+      }
+      .tab-button:is([aria-pressed='true'], [aria-current='page']),
+      .account-tabs a.active {
+        color: var(--blue);
+        background: var(--blue-wash);
+        box-shadow:
+          var(--control-shadow),
+          0 1px 4px #0a173519;
+      }
+      .step :is(input, button) {
+        background: transparent;
+        box-shadow: none;
+      }
+      select option {
+        color: var(--ink);
+        background: var(--surface);
+      }
+      .search-trigger:hover,
+      .scheme:hover,
+      .btn:not(.primary, .danger, .step-btn, .clock, .send, .remind, [aria-pressed]):hover,
+      .step .icon-button:hover {
+        background: var(--blue-wash);
+      }
+      .switch button[aria-pressed='true'],
+      .modes button[aria-pressed='true'],
+      .seg:not(.modes) button[aria-pressed='true']:not(.controls *) {
+        color: var(--blue);
+        background: color-mix(in srgb, var(--surface) 85%, transparent);
+        box-shadow:
+          var(--control-shadow),
+          0 2px 6px #0d122015;
+      }
+      .dash-table th,
+      .data-table th {
+        background: light-dark(#34345b09, #ffffff08);
+      }
+      .dash-table tbody tr:hover,
+      .data-table tbody tr:hover {
+        background: light-dark(#fff5, #ffffff09);
+      }
+      .kpis .emblem,
+      .summary-card .tile-icon,
+      .account-metric .emblem {
+        background:
+          radial-gradient(ellipse at 25% -20%, light-dark(#ffffffea, #ffffff33), transparent 60%),
+          color-mix(in srgb, var(--tone) 17%, transparent);
+        color: light-dark(color-mix(in srgb, var(--tone) 71%, #131932), var(--tone));
+        box-shadow:
+          var(--glass-rim),
+          inset 0 -3px 10px color-mix(in srgb, var(--tone) 9%, transparent);
+      }
+      plot-card.spotlight,
+      .revenue-panel,
+      .stat[data-tone='total'] {
+        background:
+          radial-gradient(ellipse 85% 110% at 22% -28%, #ffffff38, transparent 77%),
+          radial-gradient(
+            ellipse 90% 120% at 100% 117%,
+            color-mix(in srgb, var(--chart-3) 36%, transparent),
+            transparent 73%
+          ),
+          linear-gradient(
+            128deg,
+            color-mix(in srgb, var(--theme-accent) 92%, transparent),
+            color-mix(in srgb, var(--theme-dark) 89%, transparent)
+          );
+        color: white;
+        border-color: #ffffff35;
+        box-shadow:
+          inset 0 1px 1px #ffffff61,
+          inset 0 -1px 2px #ffffff19,
+          0 10px 26px color-mix(in srgb, var(--theme-accent) 16%, transparent);
+      }
+      plot-card.spotlight .modes,
+      .revenue-panel .view {
+        background: #ffffff1a;
+      }
+      plot-card.spotlight .modes button[aria-pressed='true'],
+      .revenue-panel .view button[aria-pressed='true'] {
+        background: #fff;
+        color: var(--theme-accent);
+      }
+      .revenue-panel .view {
+        padding: 3px;
+        border-radius: 999px;
+        width: fit-content;
+        max-width: 100%;
+      }
+      .revenue-panel select {
+        border-radius: 999px;
+      }
+      .stat {
+        border-radius: var(--card-radius);
+      }
+    }
+    :root[data-glass='true'][data-sidebar='light'] :is(.sidebar, .drawer-content) {
+      background: var(--rail-pattern, none), var(--glass-surface);
+      border-color: var(--glass-edge);
+    }
+    :root[data-glass='true'][data-sidebar='gradient'] :is(.sidebar, .drawer-content) {
+      background:
+        var(--rail-pattern, none),
+        linear-gradient(
+          162deg,
+          color-mix(in srgb, var(--theme-accent) 70%, #13182932),
+          color-mix(in srgb, var(--theme-dark) 91%, transparent) 65%
+        );
+    }
+  }
+}

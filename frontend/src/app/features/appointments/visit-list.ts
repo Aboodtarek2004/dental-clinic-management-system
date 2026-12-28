@@ -1,7 +1,7 @@
 import { VisitType, AppointmentStatus, Appointment, appointmentStatuses } from '../../core/models';
 import { appointmentLabel, isRunning, isPast, timings } from '../../core/visit-timing';
 import { visitNames, appointmentNames, visitTypes } from '../../core/contracts';
-import { Component, computed, inject, input, output, signal, DestroyRef } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
@@ -11,11 +11,21 @@ import { Badge } from '../../ui/badge';
 import { VisitTime } from '../../ui/visit-time';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { VisitControl } from '../../ui/visit-control';
+import { ReminderButton } from '../../ui/appointment-reminder';
 import { Icon } from '../../ui/icon';
 
 @Component({
   selector: 'visit-list',
-  imports: [FormsModule, RouterLink, Badge, VisitTime, VisitControl, AllergyAlert, Icon],
+  imports: [
+    FormsModule,
+    RouterLink,
+    Badge,
+    VisitTime,
+    VisitControl,
+    ReminderButton,
+    AllergyAlert,
+    Icon,
+  ],
   templateUrl: './visit-list.html',
   styleUrl: './visit-list.css',
 })
@@ -33,21 +43,16 @@ export class VisitList {
   readonly status = signal<AppointmentStatus | 'running' | ''>('');
   readonly from = signal('');
   readonly to = signal('');
-  readonly now = signal(Date.now());
   readonly limit = signal(40);
   readonly types = visitTypes;
   readonly statuses = appointmentStatuses;
-  constructor() {
-    const timer = window.setInterval(() => this.now.set(Date.now()), 30000);
-    inject(DestroyRef).onDestroy(() => window.clearInterval(timer));
-  }
   readonly matches = computed(() => {
     const match = patientMatcher(this.query());
     const result = this.rows().filter((v) => {
       const p = this.store.patient(v.patientId);
       return (
         (!this.past() ||
-          (isPast(v, this.now()) &&
+          (isPast(v, this.store.now()) &&
             (!this.from() || v.date >= this.from()) &&
             (!this.to() || v.date <= this.to()))) &&
         (!this.status() ||

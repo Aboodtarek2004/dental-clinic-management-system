@@ -1,0 +1,114 @@
+@let chart = plot();
+@let data = coords();
+<div class="graph" dir="ltr" role="group" [attr.aria-label]="chart.title">
+  <div class="axis" aria-hidden="true">
+    @for (t of scale().ticks; track $index) {
+      <span>{{ i.number(t) }}</span>
+    }
+  </div>
+  <div
+    class="plot"
+    (pointerleave)="active.set(-1)"
+    (focusout)="active.set(-1)"
+    (keydown.escape)="active.set(-1)"
+  >
+    @for (t of scale().ticks; track $index) {
+      <i class="grid" [style.top.%]="$index * 25"></i>
+    }
+    @if (line()) {
+      <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+        @for (s of data.paths; track $index) {
+          @if (data.points.length > 1) {
+            @if (data.paths.length === 1) {
+              <defs>
+                <linearGradient [attr.id]="gradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" [attr.stop-color]="s.color" stop-opacity=".22" />
+                  <stop offset="100%" [attr.stop-color]="s.color" stop-opacity="0" />
+                </linearGradient>
+              </defs>
+              <path
+                [attr.d]="
+                  s.d +
+                  ' L' +
+                  data.points[data.points.length - 1].x +
+                  ' 100 L' +
+                  data.points[0].x +
+                  ' 100Z'
+                "
+                [attr.fill]="'url(#' + gradient + ')'"
+              />
+            }
+            <path
+              [attr.d]="s.d"
+              [attr.stroke]="s.color"
+              fill="none"
+              stroke-linecap="round"
+              stroke-width="2.55"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+            />
+          }
+        }
+      </svg>
+    }
+    @for (p of data.points; track $index; let j = $index) {
+      <button
+        type="button"
+        class="zone"
+        [class.hot]="active() === j"
+        [attr.aria-label]="label(p)"
+        (pointerenter)="active.set(j)"
+        (focus)="active.set(j)"
+        (click)="active.set(j)"
+      >
+        @for (v of p.values; track $index; let k = $index) {
+          @if (line()) {
+            @if (data.points.length <= 14 || active() === j || j === data.points.length - 1) {
+              <i class="dot" [style.top.%]="y(v)" [style.background]="chart.series[k].color"></i>
+            }
+          } @else {
+            <i
+              class="bar"
+              [style.height.%]="100 - y(v)"
+              [style.--bar-color]="chart.series[k].color"
+            ></i>
+          }
+        }
+      </button>
+    }
+    @if (data.points[active()]; as p) {
+      <div
+        class="tip"
+        [style.left.%]="p.x"
+        [style.transform]="'translateX(-' + p.x + '%)'"
+        [dir]="i.language() === 'ar' ? 'rtl' : 'ltr'"
+        aria-hidden="true"
+      >
+        <strong>{{ p.text }}</strong>
+        @for (s of chart.series; track $index) {
+          <div>
+            <i [style.background]="s.color"></i>{{ s.label }}
+            <bdi>{{ i.number(p.values[$index]) }}</bdi>
+          </div>
+        }
+      </div>
+    }
+  </div>
+  <div class="labels" aria-hidden="true">
+    @for (j of data.visible; track j; let n = $index) {
+      <span
+        [class.minor]="n % 2 && !$last"
+        [style.left.%]="data.points[j].x"
+        [style.transform]="
+          $first && data.points.length > 10
+            ? 'none'
+            : $last && data.points.length > 10
+              ? 'translateX(-100%)'
+              : 'translateX(-50%)'
+        "
+      >
+        <bdi>{{ data.points[j].short ?? data.points[j].text }}</bdi>
+      </span>
+    }
+  </div>
+</div>

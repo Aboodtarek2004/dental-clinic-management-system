@@ -5,12 +5,14 @@ import {
   CashPayment,
   DoctorCommissionSettings,
   Expense,
+  ExpensePayment,
   PurchaseInvoice,
   ReceiptLine,
   Supplier,
   doctorAccount,
   expenseAccount,
   expenseCategories,
+  expensePaymentsFor,
   invoiceTotal,
   paymentMethods,
   purchaseAccount,
@@ -42,6 +44,12 @@ export type PaymentTarget =
   | { kind: 'supplier'; supplierId: string; purchaseId: string }
   | { kind: 'expense'; expenseId: string }
   | { kind: 'doctor'; doctorId: string };
+
+function paymentExists(s: ClinicData, id: string) {
+  return [s.doctorPayments, s.supplierPayments, s.expensePayments].some((payments) =>
+    payments.some((payment) => payment.id === id),
+  );
+}
 
 @Injectable({ providedIn: 'root' })
 export class AccountStore {
@@ -174,34 +182,105 @@ export class AccountStore {
       (api, next) => api.purchases.receive(next.receipts[0]),
     );
   }
-  expense(row: Expense) {
+  expense(row: Expense, original?: Expense, initialPayment?: CashPayment) {
     return this.clinic.mutate(
       (s) => {
-        if (s.expenses.some((e) => e.id === row.id)) return s;
+        if (!this.clinic.finance())
+          throw new Error('This action is unavailable in your workspace.');
+        const current = s.expenses.find((e) => e.id === row.id);
+        if (!original && current) return s;
+        if (
+          original &&
+          (!current ||
+            current.id !== original.id ||
+            current.amount !== original.amount ||
+            current.category !== original.category ||
+            current.date !== original.date ||
+            current.due !== original.due ||
+            current.description !== original.description)
+        )
+          throw new Error('This expense has changed. Reopen it before editing.');
         postedDate(row.date, this.clinic.today());
         if (
+          !row.id ||
           !expenseCategories.includes(row.category) ||
           !row.description.trim() ||
+          row.description.length > 300 ||
           !Number.isSafeInteger(row.amount) ||
           row.amount <= 0 ||
           !validDate(row.due) ||
           row.due < row.date
         )
           throw new Error('Check the expense amount, description and due date.');
-        return { ...s, expenses: [row, ...s.expenses] };
+        if (initialPayment) {
+          // One write for the bill and its receipt. A correction must never repost a payment.
+          const p = initialPayment;
+          postedDate(p.date, this.clinic.today());
+          if (
+            original ||
+            !p.id ||
+            paymentExists(s, p.id) ||
+            'voided' in p ||
+            p.amount !== row.amount ||
+            p.date < row.date ||
+            !paymentMethods.includes(p.method)
+          )
+            throw new Error('Check the payment date and outstanding balance.');
+          return {
+            ...s,
+            expenses: [row, ...s.expenses],
+            expensePayments: [{ ...p, expenseId: row.id }, ...s.expensePayments],
+          };
+        }
+        if (!original) return { ...s, expenses: [row, ...s.expenses] };
+        // A payment may have been posted since the editor opened.
+        const { paid, firstPayment } = expensePaymentsFor(s, row.id);
+        if (row.amount < paid) throw new Error('The expense cannot be lower than the total paid.');
+        if (firstPayment && row.date > firstPayment)
+          throw new Error('The expense date cannot be after the first payment.');
+        return { ...s, expenses: s.expenses.map((e) => (e.id === row.id ? row : e)) };
       },
-      (api) => api.expenses.expense(row),
+      (api) => api.expenses.expense(row, !!original, initialPayment),
+    );
+  }
+  voidExpensePayment(original: ExpensePayment, expectedBalance: number, note = '') {
+    const reason = note.trim();
+    return this.clinic.mutate(
+      (s) => {
+        if (!this.clinic.finance())
+          throw new Error('This action is unavailable in your workspace.');
+        const expense = s.expenses.find((e) => e.id === original.expenseId);
+        const p = s.expensePayments.find(
+          (row) => row.id === original.id && row.expenseId === original.expenseId,
+        );
+        // Re-read the reviewed amount and balance under the workspace lock.
+        if (
+          !expense ||
+          !p ||
+          p.voided ||
+          p.amount !== original.amount ||
+          p.date !== original.date ||
+          p.method !== original.method ||
+          p.reference !== original.reference ||
+          expenseAccount(s, expense).balance !== expectedBalance
+        )
+          throw new Error('The payment or balance has changed. Reopen the expense.');
+        if (reason.length > 300) throw new Error('Check the required fields and amounts.');
+        const voided = { date: this.clinic.today(), reason };
+        return {
+          ...s,
+          expensePayments: s.expensePayments.map((row) => (row === p ? { ...row, voided } : row)),
+        };
+      },
+      (api) => api.expenses.voidPayment(original.expenseId, original.id, reason, expectedBalance),
     );
   }
   pay(target: PaymentTarget, p: CashPayment) {
     return this.clinic.mutate(
       (s) => {
-        if (
-          [...s.doctorPayments, ...s.supplierPayments, ...s.expensePayments].some(
-            (row) => row.id === p.id,
-          )
-        )
-          return s;
+        if (target.kind === 'expense' && !this.clinic.finance())
+          throw new Error('This action is unavailable in your workspace.');
+        if (paymentExists(s, p.id)) return s;
         postedDate(p.date, this.clinic.today());
         if (!paymentMethods.includes(p.method) || !Number.isSafeInteger(p.amount) || p.amount <= 0)
           throw new Error('Enter a positive payment and select a method.');
@@ -226,7 +305,7 @@ export class AccountStore {
           }
           case 'expense': {
             const row = s.expenses.find((r) => r.id === target.expenseId);
-            if (!row) throw new Error('Choose an expense.');
+            if (!row || 'voided' in p) throw new Error('Choose an expense.');
             check(expenseAccount(s, row).balance, row.date);
             return { ...s, expensePayments: [{ ...p, expenseId: row.id }, ...s.expensePayments] };
           }

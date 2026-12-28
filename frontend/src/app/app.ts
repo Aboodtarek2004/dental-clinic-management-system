@@ -20,6 +20,7 @@ import { LanguageService } from './core/i18n/language';
 import { ClinicStore } from './core/clinic-store';
 import { initials } from './core/date';
 import { activePage, financeLinks, homeFor, navigation } from './core/navigation';
+import { GlassBackdrop } from './ui/glass-backdrop';
 import { AppearancePicker } from './ui/appearance-picker';
 import { Dialog } from './ui/dialog';
 import { Icon } from './ui/icon';
@@ -40,6 +41,7 @@ import { Feedback } from './ui/feedback';
     LanguageSwitch,
     WorkspaceHeader,
     AppearancePicker,
+    GlassBackdrop,
     PatientPicker,
   ],
   templateUrl: './app.html',

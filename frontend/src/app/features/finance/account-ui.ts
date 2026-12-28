@@ -3,19 +3,20 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AccountStore } from '../../core/account-store';
 import { errorText } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
+import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 
 import { activePage, financeLinks } from '../../core/navigation';
 const inventoryLinks = [
-  ['Materials', '/inventory'],
-  ['Stock movements', '/inventory/movements'],
-  ['Purchases', '/inventory/purchases'],
-  ['Suppliers', '/inventory/suppliers'],
-  ['Supplier payments', '/inventory/payments'],
+  ['Materials', '/inventory', 'box'],
+  ['Stock movements', '/inventory/movements', 'activity'],
+  ['Purchases', '/inventory/purchases', 'receipt'],
+  ['Suppliers', '/inventory/suppliers', 'users'],
+  ['Supplier payments', '/inventory/payments', 'wallet'],
 ];
 @Component({
   selector: 'account-nav',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [Icon, RouterLink, RouterLinkActive],
   template: ` <nav class="account-tabs no-print" [attr.aria-label]="i18n.label(area())">
     @for (link of links(); track link[1]) {
       <a
@@ -23,7 +24,7 @@ const inventoryLinks = [
         routerLinkActive="active"
         [routerLinkActiveOptions]="activePage"
         ariaCurrentWhenActive="page"
-        >{{ i18n.label(link[0]) }}</a
+        ><ui-icon art="accent" [name]="link[2]" />{{ i18n.label(link[0]) }}</a
       >
     }
   </nav>`,

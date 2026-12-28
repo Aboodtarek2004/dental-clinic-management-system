@@ -30,10 +30,10 @@ import { Icon } from '../../ui/icon';
     }
     .allergy-row.urgent {
       border-color: #c6434b;
-      background: #fff3f1;
+      background: var(--negative-soft);
     }
     .allergy-row.urgent strong {
-      color: #962336;
+      color: var(--negative);
     }
     .allergy-row small {
       display: block;

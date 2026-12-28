@@ -1,3 +1,6 @@
+@if (appearance.settings().glass) {
+  <ui-glass-backdrop aria-hidden="true" />
+}
 <a class="skip-link" href="#workspace">{{ i18n.t('Skip to content') }}</a>
 <ng-template #navigationContent>
   <div class="brand">
@@ -5,7 +8,10 @@
     ><span>{{ i18n.t('Dental') }}<br />{{ i18n.t('Clinic OS') }}</span
     ><b class="version-tag" dir="ltr">V2</b>
   </div>
-  <nav [attr.aria-label]="i18n.t('Main navigation')">
+  <nav
+    [attr.aria-label]="i18n.t('Main navigation')"
+    [attr.data-icons]="appearance.settings().icons"
+  >
     @for (item of links(); track item.path) {
       @if (item.path === 'finance') {
         <button
@@ -14,7 +20,7 @@
           [attr.aria-expanded]="financeExpanded()"
           (click)="financeExpanded.set(!financeExpanded())"
         >
-          <ui-icon name="coins" /><span>{{ i18n.label('Finance') }}</span
+          <ui-icon art="duotone" name="coins" /><span>{{ i18n.label('Finance') }}</span
           ><ui-icon class="branch-arrow" name="chevron-down" />
         </button>
         @if (financeExpanded()) {
@@ -26,7 +32,7 @@
                 [routerLinkActiveOptions]="activePage"
                 ariaCurrentWhenActive="page"
                 (click)="closeDrawer()"
-                >{{ i18n.label(link[0]) }}</a
+                ><ui-icon art="accent" [name]="link[2]" /><span>{{ i18n.label(link[0]) }}</span></a
               >
             }
           </div>
@@ -38,12 +44,12 @@
           ariaCurrentWhenActive="page"
           (click)="closeDrawer()"
         >
-          <ui-icon [name]="item.icon" /><span>{{ i18n.label(item.title) }}</span>
+          <ui-icon art="duotone" [name]="item.icon" /><span>{{ i18n.label(item.title) }}</span>
         </a>
       }
       @if (item.path === 'patients' && store.clinical()) {
         <button type="button" (click)="openPanel('chart')">
-          <ui-icon name="tooth" /><span>{{ i18n.t('Dental chart') }}</span>
+          <ui-icon art="duotone" name="tooth" /><span>{{ i18n.t('Dental chart') }}</span>
         </button>
       }
     }
@@ -51,7 +57,7 @@
   <div class="preferences">
     <button type="button" class="appearance-trigger" (click)="openPanel('appearance')">
       <ui-icon name="settings" /><span>{{ i18n.t('Appearance') }}</span
-      ><span class="sample" [class.ice]="appearance.current() === 'ice'" aria-hidden="true"></span>
+      ><span class="sample" aria-hidden="true"></span>
     </button>
     <ui-language-switch />
   </div>

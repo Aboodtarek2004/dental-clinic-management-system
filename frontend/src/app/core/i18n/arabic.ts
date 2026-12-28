@@ -1,8 +1,10 @@
+import { chartsArabic } from './charts-ar';
 import { v2Arabic } from './v2-ar';
 import { laboratoryArabic } from './laboratory-ar';
 import { accountArabic } from './accounts-ar';
 
 export const arabic = {
+  ...chartsArabic,
   'Try again': 'حاول مرة أخرى',
   'Reload the workspace to check the latest records before saving.':
     'أعد تحميل مساحة العمل لمراجعة آخر التغييرات قبل الحفظ.',

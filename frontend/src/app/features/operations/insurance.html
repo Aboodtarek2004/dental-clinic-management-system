@@ -11,7 +11,10 @@
 <div class="tabs" [attr.aria-label]="i18n.t('Insurance sections')">
   @for (t of sections; track t) {
     <button class="tab-button" [attr.aria-pressed]="section() === t" (click)="section.set(t)">
-      {{ i18n.label(t) }}
+      <ui-icon
+        art="accent"
+        [name]="t === 'Claims' ? 'receipt' : t === 'Policies' ? 'shield' : 'users'"
+      />{{ i18n.label(t) }}
     </button>
   }
 </div>

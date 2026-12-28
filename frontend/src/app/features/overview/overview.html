@@ -24,7 +24,10 @@
       [routerLink]="action.path"
       [queryParams]="action.path === '/appointments' ? { new: 1, date: date() } : { new: 1 }"
     >
-      <ui-icon [name]="action.icon" /><span>{{ i18n.t(action.label) }}</span>
+      <ui-icon
+        [art]="action.path === '/appointments' ? undefined : 'accent'"
+        [name]="action.icon"
+      /><span>{{ i18n.t(action.label) }}</span>
     </a>
   }
 </nav>
@@ -36,6 +39,7 @@
     <section class="dash-panel schedule" aria-labelledby="visits-heading">
       <header class="section-heading">
         <h2 id="visits-heading">
+          <ui-icon art="accent" name="calendar" />
           {{ i18n.t(isToday() ? 'Today’s appointments' : 'Day schedule') }}
         </h2>
         <a routerLink="/appointments" [queryParams]="{ date: date() }"
@@ -98,6 +102,7 @@
                       <ui-badge [value]="appointmentLabel(v)" />
                     }
                     <ui-visit-control [visit]="v" />
+                    <ui-reminder-button [visit]="v" />
                   </div>
                 </td>
               </tr>
@@ -126,10 +131,18 @@
     </section>
     <app-revenue-chart [date]="date()" [receipts]="receipts()" />
   </div>
+  @if (day().length) {
+    <div class="operations-grid">
+      <plot-card [plot]="statusPlot()" />
+      <plot-card [plot]="roomPlot()" />
+    </div>
+  }
   <div class="operations-grid">
     <section class="dash-panel" aria-labelledby="claims-heading">
       <header class="section-heading">
-        <h2 id="claims-heading">{{ i18n.t('Pending insurance claims') }}</h2>
+        <h2 id="claims-heading">
+          <ui-icon art="accent" name="shield" />{{ i18n.t('Pending insurance claims') }}
+        </h2>
         <a routerLink="/insurance" [queryParams]="{ filter: 'pending' }"
           >{{ i18n.t('View claims') }}<ui-icon name="chevron-right"
         /></a>
@@ -179,7 +192,7 @@
     </section>
     <section class="dash-panel" aria-labelledby="stock-heading">
       <header class="section-heading">
-        <h2 id="stock-heading">{{ i18n.t('Stock alerts') }}</h2>
+        <h2 id="stock-heading"><ui-icon art="accent" name="box" />{{ i18n.t('Stock alerts') }}</h2>
         <a routerLink="/inventory" [queryParams]="{ filter: 'low' }"
           >{{ i18n.t('View inventory') }}<ui-icon name="chevron-right"
         /></a>
@@ -223,7 +236,11 @@
   </div>
   <section class="dash-panel deliveries" aria-labelledby="deliveries-heading">
     <header class="section-heading">
-      <h2 id="deliveries-heading">{{ i18n.t('Laboratory deliveries in the next 7 days') }}</h2>
+      <h2 id="deliveries-heading">
+        <ui-icon art="accent" name="laboratory" />{{
+          i18n.t('Laboratory deliveries in the next 7 days')
+        }}
+      </h2>
       <a routerLink="/laboratories" [queryParams]="{ filter: 'due' }"
         >{{ i18n.t('View laboratory orders') }}<ui-icon name="chevron-right"
       /></a>

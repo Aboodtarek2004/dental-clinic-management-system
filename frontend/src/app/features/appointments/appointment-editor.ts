@@ -1,4 +1,4 @@
-import { appointmentLabel, canBegin, isRunning, timings } from '../../core/visit-timing';
+import { appointmentLabel, canBegin, canRemind, isRunning, timings } from '../../core/visit-timing';
 import { visitNames, appointmentNames, visitTypes } from '../../core/contracts';
 import {
   AppointmentStatus,
@@ -22,6 +22,7 @@ import { Feedback } from '../../ui/feedback';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { VisitTime } from '../../ui/visit-time';
 import { VisitControl } from '../../ui/visit-control';
+import { ReminderButton } from '../../ui/appointment-reminder';
 import { TimeInput } from '../../ui/time-input';
 @Component({
   selector: 'appointment-editor',
@@ -33,6 +34,7 @@ import { TimeInput } from '../../ui/time-input';
     AllergyAlert,
     VisitTime,
     VisitControl,
+    ReminderButton,
     TimeInput,
   ],
   templateUrl: './appointment-editor.html',
@@ -55,7 +57,7 @@ import { TimeInput } from '../../ui/time-input';
       padding: 12px 0;
       position: sticky;
       bottom: 0;
-      background: white;
+      background: var(--surface);
       z-index: 1;
     }
     .stack,
@@ -89,8 +91,8 @@ import { TimeInput } from '../../ui/time-input';
     .hint {
       border-inline-start: 3px solid #60b6a8;
       padding: 8px 12px;
-      background: #f0faf8;
-      color: #185953;
+      background: var(--positive-soft);
+      color: var(--positive);
       font-size: 0.86rem;
     }
     .ticket p {
@@ -125,6 +127,7 @@ export class AppointmentEditor implements OnInit {
   );
   readonly running = isRunning;
   readonly canBegin = canBegin;
+  readonly canRemind = canRemind;
   readonly readOnly = computed(() => {
     const v = this.visit();
     return (

@@ -13,10 +13,19 @@ export class ExpensesApi {
   listExpensePayments(etag: string) {
     return this.client.list<ExpensePayment>(expensePayments, etag);
   }
-  expense(row: Expense) {
-    return this.client.write('POST', expenses, row);
+  expense(row: Expense, existing = false, initialPayment?: CashPayment) {
+    return existing
+      ? this.client.write('PUT', itemPath(expenses, row.id), row)
+      : this.client.write('POST', expenses, initialPayment ? { ...row, initialPayment } : row);
   }
   recordPayment(id: string, payment: CashPayment) {
     return this.client.write('POST', itemPath(expenses, id) + '/payments', payment);
+  }
+  voidPayment(id: string, paymentId: string, reason: string, expectedBalance: number) {
+    const payments = itemPath(expenses, id) + '/payments';
+    return this.client.write('POST', itemPath(payments, paymentId) + '/void', {
+      reason,
+      expectedBalance,
+    });
   }
 }

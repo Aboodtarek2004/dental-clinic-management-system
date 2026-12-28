@@ -1,0 +1,57 @@
+<button
+  type="button"
+  class="picker"
+  [class.active]="store.sampleMode"
+  (click)="open.set(true)"
+  aria-haspopup="dialog"
+  [title]="i.t('Open sample data settings')"
+  [attr.aria-label]="i.t(store.sampleMode ? 'Sample clinic' : 'Sample data')"
+>
+  <ui-icon name="database" art="duotone" />
+  <span>{{ i.t(store.sampleMode ? 'Sample clinic' : 'Sample data') }}</span>
+  <ui-icon name="chevron-down" />
+</button>
+@if (open()) {
+  <ui-dialog
+    [heading]="i.t(store.sampleMode ? 'Sample clinic' : 'Explore a sample clinic')"
+    (dismissed)="open.set(false)"
+  >
+    <p class="dialog-intro">
+      {{
+        i.t(
+          store.sampleMode
+            ? 'The sample clinic has its own records and files. Changes here stay in this clinic.'
+            : 'Your records and files are saved separately. You can return to them at any time.'
+        )
+      }}
+    </p>
+    <div class="samples">
+      @for (row of samples(); track row.link) {
+        <a
+          [routerLink]="store.sampleMode ? row.link : null"
+          [queryParams]="row.params"
+          (click)="store.sampleMode && open.set(false)"
+        >
+          <ui-icon art="duotone" [name]="row.icon" /><span>{{ i.label(row.title) }}</span
+          ><bdi dir="ltr">{{ row.ref }}</bdi>
+          @if (store.sampleMode) {
+            <ui-icon name="chevron-right" />
+          }
+        </a>
+      }
+    </div>
+    <small>{{ i.t('Save any open edits before switching.') }}</small>
+    @if (error()) {
+      <p role="alert" class="message error">
+        {{ i.t('Unable to switch clinics. Check local storage.') }}
+      </p>
+    }
+    <div class="form-actions">
+      <button class="btn" type="button" (click)="open.set(false)">{{ i.t('Close') }}</button>
+      <button class="btn primary" type="button" (click)="change()">
+        {{ i.t(store.sampleMode ? 'Back to my data' : 'Open sample clinic')
+        }}<ui-icon name="chevron-right" />
+      </button>
+    </div>
+  </ui-dialog>
+}

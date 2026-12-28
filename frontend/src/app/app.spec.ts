@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
 import { ClinicStore } from './core/clinic-store';
-import { AppearanceService } from './core/appearance';
+import { AppearanceService, palettes } from './core/appearance';
+import { AppearancePicker } from './ui/appearance-picker';
+import { Dialog } from './ui/dialog';
+import { LanguageService } from './core/i18n/language';
 import { WorkspaceSearch } from './ui/workspace-search';
 
 describe('workspace navigation', () => {
@@ -11,6 +14,84 @@ describe('workspace navigation', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ imports: [App], providers: [provideRouter([])] });
   });
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('uses the same two-tone symbols for the sidebar and mobile menu', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const sections = ['.sidebar', '.nav-drawer'].map((rail) => {
+      const icons = root.querySelectorAll(rail + ' nav ui-icon[data-art="duotone"]');
+      const sources = Array.from(icons, (icon) => icon.querySelector('use')?.getAttribute('href'));
+      expect(sources).toHaveLength(12);
+      expect(new Set(sources).size).toBe(12);
+      expect(sources.every((src) => src?.startsWith('clinic-marks.svg#'))).toBe(true);
+      expect(root.querySelector(rail + ' nav .branch-arrow')?.hasAttribute('data-art')).toBe(false);
+      return sources;
+    });
+    expect(sections[1]).toEqual(sections[0]);
+  });
+
+  it('switches icon colors in both menus without changing the theme or other profiles', async () => {
+    TestBed.overrideComponent(Dialog, { set: { template: '<ng-content/>', imports: [] } });
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.nativeElement as HTMLElement;
+    const appearance = TestBed.inject(AppearanceService);
+    const clinic = TestBed.inject(ClinicStore);
+    const styles = () =>
+      Array.from(app.querySelectorAll('.sidebar nav, .nav-drawer nav'), (nav) =>
+        nav.getAttribute('data-icons'),
+      );
+    await fixture.whenStable();
+    expect(styles()).toEqual(['colorful', 'colorful']);
+    app.querySelector<HTMLButtonElement>('.sidebar .appearance-trigger')!.click();
+    await fixture.whenStable();
+    const select = (id: string) =>
+      app.querySelector<HTMLInputElement>('input[name="icons"][value="' + id + '"]')!;
+    expect(select('colorful').checked).toBe(true);
+    select('theme').click();
+    await fixture.whenStable();
+    expect(styles()).toEqual(['theme', 'theme']);
+    expect(appearance.current()).toBe('blue');
+    appearance.choose('ice');
+    appearance.selectMode('midnight');
+    appearance.toggleGlass();
+    await fixture.whenStable();
+    expect(styles()).toEqual(['theme', 'theme']);
+    clinic.switchProfile('dina');
+    await fixture.whenStable();
+    expect(styles()).toEqual(['colorful', 'colorful']);
+    clinic.switchProfile('salma');
+    await fixture.whenStable();
+    expect(select('theme').checked).toBe(true);
+    select('colorful').click();
+    await fixture.whenStable();
+    expect(styles()).toEqual(['colorful', 'colorful']);
+    expect(appearance.settings()).toMatchObject({ theme: 'ice', dark: true, glass: true });
+  });
+
+  it('previews examples without navigating into matching original records and respects the staff role', async () => {
+    TestBed.overrideComponent(Dialog, { set: { template: '<ng-content/>', imports: [] } });
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const picker = fixture.nativeElement.querySelector('ui-demo-picker') as HTMLElement;
+    picker.querySelector<HTMLButtonElement>('.picker')!.click();
+    await fixture.whenStable();
+    expect(picker.querySelectorAll('.samples a')).toHaveLength(5);
+    expect(picker.querySelector('.samples a[href]')).toBeNull();
+    expect(picker.textContent).toContain('INV-0248');
+    expect(picker.textContent).toContain('PL-0106');
+    TestBed.inject(ClinicStore).switchProfile('dina');
+    await fixture.whenStable();
+    expect(picker.textContent).not.toContain('INV-0248');
+    expect(picker.textContent).not.toContain('P-1042');
+    expect(picker.textContent).toContain('Past and upcoming visits');
+    expect(localStorage.getItem('dental-clinic-os.v2.workspace')).toBeNull();
+  });
+
   it('shows the administrator’s approved navigation and switches to the receptionist workspace', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
@@ -42,6 +123,169 @@ describe('workspace navigation', () => {
     expect(document.documentElement.dataset['appearance']).toBe('blue');
   });
 
+  it('applies the Arabic picker immediately, preserves earlier choices and resets one profile only', async () => {
+    localStorage.setItem('dental-clinic.appearance.salma', 'ice');
+    TestBed.overrideComponent(Dialog, { set: { template: '<ng-content/>', imports: [] } });
+    const fixture = TestBed.createComponent(AppearancePicker);
+    const store = TestBed.inject(ClinicStore);
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    const root = fixture.nativeElement as HTMLElement;
+    const settings = document.documentElement.dataset;
+    const pick = (group: string, id: string) => {
+      root
+        .querySelector<HTMLInputElement>('input[name="' + group + '"][value="' + id + '"]')!
+        .click();
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+    try {
+      await fixture.whenStable();
+      expect(root.textContent).toContain('نقشة القائمة الجانبية');
+      expect(root.textContent).toContain('أيقونات القائمة');
+      expect(root.textContent).toContain('ملوّنة');
+      expect(root.textContent).toContain('بلون الثيم');
+      expect(
+        root.querySelector<HTMLInputElement>('input[name="icons"][value="colorful"]')!.checked,
+      ).toBe(true);
+      expect(settings['appearance']).toBe('ice');
+      expect(settings['sidebar']).toBe('light');
+      for (const option of palettes) {
+        pick('appearance', option.id);
+        expect(document.documentElement.style.getPropertyValue('--theme-accent')).toBe(
+          option.accent,
+        );
+        const live = option.chart.map((_, n) =>
+          document.documentElement.style.getPropertyValue('--chart-' + (n + 1)),
+        );
+        expect(live).toEqual(option.chart);
+        expect(new Set(live).size).toBe(6);
+        expect(settings['sidebar']).toBe(option.sidebar);
+      }
+      pick('sidebar', 'gradient');
+      pick('pattern', 'grid');
+      pick('density', 'compact');
+      pick('appearance', 'rose');
+      expect(settings).toMatchObject({
+        appearance: 'rose',
+        sidebar: 'gradient',
+        pattern: 'grid',
+        density: 'compact',
+      });
+      store.switchProfile('dina');
+      TestBed.tick();
+      expect(settings).toMatchObject({ appearance: 'blue', pattern: 'plain', density: 'regular' });
+      pick('appearance', 'forest');
+      store.switchProfile('salma');
+      TestBed.tick();
+      expect(settings['pattern']).toBe('grid');
+      root.querySelector<HTMLButtonElement>('.row-link')!.click();
+      TestBed.tick();
+      expect(settings).toMatchObject({
+        appearance: 'blue',
+        sidebar: 'gradient',
+        pattern: 'plain',
+        density: 'regular',
+      });
+      store.switchProfile('dina');
+      TestBed.tick();
+      expect(settings['appearance']).toBe('forest');
+    } finally {
+      await i18n.setLanguage('en');
+    }
+  });
+  it('keeps the glass switch independent of both night modes and every chart palette', () => {
+    TestBed.overrideComponent(Dialog, { set: { template: '<ng-content/>', imports: [] } });
+    const fixture = TestBed.createComponent(AppearancePicker);
+    const ui = fixture.nativeElement as HTMLElement;
+    const root = document.documentElement;
+    const click = (selector: string) => {
+      ui.querySelector<HTMLElement>(selector)!.click();
+      fixture.detectChanges();
+      TestBed.tick();
+    };
+    fixture.detectChanges();
+    click('[role="switch"]');
+    expect(root.dataset).toMatchObject({ mode: 'light', glass: 'true' });
+    for (const mode of ['dark', 'midnight']) {
+      click('[data-choice="' + mode + '"]');
+      for (const p of palettes) {
+        click('input[name="appearance"][value="' + p.id + '"]');
+        expect(root.dataset).toMatchObject({ mode, glass: 'true', appearance: p.id });
+        const nightColors = p.chart.map((_, k) =>
+          root.style.getPropertyValue('--night-' + (k + 1)),
+        );
+        expect(nightColors).toEqual(p.nightChart);
+        expect(new Set(nightColors).size).toBe(6);
+      }
+    }
+    click('[role="switch"]');
+    expect(root.dataset).toMatchObject({ mode: 'midnight', glass: 'false' });
+    click('.row-link');
+    expect(root.dataset).toMatchObject({ mode: 'light', glass: 'false', appearance: 'blue' });
+  });
+
+  it('restores the last night mode from the header and remembers glass for the active profile', async () => {
+    const fixture = TestBed.createComponent(App);
+    const appearance = TestBed.inject(AppearanceService);
+    appearance.selectMode('midnight');
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const material = root.querySelector<HTMLButtonElement>('ui-workspace-header [role="switch"]')!;
+    const scheme = root.querySelector<HTMLButtonElement>('.scheme')!;
+    material.click();
+    scheme.click();
+    await fixture.whenStable();
+    expect(material.getAttribute('aria-checked')).toBe('true');
+    expect(root.querySelector('ui-glass-backdrop')).toBeTruthy();
+    expect(appearance.mode()).toBe('light');
+    scheme.click();
+    await fixture.whenStable();
+    expect(appearance.mode()).toBe('midnight');
+    const store = TestBed.inject(ClinicStore);
+    store.switchProfile('dina');
+    await fixture.whenStable();
+    expect(material.getAttribute('aria-checked')).toBe('false');
+    expect(root.querySelector('ui-glass-backdrop')).toBeNull();
+    expect(appearance.mode()).toBe('light');
+    store.switchProfile('salma');
+    TestBed.resetTestingModule();
+    const reopened = TestBed.inject(AppearanceService);
+    expect(reopened.settings()).toMatchObject({ night: 'midnight', dark: true, glass: true });
+  });
+
+  it('persists the combined appearance on reload and ignores invalid saved choices', () => {
+    const appearance = TestBed.inject(AppearanceService);
+    appearance.update({
+      theme: 'sand',
+      pattern: 'dots',
+      density: 'compact',
+      sidebar: 'solid',
+      icons: 'theme',
+    });
+    TestBed.resetTestingModule();
+    const saved = TestBed.inject(AppearanceService);
+    expect(saved.settings()).toEqual({
+      theme: 'sand',
+      icons: 'theme',
+      dark: false,
+      night: 'dark',
+      glass: false,
+      pattern: 'dots',
+      density: 'compact',
+      sidebar: 'solid',
+    });
+    localStorage.setItem(
+      'dental-clinic.appearance.dina',
+      '{"theme":"invalid","icons":"invalid","pattern":"xyz","sidebar":"unknown","night":"unknown","glass":"true","dark":1}',
+    );
+    TestBed.inject(ClinicStore).switchProfile('dina');
+    expect(saved.current()).toBe('blue');
+    expect(saved.settings().icons).toBe('colorful');
+    expect(saved.settings()).toMatchObject({ night: 'dark', dark: false, glass: false });
+    expect(saved.settings().pattern).toBe('plain');
+    expect(saved.sidebar()).toBe('gradient');
+  });
   it('limits clinic search to records available to the active staff member', () => {
     const search = TestBed.runInInjectionContext(() => new WorkspaceSearch());
     const store = TestBed.inject(ClinicStore);

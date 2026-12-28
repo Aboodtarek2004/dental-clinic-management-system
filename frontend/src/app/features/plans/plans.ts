@@ -10,6 +10,7 @@ import { ClinicStore } from '../../core/clinic-store';
 import { subtotal } from '../../core/finance';
 import { VisitTime } from '../../ui/visit-time';
 import { VisitControl } from '../../ui/visit-control';
+import { ReminderButton } from '../../ui/appointment-reminder';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { SessionFinish } from '../../ui/session-finish';
 import { procedureRows, sessionProgress } from '../../core/plan-sessions';
@@ -33,6 +34,7 @@ import { procedureStatus } from '../../core/doctor-accounting';
     ProcedurePosting,
     VisitTime,
     VisitControl,
+    ReminderButton,
     SessionFinish,
     AllergyAlert,
   ],

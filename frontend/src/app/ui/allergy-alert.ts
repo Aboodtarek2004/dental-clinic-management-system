@@ -33,7 +33,7 @@ import { LanguageService } from '../core/i18n/language';
   }`,
   styles: `
     .caution {
-      color: #a3303d;
+      color: var(--negative);
       font-size: 0.78rem;
       font-weight: 680;
       display: inline-block;
@@ -51,14 +51,14 @@ import { LanguageService } from '../core/i18n/language';
       display: none;
     }
     .message {
-      background: #fff4d9;
-      color: #774a0d;
+      background: var(--warning-soft);
+      color: var(--warning);
       border-inline-start: 4px solid #c98a23;
       overflow-wrap: anywhere;
     }
     .high {
-      background: #fff0ef;
-      color: #982d35;
+      background: var(--negative-soft);
+      color: var(--negative);
       border-color: #c24048;
     }
   `,

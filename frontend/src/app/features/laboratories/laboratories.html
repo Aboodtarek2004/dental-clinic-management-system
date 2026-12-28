@@ -4,7 +4,9 @@
     <h1>{{ i18n.t('Dental laboratories') }}</h1>
   </div>
   <div class="actions">
-    @if (view() !== 'directory') { <ui-deleted-records kind="labOrders" /> }
+    @if (view() !== 'directory') {
+      <ui-deleted-records kind="labOrders" />
+    }
     @if (view() === 'directory' && store.intake()) {
       <button class="btn primary large" (click)="adding.set(true)">
         <ui-icon name="plus" />{{ i18n.t('Add laboratory') }}
@@ -21,14 +23,14 @@
     class="tab-button"
     routerLink="/laboratories"
     [attr.aria-current]="view() !== 'directory' ? 'page' : null"
-    >{{ i18n.t('Laboratory orders') }}</a
+    ><ui-icon art="accent" name="laboratory" />{{ i18n.t('Laboratory orders') }}</a
   >
   <a
     class="tab-button"
     routerLink="/laboratories"
     [queryParams]="{ view: 'directory' }"
     [attr.aria-current]="view() === 'directory' ? 'page' : null"
-    >{{ i18n.t('Laboratory directory') }}</a
+    ><ui-icon art="accent" name="staff" />{{ i18n.t('Laboratory directory') }}</a
   >
 </nav>
 @if (view() === 'directory') {
@@ -100,7 +102,9 @@
         [attr.aria-pressed]="filter() === metric.key"
         (click)="setFilter(filter() === metric.key ? '' : metric.key)"
       >
-        <span class="metric-label"><ui-icon [name]="metric.icon" />{{ i18n.t(metric.label) }}</span>
+        <span class="metric-label"
+          ><ui-icon art="accent" [name]="metric.icon" />{{ i18n.t(metric.label) }}</span
+        >
         <span class="metric-value">{{ i18n.number(metric.count) }}</span>
       </button>
     }

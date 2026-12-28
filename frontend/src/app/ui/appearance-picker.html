@@ -1,27 +1,158 @@
-<ui-dialog [heading]="i18n.t('Appearance')" (dismissed)="dismissed.emit()">
-  <p class="dialog-intro">{{ i18n.t('Choose a look for your workspace on this browser.') }}</p>
-  <fieldset class="theme-options" [attr.aria-label]="i18n.t('Workspace appearance')">
-    @for (option of options; track option.id) {
-      <label [attr.data-option]="option.id">
-        <input
-          type="radio"
-          name="appearance"
-          [value]="option.id"
-          [checked]="appearance.current() === option.id"
-          (change)="appearance.choose(option.id)"
-        />
-        <span class="miniature" aria-hidden="true"
-          ><i></i><span><b></b><b></b><b></b></span
-        ></span>
-        <span class="option-name"
-          >{{ i18n.t(option.label)
-          }}<span class="choice-mark" aria-hidden="true"><ui-icon name="check" /></span
-        ></span>
-      </label>
-    }
+<ui-dialog [heading]="i18n.t('Appearance')" [wide]="true" (dismissed)="dismissed.emit()">
+  @let settings = appearance.settings();
+  <p class="dialog-intro">{{ i18n.t('Changes are saved for your profile on this device.') }}</p>
+  <div class="display-bar">
+    <div class="seg modes" role="group" [attr.aria-label]="i18n.t('Display mode')">
+      @for (mode of modes; track mode.id) {
+        <button
+          type="button"
+          [attr.data-choice]="mode.id"
+          [attr.aria-pressed]="appearance.mode() === mode.id"
+          (click)="appearance.selectMode(mode.id)"
+        >
+          <ui-icon [name]="mode.icon" />{{ i18n.t(mode.label) }}
+        </button>
+      }
+    </div>
+    <ui-glass-switch />
+  </div>
+  <fieldset class="palette">
+    <legend>{{ i18n.t('Theme colors') }}</legend>
+    <div class="choices">
+      @for (option of options; track option.id) {
+        @let chart = settings.dark ? option.nightChart : option.chart;
+        <label [attr.data-option]="option.id">
+          <input
+            type="radio"
+            name="appearance"
+            [value]="option.id"
+            [checked]="settings.theme === option.id"
+            (change)="appearance.choose(option.id)"
+          />
+          <span
+            class="miniature"
+            aria-hidden="true"
+            [attr.data-sidebar]="settings.sidebar ?? option.sidebar"
+            [attr.data-pattern]="settings.pattern"
+            [style.--theme-accent]="option.accent"
+            [style.--theme-dark]="option.dark"
+            [style.--theme-light]="option.light"
+            [style.--night-1]="option.nightChart[0]"
+            [style.--first]="chart[0]"
+          >
+            <i></i>
+            <span class="sheet">
+              <span class="preview-bars">
+                @for (height of [50, 73, 32, 54, 68, 95]; track $index) {
+                  <b
+                    [style.background]="chart[$index % 2 === 0 ? 1 : 0]"
+                    [style.height.%]="height"
+                  ></b>
+                }
+              </span>
+              <span
+                class="preview-ring"
+                [style.--second]="chart[1]"
+                [style.--third]="chart[3]"
+              ></span>
+            </span>
+            @if (settings.theme === option.id) {
+              <ui-icon name="check" />
+            }
+          </span>
+          <span>{{ i18n.t(option.label) }}</span>
+        </label>
+      }
+    </div>
   </fieldset>
-  <div class="dialog-actions">
-    <button type="button" class="btn primary" (click)="dismissed.emit()">
+  <fieldset>
+    <legend>{{ i18n.t('Sidebar style') }}</legend>
+    <div class="choices">
+      @for (style of sidebarStyles; track style.id) {
+        <label>
+          <input
+            type="radio"
+            name="sidebar"
+            [value]="style.id"
+            [checked]="appearance.sidebar() === style.id"
+            (change)="appearance.update({ sidebar: style.id })"
+          />
+          <i
+            class="sample"
+            [attr.data-sidebar]="style.id"
+            data-pattern="plain"
+            aria-hidden="true"
+          ></i>
+          {{ i18n.t(style.label) }}
+        </label>
+      }
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>{{ i18n.t('Sidebar pattern') }}</legend>
+    <div class="choices textures">
+      @for (pattern of patterns; track pattern.id) {
+        <label>
+          <input
+            type="radio"
+            name="pattern"
+            [value]="pattern.id"
+            [checked]="settings.pattern === pattern.id"
+            (change)="appearance.update({ pattern: pattern.id })"
+          />
+          <i class="sample" [attr.data-pattern]="pattern.id" aria-hidden="true"></i>
+          {{ i18n.t(pattern.label) }}
+        </label>
+      }
+    </div>
+  </fieldset>
+  <div class="sidebar-details">
+    <fieldset>
+      <legend>{{ i18n.t('Sidebar icons') }}</legend>
+      <div class="choices">
+        @for (style of sidebarIcons; track style.id) {
+          <label>
+            <input
+              type="radio"
+              name="icons"
+              [value]="style.id"
+              [checked]="settings.icons === style.id"
+              (change)="appearance.update({ icons: style.id })"
+            />
+            <span class="icon-sample" [attr.data-icons]="style.id" aria-hidden="true">
+              <ui-icon art="duotone" name="calendar" />
+              <ui-icon art="duotone" name="users" />
+              <ui-icon art="duotone" name="plan" />
+            </span>
+            {{ i18n.t(style.label) }}
+          </label>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>{{ i18n.t('Spacing') }}</legend>
+      <div class="choices">
+        @for (density of densities; track density.id) {
+          <label>
+            <input
+              type="radio"
+              name="density"
+              [value]="density.id"
+              [checked]="settings.density === density.id"
+              (change)="appearance.update({ density: density.id })"
+            />
+            <i class="lines" [class.compact]="density.id === 'compact'" aria-hidden="true"></i>
+            {{ i18n.t(density.label) }}
+          </label>
+        }
+      </div>
+    </fieldset>
+  </div>
+  <div class="form-actions">
+    <button class="row-link" type="button" (click)="appearance.reset()">
+      {{ i18n.t('Restore default appearance') }}
+    </button>
+    <button class="btn primary" type="button" (click)="dismissed.emit()">
       {{ i18n.t('Done') }}
     </button>
   </div>

@@ -6,7 +6,7 @@ import type { ClinicData } from './models';
 import { createDemo } from './seed';
 import { linkPreviousSessions } from './plan-sessions';
 
-const storageKey = 'dental-clinic-os.v2';
+const original = { key: 'dental-clinic-os.v2', create: createDemo };
 interface Snapshot {
   version?: number;
   anchor: string;
@@ -56,16 +56,17 @@ export class DemoWorkspace {
   constructor(
     private readonly notice: WritableSignal<string>,
     private readonly onChange: (data: ClinicData) => void,
+    private readonly source = original,
   ) {
     this.snapshot = this.initialSnapshot();
-    this.base = createDemo(this.snapshot.anchor);
+    this.base = this.source.create(this.snapshot.anchor);
     this.onChange({ ...this.base, ...this.snapshot.changes });
     window.addEventListener('storage', this.reload);
   }
   private readonly reload = (event: StorageEvent) => {
-    if (event.key !== storageKey && event.key !== null) return;
+    if (event.key !== this.source.key && event.key !== null) return;
     this.snapshot = this.initialSnapshot();
-    this.base = createDemo(this.snapshot.anchor);
+    this.base = this.source.create(this.snapshot.anchor);
     this.onChange({ ...this.base, ...this.snapshot.changes });
   };
   destroy(): void {
@@ -73,7 +74,7 @@ export class DemoWorkspace {
   }
   private initialSnapshot(): Snapshot {
     try {
-      this.lastStored = localStorage.getItem(storageKey);
+      this.lastStored = localStorage.getItem(this.source.key);
       return readSnapshot(this.lastStored);
     } catch {
       this.notice.set(
@@ -85,7 +86,7 @@ export class DemoWorkspace {
   // Persist only changed collections. Financial records that change together share one localStorage write.
   async mutate(update: (current: ClinicData) => ClinicData): Promise<void> {
     if (navigator.locks) {
-      await navigator.locks.request(storageKey, () => this.commit(update));
+      await navigator.locks.request(this.source.key, () => this.commit(update));
     } else {
       this.commit(update);
     }
@@ -94,13 +95,13 @@ export class DemoWorkspace {
     let latest = this.snapshot;
     if (!this.notice()) {
       try {
-        const raw = localStorage.getItem(storageKey);
+        const raw = localStorage.getItem(this.source.key);
         if (raw !== this.lastStored) latest = readSnapshot(raw);
       } catch {
         throw new Error('The workspace could not be read. Please reload before saving.');
       }
     }
-    if (latest.anchor !== this.snapshot.anchor) this.base = createDemo(latest.anchor);
+    if (latest.anchor !== this.snapshot.anchor) this.base = this.source.create(latest.anchor);
     const current = { ...this.base, ...latest.changes };
     const next = update(current);
     const changes: Partial<ClinicData> = { ...latest.changes };
@@ -110,7 +111,7 @@ export class DemoWorkspace {
     const snapshot = { version: 6, anchor: latest.anchor, changes };
     try {
       const serialized = JSON.stringify(snapshot);
-      localStorage.setItem(storageKey, serialized);
+      localStorage.setItem(this.source.key, serialized);
       this.lastStored = serialized;
     } catch {
       this.notice.set(

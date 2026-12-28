@@ -5,11 +5,13 @@ import { RouterLink } from '@angular/router';
 import { financialSummary } from '../../core/accounts';
 import { Icon } from '../../ui/icon';
 import { RevenueChart } from '../overview/revenue-chart';
+import { PlotCard } from '../../ui/charts/plot-card';
+import { ring } from '../../ui/charts/plot';
 import { receiptsByDay } from '../overview/revenue-series';
 import { AccountNav, AccountView } from './account-ui';
 @Component({
   selector: 'app-finance-overview',
-  imports: [QueryStatus, AccountNav, RouterLink, Icon, RevenueChart],
+  imports: [QueryStatus, AccountNav, RouterLink, Icon, RevenueChart, PlotCard],
   templateUrl: './finance-overview.html',
 })
 export class FinanceOverview extends AccountView {
@@ -17,6 +19,17 @@ export class FinanceOverview extends AccountView {
   readonly summary = computed(() =>
     this.remote ? this.remote.value()!.summary : financialSummary(this.store.data()),
   );
+  readonly costMix = computed(() => {
+    const s = this.summary();
+    const values = [s.operating, s.consumed, s.earned, s.lab.cost];
+    return ring(
+      this.i18n.t('Operating costs by source'),
+      'JOD',
+      ['Operating expenses', 'Inventory consumption', 'Doctor earnings', 'Laboratory expenses'].map(
+        (name, n) => ({ text: this.i18n.label(name), values: [values[n] / 1000] }),
+      ),
+    );
+  });
   readonly collections = computed(() =>
     this.remote
       ? new Map(Object.entries(this.remote.value()!.receipts))

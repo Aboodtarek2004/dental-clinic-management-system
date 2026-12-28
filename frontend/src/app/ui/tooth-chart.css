@@ -1,6 +1,6 @@
 .odontogram {
-  background: #f8faff;
-  border: 1px solid #d8e3f1;
+  background: var(--canvas);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 13px 10px;
   overflow-x: auto;
@@ -10,7 +10,7 @@
   inset-inline-start: 50%;
   transform: translateX(-50%);
   letter-spacing: 1px;
-  color: #4e6a88;
+  color: var(--muted);
 }
 .orientation {
   position: relative;
@@ -64,7 +64,7 @@
   height: clamp(43px, 5.5vw, 75px);
 }
 .arch b {
-  color: #2d435b;
+  color: var(--ink);
   font-size: 0.86rem;
 }
 .arch svg.mirrored {
@@ -78,11 +78,11 @@
   padding-inline: 5px;
 }
 .arch button:hover {
-  background: #e9f2ff;
+  background: var(--blue-wash);
 }
 .arch button.selected {
   border-color: var(--blue);
-  background: #dcecff;
+  background: var(--blue-soft);
 }
 .arch button.selected b {
   color: var(--blue);

@@ -15,8 +15,12 @@ import { Icon } from '../../ui/icon';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { VisitTime } from '../../ui/visit-time';
 import { VisitControl } from '../../ui/visit-control';
+import { ReminderButton } from '../../ui/appointment-reminder';
 import { Badge } from '../../ui/badge';
 import { RevenueChart } from './revenue-chart';
+import { PlotCard } from '../../ui/charts/plot-card';
+import { Plot, series } from '../../ui/charts/plot';
+import { appointmentMix } from '../operations/report-activity';
 import { receiptsByDay } from './revenue-series';
 import { SummaryCards, SummaryCard } from './summary-cards';
 
@@ -28,9 +32,11 @@ import { SummaryCards, SummaryCard } from './summary-cards';
     Icon,
     Badge,
     VisitControl,
+    ReminderButton,
     AllergyAlert,
     VisitTime,
     RevenueChart,
+    PlotCard,
     SummaryCards,
   ],
   templateUrl: './overview.html',
@@ -53,6 +59,26 @@ export class Overview {
           .filter((v) => v.date === this.date())
           .sort((a, b) => a.start.localeCompare(b.start)),
   );
+  readonly statusPlot = computed(() => appointmentMix(this.day(), this.i18n));
+  readonly roomPlot = computed<Plot>(() => {
+    const rooms = new Map<string, number>();
+    for (const v of this.day()) {
+      if (v.status === AppointmentStatus.Cancelled || v.status === AppointmentStatus.NoShow)
+        continue;
+      rooms.set(v.roomId, (rooms.get(v.roomId) ?? 0) + v.minutes);
+    }
+    const title = this.i18n.t('Booked time by room');
+    return {
+      kind: 'rank',
+      unit: 'min',
+      title,
+      note: this.i18n.t('Excludes cancellations and no-shows'),
+      series: series(title),
+      points: [...rooms]
+        .sort((a, b) => b[1] - a[1])
+        .map(([room, minutes]) => ({ text: this.store.roomName(room), values: [minutes] })),
+    };
+  });
   readonly visibleVisits = computed(() =>
     [...this.day()].sort((a, b) => Number(isRunning(b)) - Number(isRunning(a))).slice(0, 5),
   );

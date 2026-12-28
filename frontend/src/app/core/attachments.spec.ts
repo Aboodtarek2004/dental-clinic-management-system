@@ -50,6 +50,12 @@ function stubFileStore(records: Map<string, PatientFile & { file: File }>) {
 }
 
 describe('Local patient attachments', () => {
+  beforeEach(() => {
+    // The ownership checks below require a profile with access to both patients.
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
   it('preserves file content when linking and detaching, and rejects stale or foreign edits', async () => {
     const patientId = 'P-1042';
     const file = new File(['demo'], 'scan.txt');
@@ -87,8 +93,11 @@ describe('Local patient attachments', () => {
         null,
       ]);
       expect(await files.listPatientFiles('P-1043')).toEqual([]);
+      store.switchProfile('dina');
+      await expect(files.readPatientFile(general)).rejects.toThrow(/unavailable/);
     } finally {
       restore();
+      sessionStorage.clear();
     }
   });
 });

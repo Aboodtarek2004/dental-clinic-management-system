@@ -1,0 +1,120 @@
+<ui-dialog
+  [heading]="i18n.t(original() ? 'Edit expense' : 'Add expense')"
+  (dismissed)="!busy() && dismissed.emit()"
+>
+  @let paid = payments().paid;
+  @let first = payments().firstPayment;
+  @let amount = toFils(form.controls.amount.value);
+  <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
+    <fieldset class="posting-fields" [disabled]="reviewing()">
+      <div class="form-grid">
+        <label
+          >{{ i18n.label('Category') }}
+          <select formControlName="category">
+            @for (c of categories; track c) {
+              <option [value]="c">{{ i18n.label(c) }}</option>
+            }
+          </select>
+        </label>
+        <label
+          >{{ i18n.label('Amount (JOD)') }}
+          <input
+            type="number"
+            [min]="paid / 1000 || 0.001"
+            step=".001"
+            required
+            formControlName="amount"
+          />
+          @if (amount < paid) {
+            <span class="message error" role="alert">{{
+              i18n.t('The expense cannot be lower than the total paid.')
+            }}</span>
+          }
+        </label>
+        <label
+          >{{ i18n.label('Expense date') }}
+          <input type="date" required [max]="first || store.today()" formControlName="date" />
+          @if (first) {
+            <small>{{ i18n.t('First payment on {date}', { date: i18n.date(first) }) }}</small>
+            @if (form.controls.date.value > first) {
+              <span class="message error" role="alert">{{
+                i18n.t('The expense date cannot be after the first payment.')
+              }}</span>
+            }
+          }
+        </label>
+        <label
+          >{{ i18n.label('Due date') }}
+          <input type="date" required [min]="form.controls.date.value" formControlName="due" />
+        </label>
+      </div>
+      <label
+        >{{ i18n.label('Description') }}
+        <textarea required maxlength="300" dir="auto" formControlName="description"></textarea>
+      </label>
+      @if (!original()) {
+        <label class="inline">
+          <input type="checkbox" formControlName="payInFull" />
+          {{ i18n.t('Record full payment') }}
+        </label>
+        @if (form.controls.payInFull.value) {
+          <div class="form-grid">
+            <label>
+              {{ i18n.t('Settlement date') }}
+              <input
+                type="date"
+                required
+                formControlName="paymentDate"
+                [min]="form.controls.date.value"
+                [max]="store.today()"
+              />
+            </label>
+            <label>
+              {{ i18n.t('Payment method') }}
+              <select formControlName="method" required>
+                @for (m of methods; track m) {
+                  <option [value]="m">{{ i18n.label(m) }}</option>
+                }
+              </select>
+            </label>
+          </div>
+          @let paymentDay = form.controls.paymentDate.value;
+          @if (!paymentDay || paymentDay < form.controls.date.value || paymentDay > store.today()) {
+            <span class="message error" role="alert">{{
+              i18n.t('Choose a payment date between the expense date and today.')
+            }}</span>
+          }
+        }
+      }
+    </fieldset>
+    @if (original(); as e) {
+      <dl class="correction" aria-live="polite">
+        <div>
+          <dt>{{ i18n.t('Original amount') }}</dt>
+          <dd>{{ money(e.amount) }}</dd>
+        </div>
+        <div>
+          <dt>{{ i18n.t('Total paid') }}</dt>
+          <dd>{{ money(paid) }}</dd>
+          @if (payments().lastPayment) {
+            <small
+              >{{ i18n.t(paid === amount ? 'Settlement date' : 'Last payment') }} ·
+              {{ i18n.date(payments().lastPayment) }}</small
+            >
+          }
+        </div>
+        <div>
+          <dt>{{ i18n.t('Balance after edit') }}</dt>
+          <dd class="remaining">{{ amount >= paid && amount > 0 ? money(amount - paid) : '—' }}</dd>
+        </div>
+      </dl>
+    }
+    <posting-actions
+      [busy]="busy()"
+      [reviewing]="reviewing()"
+      [error]="error()"
+      [confirm]="original() ? 'Save changes' : 'Save expense'"
+      (back)="reviewing() ? reviewing.set(false) : dismissed.emit()"
+    />
+  </form>
+</ui-dialog>

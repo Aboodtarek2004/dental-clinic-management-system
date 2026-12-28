@@ -16,9 +16,18 @@
           >
         </div>
         @if (!archived()) {
-          <ui-visit-control [visit]="item" [disabled]="form.dirty" (done)="saved.emit(item.date)" />
+          <div class="inline">
+            <ui-visit-control
+              [visit]="item"
+              [disabled]="form.dirty"
+              (done)="saved.emit(item.date)"
+            />
+            <ui-reminder-button [visit]="item" [disabled]="form.dirty" [fullLabel]="true" />
+          </div>
         }
-        @if (form.dirty && canBegin(item, store.today())) {
+        @if (form.dirty && canRemind(item, store.now())) {
+          <small>{{ i18n.t('Save changes before sending a reminder.') }}</small>
+        } @else if (form.dirty && canBegin(item, store.today())) {
           <small>{{ i18n.t('Save changes before starting the session.') }}</small>
         }
         @if (item.actualStart) {

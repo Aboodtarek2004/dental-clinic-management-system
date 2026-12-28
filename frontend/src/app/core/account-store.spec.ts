@@ -36,6 +36,45 @@ describe('inventory and finance postings', () => {
     reference: 'voucher',
     notes: '',
   });
+  it('keeps a voided receipt for review but excludes it from expenses, cash flow and closing dates', async () => {
+    const e = store.data().expenses[0],
+      target = { kind: 'expense' as const, expenseId: e.id };
+    const base = financialSummary(store.data());
+    await accounts.pay(target, { ...pay('deposit', 30000), date: shiftDay(day, -1) });
+    const deposit = store.data().expensePayments[0];
+    await accounts.pay(target, pay('wrong', 120000));
+    await expect(accounts.voidExpensePayment(deposit, 120000)).rejects.toThrow(
+      'balance has changed',
+    );
+    const p = store.data().expensePayments[0];
+    await accounts.voidExpensePayment(p, 0, ' Duplicate ');
+    expect(store.data().expensePayments[0].voided).toEqual({ date: day, reason: 'Duplicate' });
+    expect(expenseAccount(store.data(), e)).toMatchObject({
+      paid: 30000,
+      balance: 120000,
+      status: 'Partially paid',
+    });
+    expect(financialSummary(store.data()).outflows).toBe(base.outflows + 30000);
+    const row = accountReport(
+      'expenses',
+      store.data(),
+      e.date,
+      day,
+      (x) => x,
+      (x) => x,
+    ).rows[0];
+    expect(row.slice(-4)).toEqual(['—', 150, 30, 120]);
+    await expect(accounts.voidExpensePayment(p, 120000)).rejects.toThrow();
+    await accounts.voidExpensePayment(deposit, 120000);
+    expect(expenseAccount(store.data(), e).status).toBe('Unpaid');
+    expect(financialSummary(store.data())).toEqual(base);
+    await accounts.pay(target, pay('correction', 150000));
+    expect(expenseAccount(store.data(), e).status).toBe('Paid');
+    store.switchProfile('lina');
+    await expect(accounts.voidExpensePayment(store.data().expensePayments[0], 0)).rejects.toThrow(
+      'unavailable',
+    );
+  });
   function post(planId: string, changes: ProcedureChange[], reason = '') {
     return store.mutate((s) => {
       const plan = s.plans.find((p) => p.id === planId)!;
@@ -155,6 +194,94 @@ describe('inventory and finance postings', () => {
     expect(expenseAccount(store.data(), expense).status).toBe('Paid');
     expect(financialSummary(store.data()).outflows).toBe(before.outflows + 150000);
     expect(financialSummary(store.data()).result).toBe(before.result - 150000);
+  });
+  it('corrects an expense in place without changing payments, cash flow or another editor’s work', async () => {
+    const original = store.data().expenses[0];
+    const target = { kind: 'expense' as const, expenseId: original.id };
+    const yesterday = shiftDay(day, -1);
+    await accounts.pay(target, { ...pay('EP1', 30000), date: yesterday });
+    await accounts.pay(target, pay('EP2', 20000));
+    const payments = store.data().expensePayments;
+    const before = financialSummary(store.data());
+    const corrected = {
+      ...original,
+      amount: 50000,
+      description: 'Corrected bill',
+      date: yesterday,
+      due: day,
+    };
+    await expect(accounts.expense({ ...corrected, amount: 49999 }, original)).rejects.toThrow(
+      'total paid',
+    );
+    await expect(accounts.expense({ ...corrected, date: day }, original)).rejects.toThrow(
+      'first payment',
+    );
+    await expect(
+      accounts.expense({ ...corrected, due: shiftDay(day, -2) }, original),
+    ).rejects.toThrow('due date');
+    await expect(accounts.expense({ ...corrected, id: 'unknown' }, original)).rejects.toThrow(
+      'Reopen',
+    );
+    expect(store.data().expenses[0]).toEqual(original);
+    store.switchProfile('rana');
+    await accounts.expense(corrected, original);
+    expect(store.data().expenses).toEqual([corrected]);
+    expect(expenseAccount(store.data(), corrected).status).toBe('Paid');
+    expect(financialSummary(store.data())).toMatchObject({
+      operating: before.operating - 100000,
+      outflows: before.outflows,
+      result: before.result + 100000,
+    });
+    await expect(accounts.expense(original, original)).rejects.toThrow('Reopen');
+    await accounts.expense({ ...corrected, amount: 70001 }, corrected);
+    expect(expenseAccount(store.data(), store.data().expenses[0])).toMatchObject({
+      status: 'Partially paid',
+      paid: 50000,
+      balance: 20001,
+    });
+    expect(store.data().expensePayments).toEqual(payments);
+    store.switchProfile('dina');
+    await expect(accounts.expense(original, store.data().expenses[0])).rejects.toThrow(
+      'unavailable',
+    );
+  });
+  it('records an already settled expense and its receipt once and rejects invalid dates atomically', async () => {
+    const original = store.data().expenses[0];
+    const row = { ...original, id: 'new-expense', amount: 12550 };
+    const p = pay('p-first', row.amount);
+    const before = financialSummary(store.data());
+    for (const invalid of [
+      { ...p, date: shiftDay(row.date, -1) },
+      { ...p, date: shiftDay(day, 1) },
+      { ...p, amount: 1 },
+    ]) {
+      await expect(accounts.expense(row, undefined, invalid)).rejects.toThrow();
+    }
+    expect(store.data().expenses).toEqual([original]);
+    expect(store.data().expensePayments).toEqual([]);
+    await accounts.expense(row, undefined, p);
+    await accounts.expense(row, undefined, p);
+    expect(store.data().expensePayments).toEqual([{ ...p, expenseId: row.id }]);
+    expect(financialSummary(store.data())).toMatchObject({
+      operating: before.operating + row.amount,
+      outflows: before.outflows + row.amount,
+      unpaidExpenses: before.unpaidExpenses,
+    });
+    const report = (end: string) =>
+      accountReport(
+        'expenses',
+        store.data(),
+        row.date,
+        end,
+        (x) => x,
+        (x) => x,
+      );
+    const index = report(day).columns.indexOf('Settlement date');
+    expect(report(shiftDay(day, -1)).rows[0][index]).toBe('—');
+    expect(report(day).rows[0][index]).toBe(day);
+    await expect(accounts.expense({ ...row, id: 'another' }, undefined, p)).rejects.toThrow();
+    await expect(accounts.expense(row, row, pay('p-second', row.amount))).rejects.toThrow();
+    expect(store.data().expensePayments).toHaveLength(1);
   });
   it('posts earnings on completed treatment, freezes rates and appends adjustments after payment', async () => {
     const plan = 'PL-0103',

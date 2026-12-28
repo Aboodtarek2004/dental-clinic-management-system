@@ -1,3 +1,5 @@
+import { populateExampleFiles } from './sample-files';
+import { sampleMode, fileDatabase } from './demo-mode';
 import { PatientsApi } from '../features/patients/patients.api';
 import { LaboratoriesApi } from '../features/laboratories/laboratories.api';
 import { inject, Injectable } from '@angular/core';
@@ -10,10 +12,11 @@ let database: Promise<IDBDatabase> | undefined;
 function openFiles(): Promise<IDBDatabase> {
   if (database) return database;
   database = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('dental-clinic-files-v2', 1);
+    const request = indexedDB.open(fileDatabase, 1);
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore('files', { keyPath: 'id' });
       store.createIndex('patientId', 'patientId');
+      if (sampleMode) populateExampleFiles(store, dateKey());
     };
     request.onsuccess = () => {
       const db = request.result;

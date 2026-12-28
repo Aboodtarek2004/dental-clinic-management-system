@@ -1,3 +1,6 @@
+import { DemoPicker } from './demo-picker';
+import { AppearanceService } from '../core/appearance';
+import { GlassSwitch } from './glass-switch';
 import { isRunning } from '../core/visit-timing';
 import { AppointmentStatus } from '../core/models';
 import { QueryStatus } from './query-status';
@@ -15,11 +18,21 @@ import { WorkspaceSearch } from './workspace-search';
 
 @Component({
   selector: 'ui-workspace-header',
-  imports: [QueryStatus, Dialog, Icon, LanguageSwitch, RouterLink, WorkspaceSearch],
+  imports: [
+    DemoPicker,
+    GlassSwitch,
+    QueryStatus,
+    Dialog,
+    Icon,
+    LanguageSwitch,
+    RouterLink,
+    WorkspaceSearch,
+  ],
   templateUrl: './workspace-header.html',
   styleUrl: './workspace-header.css',
 })
 export class WorkspaceHeader {
+  readonly appearance = inject(AppearanceService);
   readonly i18n = inject(LanguageService);
   readonly store = inject(ClinicStore);
   readonly title = input.required<string>();

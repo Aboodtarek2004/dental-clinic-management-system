@@ -45,8 +45,98 @@ describe('V2 patient, booking and laboratory screens', () => {
     app = await RouterTestingHarness.create();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';
+  });
+  it('prepares an editable Arabic WhatsApp reminder and opens only the reviewed message', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    store.switchProfile('dina');
+    const v = store.visits().find((row) => row.id === 'A-3-7')!;
+    const patient = store.patient(v.patientId)!;
+    await go('/appointments?visit=' + v.id);
+    const editor = page().querySelector('appointment-editor')!;
+    await click('إرسال تذكير عبر واتساب', editor);
+    const preview = editor.querySelector('appointment-reminder')!;
+    const phone = preview.querySelector<HTMLInputElement>('input[type="tel"]')!;
+    const message = preview.querySelector('textarea')!;
+    expect(phone.value).toBe(patient.phone.replace(/\s/g, ''));
+    expect(message.value).toContain(i18n.date(v.date, 'long'));
+    expect(message.value).toContain('01:00 PM');
+    expect(message.value).not.toMatch(/[٠-٩۰-۹]|13:00|:\d\d:/);
+    expect(message.value).not.toContain(patient.name);
+    expect(message.value).not.toContain(v.patientId);
+    field(phone, '07');
+    expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
+    field(phone, '٠٧٩ ١٢٣-٤٥٦٧');
+    field(message, '  ');
+    expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
+    const edited = 'تأكيد الموعد؟\nA & B + 50% #1';
+    field(message, edited);
+    expect(open).not.toHaveBeenCalled();
+    await click('فتح واتساب', preview);
+    expect(open).toHaveBeenCalledExactlyOnceWith(
+      'https://wa.me/962791234567?text=' + encodeURIComponent(edited),
+      '_blank',
+      'noopener,noreferrer',
+    );
+    expect(store.patient(v.patientId)).toEqual(patient);
+    expect(store.visits().find((a) => a.id === v.id)).toEqual(v);
+    expect(editor.querySelector('appointment-reminder')).toBeNull();
+    field(editor.querySelector<HTMLTextAreaElement>('[formControlName="notes"]')!, 'notes');
+    expect(editor.querySelector<HTMLButtonElement>('.remind')!.disabled).toBe(true);
+  });
+  it('prevents sending a stale reminder and separates it from the new booking workflow', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const v = store.visits().find((row) => row.id === 'A-3-2')!;
+    await go('/appointments?date=' + v.date);
+    await click('Agenda');
+    const row = [...page().querySelectorAll('visit-list article')].find((a) =>
+      a.textContent.includes(store.patientName(v.patientId)),
+    )!;
+    await click('WhatsApp', row);
+    expect(
+      row.querySelector<HTMLTextAreaElement>('appointment-reminder textarea')?.value,
+    ).toContain('11:00 AM');
+    await store.mutate((s) => ({
+      ...s,
+      appointments: s.appointments.map((a) =>
+        a.id === v.id ? { ...a, status: AppointmentStatus.Cancelled } : a,
+      ),
+    }));
+    await settle();
+    expect(row.querySelector('appointment-reminder [role="alert"]')?.textContent).toContain(
+      'Reopen the appointment',
+    );
+    expect(row.querySelector('.send')).toBeNull();
+    expect(row.querySelector('.remind')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    await go('/appointments?new=1');
+    expect(page().querySelector('appointment-editor .remind')).toBeNull();
+  });
+  it('can enter a one-time number from the patient file and stops if the contact changes', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const v = store.visits().find((row) => row.id === 'A-3-0')!;
+    const setPhone = (phone: string) =>
+      store.mutate((s) => ({
+        ...s,
+        patients: s.patients.map((p) => (p.id === v.patientId ? { ...p, phone } : p)),
+      }));
+    await setPhone('');
+    await go('/patients/' + v.patientId + '?section=appointments');
+    await click('WhatsApp');
+    const preview = page().querySelector('appointment-reminder')!;
+    expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
+    field(preview.querySelector<HTMLInputElement>('input[type="tel"]')!, '+962700000000');
+    expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(false);
+    expect(store.patient(v.patientId)!.phone).toBe('');
+    await setPhone('0790000001');
+    await settle();
+    expect(preview.querySelector('.send')).toBeNull();
+    expect(preview.querySelector('[role="alert"]')).toBeTruthy();
+    expect(open).not.toHaveBeenCalled();
   });
   it('registers a patient without a dentist and saves a material allergy using numeric selections', async () => {
     await go('/patients?new=1');

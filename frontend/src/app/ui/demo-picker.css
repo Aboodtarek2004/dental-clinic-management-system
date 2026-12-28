@@ -1,0 +1,86 @@
+:host {
+  display: inline-flex;
+  flex: none;
+}
+.picker,
+.samples a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.picker {
+  --mark-size: 19px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 10px;
+  min-height: 39px;
+  font-size: 0.83rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.picker.active {
+  background: var(--blue-wash);
+  color: var(--blue);
+  border-color: var(--blue-soft);
+}
+.picker:hover {
+  border-color: var(--blue);
+}
+.picker ui-icon:last-child {
+  width: 14px;
+}
+.samples {
+  margin: 10px 0;
+}
+.samples a {
+  font-size: 0.94rem;
+  min-height: 51px;
+  gap: 10px;
+  padding: 8px;
+  border-bottom: 1px solid var(--soft-line);
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+.samples a[href]:hover {
+  background: var(--blue-wash);
+  border-radius: 10px;
+  color: var(--blue);
+}
+.samples bdi {
+  margin-inline-start: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: 0.83rem;
+}
+.samples a > ui-icon:last-child {
+  color: var(--blue);
+}
+@media (max-width: 1250px) {
+  .picker {
+    padding: 6px;
+    min-height: 35px;
+    --mark-size: 21px;
+  }
+  .picker span,
+  .picker ui-icon:last-child {
+    display: none;
+  }
+  .picker.active {
+    border-color: var(--blue);
+  }
+}
+@media (max-width: 440px) {
+  .samples a {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .samples span {
+    flex: 1;
+  }
+  .samples bdi {
+    font-size: 0.72rem;
+  }
+}

@@ -96,6 +96,7 @@
         <ui-visit-time [visit]="v" />
         @if (!past()) {
           <ui-visit-control [visit]="v" />
+          <ui-reminder-button [visit]="v" />
         }
       </div>
       <button

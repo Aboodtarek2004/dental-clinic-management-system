@@ -1,6 +1,5 @@
 <header class="page-heading">
   <div>
-    <p class="eyebrow">{{ i18n.label('Finance') }}</p>
     <h1>{{ i18n.label('Finance overview') }}</h1>
   </div>
   <span class="muted"
@@ -17,7 +16,8 @@
         class="metric account-metric"
         [routerLink]="m.path"
         [queryParams]="m.report ? { report: m.report } : {}"
-        ><span class="metric-label"><ui-icon [name]="m.icon" />{{ i18n.label(m.label) }}</span>
+        ><span class="emblem"><ui-icon [name]="m.icon" /></span
+        ><span class="metric-label">{{ i18n.label(m.label) }}</span>
         <div class="metric-value">
           {{ i18n.money(m.amount) }} <small>{{ i18n.t('JOD') }}</small>
         </div></a
@@ -53,9 +53,10 @@
           </div>
         </div>
       </section>
-      <app-revenue-chart class="panel pad" [date]="store.today()" [receipts]="collections()" />
+      <plot-card [plot]="costMix()" />
     </div>
     <div class="stack">
+      <app-revenue-chart [date]="store.today()" [receipts]="collections()" />
       <section class="panel">
         <div class="panel-head">
           <h2>{{ i18n.label('Outstanding balances') }}</h2>

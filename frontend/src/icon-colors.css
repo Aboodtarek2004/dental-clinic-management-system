@@ -1,0 +1,120 @@
+/* The sidebar and the appearance preview share the same outline artwork. */
+ui-icon[data-art='duotone'] {
+  color: var(--blue);
+  width: var(--mark-size, 23px);
+  height: var(--mark-size, 23px);
+}
+ui-icon[data-art='duotone'] svg {
+  fill: none;
+  fill-opacity: 0.16;
+  stroke: var(--mark-outline, currentColor);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+ui-icon[data-art='accent'] {
+  width: 1.17em;
+  height: 1.17em;
+  color: color-mix(in srgb, var(--blue) 78%, currentColor);
+}
+ui-icon[data-mark='alert'] {
+  color: var(--negative);
+}
+/* In light mode a solid or gradient sidebar still needs light strokes.
+   The selected row has its own pale background. */
+:root[data-mode='light']:not([data-sidebar='light'])
+  nav[data-icons]
+  :is(button, a:not(.active))
+  > ui-icon[data-art] {
+  color-scheme: dark;
+  --mark-accent: color-mix(in srgb, var(--night-1) 75%, white);
+}
+[data-icons='theme'] ui-icon[data-art] {
+  color: var(--mark-accent, var(--blue));
+  --mark-outline: color-mix(in srgb, var(--rail-text) 78%, currentColor);
+}
+[data-icons='colorful'] {
+  [data-mark='home'] {
+    --section-color: light-dark(#3165dc, #94b8ff);
+  }
+  [data-mark='calendar'] {
+    --section-color: light-dark(#df3c60, #ff93ab);
+  }
+  [data-mark='users'] {
+    --section-color: light-dark(#008b7e, #54dfc9);
+  }
+  [data-mark='tooth'] {
+    --section-color: light-dark(#0386c5, #69d4ff);
+  }
+  [data-mark='plan'] {
+    --section-color: light-dark(#8045d9, #c9a4ff);
+  }
+  [data-mark='laboratory'] {
+    --section-color: light-dark(#bd399a, #ff9ede);
+  }
+  [data-mark='card'],
+  [data-mark='receipt'] {
+    --section-color: light-dark(#166fc8, #76c3ff);
+  }
+  [data-mark='shield'] {
+    --section-color: light-dark(#11864f, #6bdd9d);
+  }
+  [data-mark='box'] {
+    --section-color: light-dark(#ce6118, #ffae70);
+  }
+  [data-mark='coins'],
+  [data-mark='wallet'] {
+    --section-color: light-dark(#00826c, #59dbb6);
+  }
+  [data-mark='chart'] {
+    --section-color: light-dark(#624cda, #b4a3ff);
+  }
+  [data-mark='staff'] {
+    --section-color: light-dark(#b14f23, #ffb47e);
+  }
+  ui-icon[data-art] {
+    color: var(--section-color, var(--mark-accent, var(--blue)));
+    --mark-outline: color-mix(in srgb, currentColor 87%, var(--rail-text));
+  }
+  ui-icon[data-art='duotone'] svg {
+    fill-opacity: 0.21;
+  }
+}
+.icon-sample[data-icons] {
+  --rail-text: var(--navy);
+}
+nav[data-icons]
+  :is(a.active, button[aria-expanded='true'], a:hover, button:hover, :focus-visible)
+  > ui-icon[data-art] {
+  --mark-outline: currentColor;
+}
+nav[data-icons] a.active > ui-icon[data-art='duotone'] svg {
+  fill-opacity: 0.27;
+  stroke-width: 1.9;
+}
+:root[data-density='compact'] :is(.sidebar, .drawer-content) {
+  --mark-size: 21px;
+}
+@media (forced-colors: active) {
+  ui-icon[data-art='duotone'] svg {
+    stroke: currentColor;
+    fill-opacity: 0;
+  }
+}
+.account-tabs a,
+.tabs .tab-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.tabs .tab-button {
+  font-size: 0.93rem;
+}
+.tabs {
+  column-gap: 14px;
+}
+.section-heading h2 ui-icon,
+.facts dt ui-icon {
+  margin-inline-end: 7px;
+}

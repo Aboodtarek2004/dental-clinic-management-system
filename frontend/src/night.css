@@ -1,0 +1,114 @@
+/* Only the screen switches palette. Printed reports keep their light background and original marks. */
+@media screen {
+  :root:is([data-mode='dark'], [data-mode='midnight']) {
+    color-scheme: dark;
+    --surface: color-mix(in srgb, var(--theme-dark) 22%, #1c212c);
+    --canvas: color-mix(in srgb, var(--theme-dark) 15%, #0d1019);
+    --ink: #f6f7ff;
+    --navy: #ebefff;
+    --muted: #b7bfd3;
+    --blue: var(--night-1);
+    --blue-hover: color-mix(in srgb, var(--theme-accent) 78%, black);
+    --blue-wash: color-mix(in srgb, var(--night-1) 11%, var(--surface));
+    --blue-soft: color-mix(in srgb, var(--night-1) 19%, var(--surface));
+    --line: color-mix(in srgb, var(--ink) 17%, var(--surface));
+    --soft-line: color-mix(in srgb, var(--ink) 10%, var(--surface));
+    --field-edge: color-mix(in srgb, var(--ink) 27%, var(--surface));
+    --card-edge: var(--soft-line);
+    --card-shadow: 0 4px 18px #0002;
+    --plot-border: var(--surface);
+    --plot-grid: color-mix(in srgb, var(--ink) 15%, transparent);
+    --tip: #080d1a;
+    --negative: #ffacb4;
+    --negative-soft: #48252f;
+    --positive: #7ae6c4;
+    --positive-soft: #123d37;
+    --positive-border: #287865;
+    --warning: #ffd08c;
+    --warning-soft: #47351d;
+    --amber: var(--warning);
+    --info: #a1ceff;
+    --info-soft: #203b60;
+    --purple: #d2b8ff;
+    --purple-soft: #372a54;
+    accent-color: var(--night-1);
+  }
+  :root[data-mode='midnight'] {
+    --canvas: #050608;
+    --surface: color-mix(in srgb, var(--theme-dark) 9%, #101114);
+    --ink: #fff;
+    --muted: #bec2ce;
+    --card-edge: #ffffff1a;
+  }
+  :root:is([data-mode='dark'], [data-mode='midnight']) body {
+    --chart-1: var(--night-1);
+    --chart-2: var(--night-2);
+    --chart-3: var(--night-3);
+    --chart-4: var(--night-4);
+    --chart-5: var(--night-5);
+    --chart-6: var(--night-6);
+  }
+  :root:is([data-mode='dark'], [data-mode='midnight']) {
+    &,
+    & [data-sidebar] {
+      --rail-text: #e7ecfa;
+      --rail-border: #ffffff25;
+      --rail-edge: var(--soft-line);
+      --rail-hover: #ffffff12;
+      --rail-active: color-mix(in srgb, var(--night-1) 20%, #111524);
+      --rail-active-text: var(--night-1);
+      --pattern-ink: #ffffff0b;
+    }
+    &[data-sidebar='light'],
+    & [data-sidebar='light'] {
+      --rail-fill: color-mix(in srgb, var(--surface) 96%, white);
+    }
+    &[data-sidebar='solid'],
+    & [data-sidebar='solid'] {
+      --rail-fill: color-mix(in srgb, var(--theme-dark) 23%, #090b11);
+    }
+    &[data-sidebar='gradient'],
+    & [data-sidebar='gradient'] {
+      --rail-fill: linear-gradient(
+        165deg,
+        color-mix(in srgb, var(--theme-dark) 62%, #11121f),
+        var(--canvas) 84%
+      );
+    }
+    .dialog::backdrop {
+      background: #01030ab3;
+    }
+    .toast {
+      background: var(--blue-soft);
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+    .badge i {
+      background: currentColor;
+    }
+    activity-map td {
+      background: color-mix(in srgb, var(--chart-1) calc(var(--share) * 0.57), var(--canvas));
+    }
+    activity-map td.dark {
+      background: color-mix(in srgb, var(--chart-1) var(--share), var(--canvas));
+      color: #080c18;
+    }
+    .kpis .emblem,
+    .account-metric .emblem,
+    .summary-card .tile-icon {
+      background: color-mix(in srgb, var(--tone) 16%, var(--surface));
+    }
+    .data-table th,
+    .dash-table th {
+      background: color-mix(in srgb, var(--surface) 70%, var(--canvas));
+      color: var(--muted);
+    }
+    .data-table tbody tr:hover {
+      background: var(--blue-wash);
+    }
+    ::placeholder {
+      color: var(--muted);
+      opacity: 0.85;
+    }
+  }
+}

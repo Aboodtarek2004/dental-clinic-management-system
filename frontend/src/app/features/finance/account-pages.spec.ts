@@ -8,6 +8,9 @@ import { Dialog } from '../../ui/dialog';
 import { expenseAccount, purchaseAccount } from '../../core/accounts';
 import { LaboratoryStore } from '../../core/laboratory-store';
 import { FinanceOverview } from './finance-overview';
+import { Expenses } from './expenses';
+import { shiftDay } from '../../core/date';
+import { AccountStore } from '../../core/account-store';
 import { Reports } from '../operations/reports';
 import { Billing } from '../billing/billing';
 
@@ -182,6 +185,62 @@ describe('finance pages', () => {
       70,
     ]);
   });
+  it('requires an explicit receipt for a multi-payment reversal and retains the other receipt', async () => {
+    const e = store.data().expenses[0];
+    const accounts = TestBed.inject(AccountStore);
+    for (const amount of [50000, 100000]) {
+      await accounts.pay(
+        { kind: 'expense', expenseId: e.id },
+        {
+          id: 'rc-' + amount,
+          amount,
+          date: store.today(),
+          reference: '',
+          notes: '',
+          method: 'Cash',
+        },
+      );
+    }
+    const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    await click('Undo payment');
+    expect(page().querySelector<HTMLButtonElement>('undo-payment .primary')?.disabled).toBe(true);
+    page().querySelector<HTMLInputElement>('input[value="rc-100000"]')!.click();
+    harness.detectChanges();
+    expect(page().querySelector('.after')?.textContent).toContain('100 JOD');
+    await click('Confirm reversal');
+    expect(screen.rows()[0]).toMatchObject({
+      status: 'Partially paid',
+      paid: 50000,
+      balance: 100000,
+    });
+    expect(store.data().expensePayments.find((p) => p.id === 'rc-50000')?.voided).toBeUndefined();
+  });
+  it('can cancel or confirm undoing a mistaken settlement without erasing its history', async () => {
+    const e = { ...store.data().expenses[0], id: 'settled', description: 'Office internet' };
+    await TestBed.inject(AccountStore).expense(e, undefined, {
+      id: 'receipt',
+      amount: e.amount,
+      method: 'Cash',
+      date: store.today(),
+      notes: '',
+      reference: '',
+    });
+    const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    screen.basis.set('Settlement date');
+    harness.detectChanges();
+    await click('Undo payment');
+    await click('Cancel');
+    expect(screen.periodPaid()).toBe(e.amount);
+    await click('Undo payment');
+    await click('Confirm reversal');
+    expect(screen.rows()).toHaveLength(0);
+    expect(screen.periodPaid()).toBe(0);
+    await click('Clear filters');
+    await click('Office internet');
+    expect(page().querySelector('payment-history s')?.textContent).toContain('150');
+    expect(page().querySelector('ui-dialog')?.textContent).toContain('Unpaid');
+    expect(page().querySelector('ui-dialog')?.textContent).toContain('Record expense payment');
+  });
   it('posts a partial expense payment through review and updates its open detail view', async () => {
     await harness.navigateByUrl('/finance/expenses');
     await click('Clinic electricity bill');
@@ -196,6 +255,198 @@ describe('finance pages', () => {
     });
     expect(page().textContent).toContain('100 JOD');
     expect(page().textContent).toContain('50 JOD');
+  });
+  it('accepts a settlement date on the new expense form and keeps due date distinct', async () => {
+    await harness.navigateByUrl('/finance/expenses');
+    await click('Add expense');
+    set('amount', '66.750');
+    set('date', shiftDay(store.today(), -4));
+    set('description', 'Rent payment');
+    page().querySelector<HTMLInputElement>('[formControlName="payInFull"]')!.click();
+    harness.detectChanges();
+    const paidOn = shiftDay(store.today(), -2);
+    set('paymentDate', paidOn);
+    set('method', 'Bank transfer');
+    await click('Review');
+    expect(store.data().expensePayments).toHaveLength(0);
+    await click('Save expense');
+    const e = store.data().expenses[0];
+    expect(e).toMatchObject({ due: store.today(), amount: 66750, description: 'Rent payment' });
+    expect(e).not.toHaveProperty('paymentDate');
+    expect(store.data().expensePayments[0]).toMatchObject({
+      expenseId: e.id,
+      date: paidOn,
+      method: 'Bank transfer',
+      amount: 66750,
+    });
+    expect(page().querySelector('time')?.getAttribute('datetime')).toBe(paidOn);
+    await click('Rent payment');
+    expect(page().querySelector('ui-dialog .facts')?.textContent).toContain('Settlement date');
+  });
+  it('shows only the visible expenses in the total, paid and remaining cards', async () => {
+    const accounts = TestBed.inject(AccountStore);
+    const e = store.data().expenses[0];
+    await accounts.expense({
+      ...e,
+      id: 'ex-water',
+      category: 'Water',
+      amount: 50000,
+      description: 'Water bill',
+    });
+    await accounts.pay(
+      { kind: 'expense', expenseId: e.id },
+      {
+        id: 'partial',
+        date: store.today(),
+        amount: 60000,
+        method: 'Cash',
+        notes: '',
+        reference: '',
+      },
+    );
+    const component = await harness.navigateByUrl('/finance/expenses', Expenses);
+    const cards = () => {
+      harness.detectChanges();
+      return [...page().querySelectorAll('.stat strong bdi')].map((b) => b.textContent.trim());
+    };
+    expect(cards()).toEqual(['200', '60', '140']);
+    expect(page().querySelector('[aria-label="From"]')).toBeNull();
+    component.status.set('Partially paid');
+    expect(cards()).toEqual(['150', '60', '90']);
+    expect(page().querySelector('.payment-status.partial')?.textContent).toContain(
+      'Partially paid',
+    );
+    component.query.set('Water');
+    expect(cards()).toEqual(['0', '0', '0']);
+    expect(page().querySelector('.empty')).toBeTruthy();
+    component.status.set('');
+    expect(cards()).toEqual(['50', '0', '50']);
+    await click('Clear filters');
+    expect(cards()).toEqual(['200', '60', '140']);
+  });
+  it('finds every payment in a range once and keeps the full balance when the final payment came later', async () => {
+    const accounts = TestBed.inject(AccountStore);
+    const e = store.data().expenses[0];
+    const today = store.today(),
+      yesterday = shiftDay(today, -1);
+    const post = (id: string, date: string, amount: number) =>
+      accounts.pay(
+        { kind: 'expense', expenseId: e.id },
+        { id, date, amount, method: 'Cash', notes: '', reference: '' },
+      );
+    await post('late', today, 100000);
+    const component = await harness.navigateByUrl('/finance/expenses', Expenses);
+    expect(page().querySelector('.settled')?.textContent).toContain('Last payment');
+    await post('early', yesterday, 30000);
+    await post('middle', yesterday, 20000);
+    harness.detectChanges();
+    expect(page().querySelector('.settled time')?.getAttribute('datetime')).toBe(today);
+    expect(page().querySelector('.settled')?.textContent).not.toContain('Last payment');
+    const change = (key: string, value: string) => {
+      const field = page().querySelector<HTMLInputElement | HTMLSelectElement>(
+        '[aria-label="' + key + '"]',
+      )!;
+      field.value = value;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      harness.detectChanges();
+    };
+    change('Date range', 'Yesterday');
+    expect(component.rows()).toHaveLength(0);
+    change('Filter by date', 'Settlement date');
+    expect(component.rows()).toHaveLength(1);
+    expect(component.rows()[0]).toMatchObject({
+      status: 'Paid',
+      balance: 0,
+      matched: { lastPayment: yesterday, paid: 50000 },
+    });
+    expect(component.periodPaid()).toBe(50000);
+    expect(component.summary().map((metric) => metric.amount)).toEqual([150000, 150000, 0]);
+    change('From', today);
+    expect(page().querySelector('[role="alert"]')).toBeTruthy();
+    change('To', today);
+    expect(component.periodPaid()).toBe(100000);
+    change('From', yesterday);
+    expect(component.periodPaid()).toBe(150000);
+    change('Filter by date', 'Due date');
+    expect(component.rows()).toHaveLength(0);
+    change('To', e.due);
+    expect(component.rows()).toHaveLength(1);
+    change('Category', 'Water');
+    expect(component.rows()).toHaveLength(0);
+    await click('Clear filters');
+    expect(component.basis()).toBe('Expense date');
+    expect(component.range()).toEqual({ from: '', to: '' });
+    expect(component.rows()).toHaveLength(1);
+  });
+  it('correctly bounds calendar months across leap days and years', async () => {
+    const component = await harness.navigateByUrl('/finance/expenses', Expenses);
+    store.today.set('2028-02-29');
+    component.period.set('This month');
+    expect(component.range()).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+    store.today.set('2029-01-02');
+    component.period.set('Last month');
+    expect(component.range()).toEqual({ from: '2028-12-01', to: '2028-12-31' });
+    component.period.set('Last 7 days');
+    expect(component.range()).toEqual({ from: '2028-12-27', to: '2029-01-02' });
+  });
+  it('reviews an expense correction from the list and from details, keeping its payments', async () => {
+    await harness.navigateByUrl('/finance/expenses');
+    const original = store.data().expenses[0];
+    await click('Edit');
+    expect(page().querySelector<HTMLInputElement>('[formControlName="amount"]')!.value).toBe('150');
+    set('amount', '179.075');
+    set('category', 'Water');
+    set('description', 'Water bill');
+    set('due', store.today());
+    await click('Review');
+    expect(store.data().expenses[0]).toEqual(original);
+    await click('Save changes');
+    expect(store.data().expenses).toEqual([
+      {
+        ...original,
+        description: 'Water bill',
+        amount: 179075,
+        category: 'Water',
+        due: store.today(),
+      },
+    ]);
+    await click('Water bill');
+    await click('Record expense payment');
+    set('amount', '55');
+    await click('Review');
+    await click('Confirm payment');
+    await click('Edit expense');
+    set('amount', '54');
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('total paid');
+    set('amount', '55');
+    expect(page().querySelector('.remaining')?.textContent).toContain('0 JOD');
+    await click('Review');
+    await click('Save changes');
+    expect(page().querySelector('payment-history')).toBeTruthy();
+    expect(expenseAccount(store.data(), store.data().expenses[0])).toMatchObject({
+      status: 'Paid',
+      paid: 55000,
+      balance: 0,
+    });
+    await click('Edit expense');
+    set('amount', '1000');
+    await click('Cancel');
+    expect(store.data().expenses[0].amount).toBe(55000);
+  });
+  it('retains the original description while correcting an amount in Arabic', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    try {
+      await harness.navigateByUrl('/finance/expenses');
+      const original = store.data().expenses[0];
+      await click('تعديل');
+      set('amount', '82.125');
+      await click(i18n.label('Review'));
+      await click('حفظ التغييرات');
+      expect(store.data().expenses).toEqual([{ ...original, amount: 82125 }]);
+    } finally {
+      await i18n.setLanguage('en');
+    }
   });
   it('receives only the selected quantity through the invoice detail dialog', async () => {
     await harness.navigateByUrl('/inventory/purchases');

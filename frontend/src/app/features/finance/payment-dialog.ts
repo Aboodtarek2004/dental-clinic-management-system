@@ -60,6 +60,11 @@ export class PaymentDialog extends PostingDialog implements OnInit {
   readonly expenses = computed(() =>
     this.store.data().expenses.filter((e) => expenseAccount(this.store.data(), e).balance > 0),
   );
+  readonly expenseDate = computed(() =>
+    this.kind() === 'expense'
+      ? (this.expenses().find((e) => e.id === this.values().owner)?.date ?? '')
+      : '',
+  );
   readonly suppliers = computed(() =>
     this.store
       .data()

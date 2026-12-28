@@ -24,7 +24,7 @@
   <div class="tabs" [attr.aria-label]="i18n.t('Patient sections')">
     @for (t of tabs(); track t) {
       <button class="tab-button" [attr.aria-pressed]="tab() === t" (click)="selectTab(t)">
-        {{ i18n.label(t) }}
+        <ui-icon art="accent" [name]="tabIcons[t]" />{{ i18n.label(t) }}
       </button>
     }
   </div>
@@ -50,6 +50,7 @@
               ><small>{{ store.staffName(v.dentistId) }} · {{ store.roomName(v.roomId) }}</small>
             </div>
             <ui-visit-time [visit]="v" /><ui-badge class="push" [value]="appointmentLabel(v)" />
+            <ui-reminder-button [visit]="v" />
           </li>
         } @empty {
           <li class="empty">{{ i18n.t('No visits or clinical entries recorded yet.') }}</li>
@@ -123,24 +124,24 @@
           <h2>{{ i18n.t('Patient details') }}</h2>
           <dl class="facts">
             <div>
-              <dt>{{ i18n.t('Phone') }}</dt>
+              <dt><ui-icon art="accent" name="phone" />{{ i18n.t('Phone') }}</dt>
               <dd>
                 <bdi dir="ltr">{{ p.phone }}</bdi>
               </dd>
             </div>
             <div>
-              <dt>{{ i18n.t('Email') }}</dt>
+              <dt><ui-icon art="accent" name="mail" />{{ i18n.t('Email') }}</dt>
               <dd style="overflow-wrap: anywhere">
                 <bdi>{{ p.email || i18n.t('Unrecorded') }}</bdi>
               </dd>
             </div>
             <div>
-              <dt>{{ i18n.t('Date of birth') }}</dt>
+              <dt><ui-icon art="accent" name="calendar" />{{ i18n.t('Date of birth') }}</dt>
               <dd>{{ p.birthDate ? i18n.date(p.birthDate) : i18n.t('Unrecorded') }}</dd>
             </div>
 
             <div>
-              <dt>{{ i18n.t('Registered') }}</dt>
+              <dt><ui-icon art="accent" name="clock" />{{ i18n.t('Registered') }}</dt>
               <dd>{{ i18n.date(p.registered) }}</dd>
             </div>
           </dl>
@@ -155,7 +156,7 @@
             </div>
             <dl class="facts">
               <div>
-                <dt>{{ i18n.t('Allergies') }}</dt>
+                <dt><ui-icon art="accent" name="alert" />{{ i18n.t('Allergies') }}</dt>
                 <dd>
                   <button class="row-link" (click)="selectTab('Allergies')">
                     {{

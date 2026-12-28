@@ -61,7 +61,7 @@ import { acceptsSessions, procedureRows } from '../core/plan-sessions';
       padding: 9px 12px;
       border: 1px solid var(--line);
       border-radius: 8px;
-      background: white;
+      background: var(--surface);
       font-size: 0.9rem;
       overflow-wrap: anywhere;
     }

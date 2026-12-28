@@ -1,0 +1,40 @@
+import { Component, inject, input, output } from '@angular/core';
+import type { Expense, paymentSummary, totals } from '../../core/accounts';
+import { LanguageService } from '../../core/i18n/language';
+import { Icon } from '../../ui/icon';
+
+type ExpenseRow = Expense &
+  ReturnType<typeof totals> & {
+    displayRef: string;
+    lastPayment: string;
+    matched: ReturnType<typeof paymentSummary> | null;
+  };
+
+@Component({
+  selector: 'expense-table',
+  imports: [Icon],
+  templateUrl: './expense-table.html',
+  styleUrl: './expense-table.css',
+})
+export class ExpenseTable {
+  readonly i18n = inject(LanguageService);
+  readonly rows = input.required<readonly ExpenseRow[]>();
+  readonly byPayment = input(false);
+  readonly details = output<string>();
+  readonly edit = output<string>();
+  readonly undo = output<string>();
+  readonly categoryIcon: Record<Expense['category'], string> = {
+    Rent: 'home',
+    Electricity: 'bolt',
+    Water: 'drop',
+    Internet: 'wifi',
+    Maintenance: 'wrench',
+    Salaries: 'users',
+    Other: 'receipt',
+  };
+  readonly columns = [
+    { key: 'total', label: 'Amount' },
+    { key: 'paid', label: 'Total paid' },
+    { key: 'balance', label: 'Remaining balance' },
+  ] as const;
+}

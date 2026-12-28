@@ -1,0 +1,70 @@
+<ui-dialog [heading]="i18n.t('Appointment reminder')" (dismissed)="dismissed.emit()">
+  <div class="stack">
+    @if (stale()) {
+      <p class="message error" role="alert">
+        {{
+          i18n.t(
+            'The appointment or contact details changed, or the time has passed. Reopen the appointment.'
+          )
+        }}
+      </p>
+      <div class="form-actions">
+        <button type="button" class="btn" (click)="dismissed.emit()">{{ i18n.t('Close') }}</button>
+      </div>
+    } @else {
+      <div class="recipient">
+        <ui-icon name="message-phone" />
+        <div>
+          <strong
+            ><bdi>{{ name() }}</bdi></strong
+          >
+          <span
+            >{{ i18n.date(visit().date, 'long') }} ·
+            <bdi dir="ltr">{{ i18n.time(visit().start) }}</bdi></span
+          >
+        </div>
+      </div>
+      <label class="field">
+        {{ i18n.t('WhatsApp number') }}
+        <input
+          type="tel"
+          dir="ltr"
+          autocomplete="off"
+          maxlength="32"
+          placeholder="+962 7X XXX XXXX"
+          required
+          [attr.aria-invalid]="!number()"
+          [(ngModel)]="phone"
+        />
+        @if (!number()) {
+          <span class="message error" role="alert">{{
+            i18n.t('Enter a Jordanian mobile number or an international number starting with +.')
+          }}</span>
+        } @else {
+          <small>
+            @if (phone() !== '+' + number()) {
+              <bdi dir="ltr">+{{ number() }}</bdi> ·
+            }
+            {{ i18n.t('This number is for this reminder only.') }}
+          </small>
+        }
+      </label>
+      <label class="field">
+        {{ i18n.t('Reminder message') }}
+        <textarea dir="auto" required rows="4" maxlength="600" [(ngModel)]="message"></textarea>
+      </label>
+      <small>{{ i18n.t('Review the message and press Send in WhatsApp.') }}</small>
+      <div class="form-actions">
+        <button class="btn" type="button" (click)="dismissed.emit()">{{ i18n.t('Cancel') }}</button>
+        <button
+          class="btn send"
+          type="button"
+          [disabled]="!number() || !message().trim()"
+          (click)="open()"
+        >
+          <ui-icon name="message-phone" />{{ i18n.t('Open WhatsApp') }}
+        </button>
+      </div>
+    }
+  </div>
+</ui-dialog>

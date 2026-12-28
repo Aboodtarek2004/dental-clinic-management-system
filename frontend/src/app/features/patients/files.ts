@@ -22,7 +22,7 @@ import { downloadBlob } from '../../core/download';
       padding: 0 !important;
     }
     .btn:focus-within {
-      outline: 3px solid #3687ec;
+      outline: 3px solid var(--blue);
       outline-offset: 3px;
     }
     .inline {

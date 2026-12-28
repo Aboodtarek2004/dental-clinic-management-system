@@ -1,12 +1,24 @@
 <header class="page-heading">
   <div>
-    <p class="eyebrow">{{ i18n.date(range().start) }} – {{ i18n.date(range().end) }}</p>
     <h1>{{ i18n.t(labOnly() ? 'Laboratory expense report' : pageTitle) }}</h1>
+    <p class="date-label">
+      <ui-icon name="calendar" />{{ i18n.date(range().start) }}
+      @if (range().end !== range().start) {
+        – {{ i18n.date(range().end) }}
+      }
+      @if (selectedLabName()) {
+        · <bdi>{{ selectedLabName() }}</bdi>
+      }
+      @if (selectedTitle(); as title) {
+        · {{ i18n.label(title) }}
+      }
+    </p>
   </div>
   <div class="actions">
     <button class="btn" (click)="print()" [disabled]="!ready()">
-      <ui-icon name="print" />{{ i18n.t('Print / PDF') }}</button
-    ><button class="btn primary" (click)="export()" [disabled]="exporting() || !ready()">
+      <ui-icon name="print" />{{ i18n.t('Print / PDF') }}
+    </button>
+    <button class="btn primary" (click)="export()" [disabled]="exporting() || !ready()">
       <ui-icon name="download" />{{ i18n.t(exporting() ? 'Exporting…' : 'Export Excel') }}
     </button>
   </div>
@@ -14,49 +26,74 @@
 @if (financePage) {
   <account-nav />
 }
-<div class="filters">
-  <select
-    [attr.aria-label]="i18n.label('Report type')"
-    [ngModel]="report() || ''"
-    (ngModelChange)="chooseReport($event)"
-  >
-    <option value="">{{ i18n.label('All reports') }}</option>
-    @for (option of reportOptions; track option.key) {
-      <option [value]="option.key">{{ i18n.label(option.title) }}</option>
-    }
-    <option value="laboratory">{{ i18n.t('Laboratory expense report') }}</option>
-  </select>
-  <a
-    class="btn"
-    [routerLink]="financePage ? '/finance/reports' : '/reports'"
-    [queryParams]="labOnly() ? {} : { report: 'laboratory' }"
-    >{{ i18n.t(labOnly() ? pageTitle : 'Laboratory expense report') }}</a
-  >
-  @if (labOnly()) {
+<div class="controls no-print">
+  <div class="inline">
+    <ui-icon name="filter" />
     <select
-      [attr.aria-label]="i18n.t('Laboratory')"
-      [ngModel]="laboratory() || ''"
-      (ngModelChange)="chooseLaboratory($event)"
+      [attr.aria-label]="i18n.label('Report type')"
+      [ngModel]="report() || ''"
+      (ngModelChange)="chooseReport($event)"
     >
-      <option value="">{{ i18n.t('All laboratories') }}</option>
-      @for (l of store.data().laboratories; track l.id) {
-        <option [value]="l.id">{{ l.name }}</option>
+      <option value="">{{ i18n.label('All reports') }}</option>
+      @for (option of reportOptions; track option.key) {
+        <option [value]="option.key">{{ i18n.label(option.title) }}</option>
       }
+      <option value="laboratory">{{ i18n.t('Laboratory expense report') }}</option>
     </select>
-  }
-  <div class="seg" [attr.aria-label]="i18n.t('Reporting period')">
-    @for (p of periods; track p) {
-      <button [attr.aria-pressed]="period() === p" (click)="period.set(p)">
-        {{ i18n.label(p) }}
-      </button>
+    @if (labOnly()) {
+      <select
+        [attr.aria-label]="i18n.t('Laboratory')"
+        [ngModel]="laboratory() || ''"
+        (ngModelChange)="chooseLaboratory($event)"
+      >
+        <option value="">{{ i18n.t('All laboratories') }}</option>
+        @for (l of store.data().laboratories; track l.id) {
+          <option [value]="l.id">{{ l.name }}</option>
+        }
+      </select>
     }
   </div>
-  <input
-    [attr.aria-label]="i18n.t('Report date')"
-    type="date"
-    [ngModel]="date()"
-    (ngModelChange)="date.set($event)"
-  />
+  @if (ready() && plots().length) {
+    <div class="switch no-print">
+      @for (show of [false, true]; track show) {
+        <button
+          type="button"
+          [attr.aria-pressed]="showTables() === show"
+          (click)="tables.set(show)"
+        >
+          <ui-icon [name]="show ? 'list' : 'chart'" />{{
+            i18n.t(show ? 'Detailed tables' : 'Report dashboard')
+          }}
+        </button>
+      }
+    </div>
+  }
+  <div class="inline">
+    <div class="seg" role="group" [attr.aria-label]="i18n.t('Reporting period')">
+      @for (p of periods; track p) {
+        <button [attr.aria-pressed]="period() === p" (click)="period.set(p)">
+          {{ i18n.label(p) }}
+        </button>
+      }
+    </div>
+    <div class="step">
+      <button class="icon-button" [attr.aria-label]="i18n.t('Previous period')" (click)="move(-1)">
+        <ui-icon name="chevron-left" />
+      </button>
+      <input
+        [attr.aria-label]="i18n.t('Report date')"
+        type="date"
+        min="0001-01-01"
+        max="9999-12-31"
+        [value]="anchor()"
+        #day
+        (change)="date.set(day.value); day.value = anchor()"
+      />
+      <button class="icon-button" [attr.aria-label]="i18n.t('Next period')" (click)="move(1)">
+        <ui-icon name="chevron-right" />
+      </button>
+    </div>
+  </div>
 </div>
 @if (error()) {
   <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
@@ -64,22 +101,66 @@
 @if (remote && !remote.hasValue()) {
   <ui-query-status [error]="remote.error()" (retry)="remote.reload()" />
 } @else {
-  @if (metrics().length) {
-    <section class="metrics" [attr.aria-label]="i18n.t('Report summary')">
-      @for (metric of metrics(); track metric.label) {
-        <div class="metric">
-          <span class="metric-label">{{ i18n.t(metric.label) }}</span>
+  @if (cards().length) {
+    <section class="kpis" [attr.aria-label]="i18n.t('Report summary')">
+      @for (metric of cards(); track $index; let n = $index) {
+        @let prev = prior()[n];
+        @let booked = metric.label === 'Appointments';
+        @let span = booked ? priorRange() : comparable();
+        <article>
+          <span class="emblem"><ui-icon [name]="cardIcons()[n] ?? 'chart'" /></span>
+          <div class="caption">
+            {{ i18n.label(metric.suffix ? metric.label.replace(' (JOD)', '') : metric.label) }}
+          </div>
           <div class="metric-value">
-            {{ i18n.number(metric.value) }}
+            <bdi dir="ltr">{{ i18n.number(metric.value) }}</bdi>
             @if (metric.suffix) {
-              <small>{{ i18n.t(metric.suffix) }}</small>
+              <small> {{ i18n.label(metric.suffix) }}</small>
             }
           </div>
-        </div>
+          @if (prev !== undefined) {
+            <div class="comparison" [title]="i18n.date(span.start) + ' – ' + i18n.date(span.end)">
+              @if (prev > 0 && !(booked && ongoing())) {
+                <bdi class="change" dir="ltr"
+                  >{{ metric.value > prev ? '↑ ' : metric.value < prev ? '↓ ' : ''
+                  }}{{ i18n.percent((abs(metric.value - prev) * 100) / prev) }}</bdi
+                >
+              }
+              {{ i18n.label(booked ? previousLabel() : comparisonLabel()) }}
+              <bdi dir="ltr">{{ i18n.number(prev) }}</bdi>
+            </div>
+          } @else if (metric.label === 'Current patient balances') {
+            <div
+              class="comparison"
+              [title]="i18n.t('Balances are current, independent of the selected period.')"
+            >
+              {{ i18n.t('As of today') }} · {{ i18n.date(store.today()) }}
+            </div>
+          }
+        </article>
       }
     </section>
   }
-  <div [class]="scope() === 'clinic' ? 'two-col' : 'stack'">
+  @if (plots().length) {
+    <div class="visuals" [class.inactive]="showTables()">
+      @if (activePlots().length) {
+        <div class="plots">
+          @for (chart of activePlots(); track chart.title + $index) {
+            <plot-card [plot]="chart" [class.spotlight]="chart.spotlight" />
+          }
+        </div>
+        @if (!remote && scope() === 'clinic' && activity().length) {
+          <activity-map [visits]="activity()" />
+        }
+      } @else {
+        <div class="no-results">
+          <ui-icon name="chart" /><strong>{{ i18n.t('No activity in this period.') }}</strong>
+          <button class="btn" (click)="date.set(store.today())">{{ i18n.t('Today') }}</button>
+        </div>
+      }
+    </div>
+  }
+  <div class="sections" [class.inactive]="!showTables()">
     @for (section of sections(); track section.title) {
       <section class="panel">
         <div class="panel-head">

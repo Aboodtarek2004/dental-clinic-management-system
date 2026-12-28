@@ -17,6 +17,7 @@ import { appointmentStatuses, visitTypes, planStatuses } from './contracts';
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { dateKey, nextId, newId } from './date';
 import { HttpErrorResponse } from '@angular/common/http';
+import { sampleMode, profileKey } from './demo-mode';
 import { DemoWorkspace } from './demo-workspace';
 import { API_BASE, apiError, reloadWorkspace } from './api/api-client';
 import {
@@ -45,9 +46,10 @@ export class ClinicStore {
   readonly apiMode = inject(API_BASE) !== null;
   private readonly api = this.apiMode ? inject(ClinicResources) : null;
   private readonly state = signal<ClinicData>(emptyClinic());
-  private readonly demo = this.apiMode
-    ? null
-    : new DemoWorkspace(this.storageNotice, (data) => this.state.set(data));
+  readonly sampleMode = !this.apiMode && sampleMode;
+  private readonly loadDemo = (data: ClinicData) => this.state.set(data);
+  private demo =
+    this.apiMode || this.sampleMode ? null : new DemoWorkspace(this.storageNotice, this.loadDemo);
   private workspace?: Workspace;
   private readonly serverRevision = signal('');
   readonly revision = this.serverRevision.asReadonly();
@@ -65,6 +67,7 @@ export class ClinicStore {
     ),
   );
   readonly today = signal(dateKey());
+  readonly now = signal(Date.now());
   readonly rooms = computed(() => this.data().rooms.filter((room) => room.active));
   readonly running = computed(() => this.visits().filter(isRunning));
   roomName(id: string): string {
@@ -117,8 +120,10 @@ export class ClinicStore {
     return this.data().patients.filter((p) => assigned.has(p.id));
   });
   constructor() {
-    const refreshDate = () => this.today.set(dateKey());
-    const timer = window.setInterval(refreshDate, 60_000);
+    const timer = window.setInterval(() => {
+      this.now.set(Date.now());
+      this.today.set(dateKey());
+    }, 30_000);
     inject(DestroyRef).onDestroy(() => {
       window.clearInterval(timer);
       this.demo?.destroy();
@@ -126,6 +131,10 @@ export class ClinicStore {
   }
 
   async initialize(): Promise<void> {
+    if (this.sampleMode && !this.demo) {
+      const { sampleClinic } = await import('./sample-clinic');
+      this.demo = new DemoWorkspace(this.storageNotice, this.loadDemo, sampleClinic);
+    }
     if (!this.api) return;
     this.workspace = await this.api.load();
     this.profileId.set(this.workspace.profileId);
@@ -134,7 +143,7 @@ export class ClinicStore {
   }
   private initialProfile(): string {
     try {
-      return sessionStorage.getItem('dental-profile') ?? 'salma';
+      return sessionStorage.getItem(profileKey) ?? 'salma';
     } catch {
       return 'salma';
     }
@@ -143,7 +152,7 @@ export class ClinicStore {
     if (this.apiMode || !this.data().staff.some((p) => p.id === id && p.active)) return;
     this.profileId.set(id);
     try {
-      sessionStorage.setItem('dental-profile', id);
+      sessionStorage.setItem(profileKey, id);
     } catch {
       /* The profile remains available in memory. */
     }

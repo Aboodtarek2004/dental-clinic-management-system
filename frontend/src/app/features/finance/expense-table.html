@@ -1,0 +1,104 @@
+@let settlement = i18n.t(byPayment() ? 'Last payment in range' : 'Settlement date');
+<div class="table-scroll">
+  <table class="data-table" [attr.aria-label]="i18n.t('Expense register')">
+    <thead>
+      <tr>
+        <th scope="col">{{ i18n.t('Expense') }}</th>
+        <th scope="col">{{ i18n.t('Expense date') }}</th>
+        <th scope="col">{{ i18n.t('Due date') }}</th>
+        <th scope="col">{{ settlement }}</th>
+        @for (col of columns; track col.key) {
+          <th scope="col" class="numeric">{{ i18n.t(col.label) }}</th>
+        }
+        <th scope="col">{{ i18n.t('Status') }}</th>
+        <th scope="col" class="edit no-print">{{ i18n.t('Edit') }}</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (e of rows(); track e.id) {
+        <tr>
+          <td class="identity">
+            <div class="description">
+              <span class="symbol" [attr.data-icon]="categoryIcon[e.category]">
+                <ui-icon [name]="categoryIcon[e.category]" />
+              </span>
+              <div>
+                <button type="button" class="row-link" (click)="details.emit(e.id)">
+                  <bdi>{{ i18n.label(e.description) }}</bdi>
+                </button>
+                <small
+                  >{{ i18n.label(e.category) }} <span>·</span>
+                  <bdi dir="ltr">{{ e.displayRef }}</bdi></small
+                >
+              </div>
+            </div>
+          </td>
+          <td [attr.data-label]="i18n.t('Expense date')">{{ i18n.date(e.date) }}</td>
+          <td [attr.data-label]="i18n.t('Due date')">{{ i18n.date(e.due) }}</td>
+          <td class="settled" [attr.data-label]="settlement">
+            <div>
+              @if (e.matched; as matched) {
+                <time [attr.datetime]="matched.lastPayment">{{
+                  i18n.date(matched.lastPayment)
+                }}</time>
+                <small
+                  >{{ i18n.t('Payments in range') }} · <bdi>{{ i18n.money(matched.paid) }}</bdi>
+                  {{ i18n.t('JOD') }}</small
+                >
+              } @else if (e.lastPayment) {
+                <time [attr.datetime]="e.lastPayment">{{ i18n.date(e.lastPayment) }}</time>
+                @if (e.balance > 0) {
+                  <small>{{ i18n.t('Last payment') }}</small>
+                }
+              } @else {
+                —
+              }
+            </div>
+          </td>
+          @for (col of columns; track col.key) {
+            <td
+              class="numeric"
+              [attr.data-label]="i18n.t(col.label)"
+              [attr.data-sum]="col.key"
+              [class.zero]="!e[col.key]"
+            >
+              <span
+                ><bdi dir="ltr">{{ i18n.money(e[col.key]) }}</bdi>
+                <small>{{ i18n.t('JOD') }}</small></span
+              >
+            </td>
+          }
+          <td class="state">
+            <span
+              class="payment-status"
+              [class.paid]="!e.balance"
+              [class.partial]="e.paid > 0 && e.balance > 0"
+            >
+              <ui-icon [name]="!e.balance ? 'check-ring' : 'clock'" />{{ i18n.label(e.status) }}
+            </span>
+            @if (e.paid > 0) {
+              <button
+                type="button"
+                class="row-link undo no-print"
+                (click)="undo.emit(e.id)"
+                [attr.aria-label]="i18n.t('Undo payment') + ' · ' + i18n.label(e.description)"
+              >
+                {{ i18n.t('Undo payment') }}
+              </button>
+            }
+          </td>
+          <td class="edit no-print">
+            <button
+              class="btn"
+              type="button"
+              (click)="edit.emit(e.id)"
+              [attr.aria-label]="i18n.t('Edit expense') + ' · ' + i18n.label(e.description)"
+            >
+              <ui-icon name="edit" />{{ i18n.t('Edit') }}
+            </button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

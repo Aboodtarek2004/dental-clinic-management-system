@@ -66,6 +66,7 @@ export interface SupplierPayment extends CashPayment {
 }
 export interface ExpensePayment extends CashPayment {
   expenseId: string;
+  voided?: { date: string; reason: string };
 }
 export interface DoctorPayment extends CashPayment {
   doctorId: string;
@@ -147,8 +148,23 @@ export function supplierAccount(s: Accounts, id: string, through = '9999-12-31')
     sumAmount(s.supplierPayments.filter((p) => p.supplierId === id && p.date <= through)),
   );
 }
+export function paymentSummary(payments: readonly ExpensePayment[]) {
+  let paid = 0,
+    firstPayment = '',
+    lastPayment = '';
+  for (const payment of payments) {
+    if (payment.voided) continue;
+    paid += payment.amount;
+    if (!firstPayment || payment.date < firstPayment) firstPayment = payment.date;
+    if (payment.date > lastPayment) lastPayment = payment.date;
+  }
+  return { paid, firstPayment, lastPayment };
+}
+export function expensePaymentsFor(s: Accounts, id: string, through = '9999-12-31') {
+  return paymentSummary(s.expensePayments.filter((p) => p.expenseId === id && p.date <= through));
+}
 export const expenseAccount = (s: Accounts, e: Expense) =>
-  totals(e.amount, sumAmount(s.expensePayments.filter((p) => p.expenseId === e.id)));
+  totals(e.amount, expensePaymentsFor(s, e.id).paid);
 export const doctorAccount = (s: Accounts, id: string, through = '9999-12-31') =>
   totals(
     sumAmount(s.earnings.filter((p) => p.doctorId === id && p.date <= through)),
@@ -170,7 +186,7 @@ export function financialSummary(s: ClinicData) {
     insurer = sumAmount(collections.filter((p) => p.payer === 'Insurer'));
   const supplierPaid = sumAmount(s.supplierPayments),
     doctorPaid = sumAmount(s.doctorPayments),
-    expensesPaid = sumAmount(s.expensePayments);
+    expensesPaid = paymentSummary(s.expensePayments).paid;
   const operating = sumAmount(s.expenses),
     earned = sumAmount(s.earnings),
     lab = labTotals(s.labOrders);

@@ -44,9 +44,6 @@ export function revenueSeries(
     }
   }
   const total = buckets.reduce((sum, b) => sum + b.amount, 0);
-  const magnitude = 10 ** Math.floor(Math.log10(Math.max(1, total / 4)));
-  const step = ([1, 2, 5, 10].find((factor) => factor * magnitude >= total / 4) ?? 10) * magnitude;
-  const ceiling = 4 * step;
   let collected = 0;
   const points = buckets.map((bucket, index) => {
     collected += bucket.amount;
@@ -55,19 +52,7 @@ export function revenueSeries(
       received: bucket.amount,
       total: collected,
       x: buckets.length === 1 ? 50 : (100 * index) / (buckets.length - 1),
-      y: 100 - (100 * collected) / ceiling,
     };
   });
-  const line = points.map((p, index) => (index ? 'L' : 'M') + p.x + ' ' + p.y).join(' ');
-  const ticks = [ceiling, step * 3, step * 2, step, 0];
-  const last = points.length - 1;
-  const labels = points.filter(
-    (_, index) =>
-      points.length <= 5 ||
-      index === 0 ||
-      index === Math.round(last / 3) ||
-      index === Math.round((2 * last) / 3) ||
-      index === last,
-  );
-  return { start, total, points, line, ticks, labels };
+  return { start, total, points };
 }

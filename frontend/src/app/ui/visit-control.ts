@@ -141,16 +141,16 @@ import type { SessionSource } from '../core/session-outcome';
       margin: 0;
     }
     .clock {
-      background: #e4f7f2;
-      border: 1px solid #91d4c3;
-      color: #006658;
+      background: var(--positive-soft);
+      border: 1px solid var(--positive-border);
+      color: var(--positive);
       padding: 6px 11px;
       font-size: 0.85rem;
       white-space: nowrap;
       min-height: 34px;
     }
     .clock:hover {
-      background: #c5eee2;
+      background: color-mix(in srgb, var(--positive) 12%, var(--positive-soft));
     }
     .btn.end {
       background: #115f58;
@@ -162,7 +162,7 @@ import type { SessionSource } from '../core/session-outcome';
     }
     small {
       display: block;
-      color: #a12c39;
+      color: var(--negative);
       white-space: normal;
       max-width: 230px;
     }

@@ -1,96 +1,155 @@
 <header class="page-heading">
-  <div>
-    <p class="eyebrow">{{ i18n.label('Finance') }}</p>
-    <h1>{{ i18n.label('Expenses') }}</h1>
+  <h1>{{ i18n.t('Expenses') }}</h1>
+  <div class="inline tools">
+    <div class="date-controls">
+      <ui-icon name="calendar" />
+      <select
+        [(ngModel)]="basis"
+        [attr.aria-label]="i18n.t('Filter by date')"
+        [title]="i18n.t('Filter by date')"
+      >
+        @for (name of dates; track name) {
+          <option [value]="name">{{ i18n.t(name) }}</option>
+        }
+      </select>
+      <select
+        [(ngModel)]="period"
+        [attr.aria-label]="i18n.t('Date range')"
+        [title]="i18n.t('Date range')"
+      >
+        @for (name of periods; track name) {
+          <option [value]="name">{{ i18n.t(name) }}</option>
+        }
+      </select>
+    </div>
+    <button class="btn primary large" (click)="dialog.set('new')">
+      <ui-icon name="plus" />{{ i18n.t('Add expense') }}
+    </button>
   </div>
-  <button class="btn primary large" (click)="dialog.set('new')">
-    <ui-icon name="plus" />{{ i18n.label('Add expense') }}
-  </button>
 </header>
 <account-nav />
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      [attr.aria-label]="i18n.label('Search expenses')"
-      [placeholder]="i18n.label('Search expenses')"
-      [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-    />
-  </div>
-  <select
-    [attr.aria-label]="i18n.label('Category')"
-    [ngModel]="category()"
-    (ngModelChange)="category.set($event)"
-  >
-    <option value="">{{ i18n.label('All categories') }}</option>
-    @for (c of categories; track c) {
-      <option [value]="c">{{ i18n.label(c) }}</option>
-    }</select
-  ><select
-    [attr.aria-label]="i18n.label('Payment status')"
-    [ngModel]="status()"
-    (ngModelChange)="status.set($event)"
-  >
-    <option value="">{{ i18n.label('All payment statuses') }}</option>
-    @for (c of ['Unpaid', 'Partially paid', 'Paid']; track c) {
-      <option [value]="c">{{ i18n.label(c) }}</option>
+@if (period() !== 'All dates') {
+  <div class="custom-range inline">
+    <label
+      >{{ i18n.t('From') }}
+      <input
+        type="date"
+        [value]="range().from"
+        [attr.aria-label]="i18n.t('From')"
+        (change)="changeDate('from', $event.target.value)"
+      />
+    </label>
+    <label
+      >{{ i18n.t('To') }}
+      <input
+        type="date"
+        [value]="range().to"
+        [attr.aria-label]="i18n.t('To')"
+        (change)="changeDate('to', $event.target.value)"
+      />
+    </label>
+    @if (invalidRange()) {
+      <span class="message error" role="alert">{{
+        i18n.t('End date must follow the start date.')
+      }}</span>
     }
-  </select>
-</div>
-<section class="panel">
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          @for (
-            c of [
-              'Expense',
-              'Category',
-              'Expense date',
-              'Due date',
-              'Amount (JOD)',
-              'Total paid',
-              'Remaining balance',
-              'Status',
-            ];
-            track c
-          ) {
-            <th>{{ i18n.label(c) }}</th>
-          }
-        </tr>
-      </thead>
-      <tbody>
-        @for (e of rows(); track e.id) {
-          <tr>
-            <td>
-              <button class="row-link" (click)="selected.set(e.id)">
-                {{ i18n.label(e.description) }}</button
-              ><small>{{ ref(e.id) }}</small>
-            </td>
-            <td>{{ i18n.label(e.category) }}</td>
-            <td>{{ i18n.date(e.date) }}</td>
-            <td>{{ i18n.date(e.due) }}</td>
-            <td>{{ money(e.total) }}</td>
-            <td>{{ money(e.paid) }}</td>
-            <td>{{ money(e.balance) }}</td>
-            <td><ui-badge [value]="e.status" /></td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="8" class="empty">{{ i18n.label('No expenses match this view.') }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
   </div>
+}
+<section class="summary" [attr.aria-label]="i18n.t('Expense summary')" aria-live="polite">
+  @for (metric of summary(); track metric.tone) {
+    <div class="stat" [attr.data-tone]="metric.tone">
+      <div>
+        <span>{{ i18n.t(metric.label) }}</span>
+        <strong>
+          @if (invalidRange()) {
+            —
+          } @else {
+            <bdi dir="ltr">{{ i18n.money(metric.amount) }}</bdi> <small>{{ i18n.t('JOD') }}</small>
+          }
+        </strong>
+      </div>
+      <span class="emblem"><ui-icon [name]="metric.icon" /></span>
+    </div>
+  }
+</section>
+<section class="panel expense-list" aria-labelledby="expense-register">
+  <div class="register-head">
+    <h2 id="expense-register">
+      {{ i18n.t('Expense register') }}<bdi>{{ i18n.number(rows().length) }}</bdi>
+    </h2>
+    <div class="filters">
+      <div class="searchbox">
+        <ui-icon name="search" />
+        <input
+          type="search"
+          [attr.aria-label]="i18n.t('Search expenses')"
+          [placeholder]="i18n.t('Search expenses')"
+          [(ngModel)]="query"
+        />
+      </div>
+      <select [attr.aria-label]="i18n.t('Category')" [(ngModel)]="category">
+        <option value="">{{ i18n.t('All categories') }}</option>
+        @for (c of categories; track c) {
+          <option [value]="c">{{ i18n.label(c) }}</option>
+        }
+      </select>
+      <select [attr.aria-label]="i18n.t('Payment status')" [(ngModel)]="status">
+        <option value="">{{ i18n.t('All payment statuses') }}</option>
+        @for (c of ['Unpaid', 'Partially paid', 'Paid']; track c) {
+          <option [value]="c">{{ i18n.label(c) }}</option>
+        }
+      </select>
+      @if (filtered()) {
+        <button type="button" class="row-link clear" (click)="clearFilters()">
+          <ui-icon name="close" />{{ i18n.t('Clear filters') }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (byPayment() && !invalidRange()) {
+    <div class="range-payment inline">
+      <strong>{{ i18n.t('Payments in range') }} · {{ money(periodPaid()) }}</strong>
+      <small>{{ i18n.t('Includes partial payments. Balances reflect all payments.') }}</small>
+    </div>
+  }
+  @if (rows().length) {
+    <expense-table
+      [rows]="rows()"
+      [byPayment]="byPayment()"
+      (details)="selected.set($event)"
+      (edit)="edit($event)"
+      (undo)="undo($event)"
+    />
+  } @else if (!invalidRange()) {
+    <div class="empty" role="status">
+      <ui-icon [name]="filtered() ? 'search' : 'receipt'" />
+      <p>{{ i18n.t(filtered() ? 'No expenses match this view.' : 'No expenses recorded yet.') }}</p>
+    </div>
+  }
 </section>
 @if (item(); as e) {
-  @if (!dialog()) {
+  @if (!dialog() && !editing() && !review()) {
     <ui-dialog [heading]="i18n.label(e.description)" [wide]="true" (dismissed)="selected.set('')"
       ><div class="stack">
-        <p>{{ ref(e.id) }} · {{ i18n.label(e.category) }} · {{ i18n.date(e.date) }}</p>
-        <ui-badge [value]="e.status" />
+        <div class="inline">
+          <p>
+            <bdi>{{ e.displayRef }}</bdi> · {{ i18n.label(e.category) }} · {{ i18n.date(e.date) }}
+          </p>
+          <ui-badge class="push" [value]="e.status" />
+        </div>
         <dl class="facts">
+          <div>
+            <dt>{{ i18n.t('Due date') }}</dt>
+            <dd>{{ i18n.date(e.due) }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t(e.balance && e.paid ? 'Last payment' : 'Settlement date') }}</dt>
+            <dd>{{ e.lastPayment ? i18n.date(e.lastPayment) : '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ i18n.t('Amount') }}</dt>
+            <dd>{{ money(e.amount) }}</dd>
+          </div>
           <div>
             <dt>{{ i18n.label('Total paid') }}</dt>
             <dd>{{ money(e.paid) }}</dd>
@@ -102,19 +161,33 @@
         </dl>
         <h3>{{ i18n.label('Payment history') }}</h3>
         <payment-history [rows]="payments()" />
-        @if (e.balance > 0) {
-          <div class="form-actions">
+        <div class="form-actions">
+          @if (e.paid > 0) {
+            <button type="button" class="btn" (click)="undo(e.id)">
+              {{ i18n.t('Undo payment') }}
+            </button>
+          }
+          <button class="btn" (click)="edit(e.id)">
+            <ui-icon name="edit" />{{ i18n.t('Edit expense') }}
+          </button>
+          @if (e.balance > 0) {
             <button class="btn primary" (click)="dialog.set('pay')">
               {{ i18n.label('Record expense payment') }}
             </button>
-          </div>
-        }
+          }
+        </div>
       </div></ui-dialog
     >
   }
 }
+@if (review(); as snapshot) {
+  <undo-payment [review]="snapshot" (dismissed)="review.set(null)" />
+}
 @if (dialog() === 'new') {
   <expense-editor (dismissed)="dialog.set('')" />
+}
+@if (editing(); as original) {
+  <expense-editor [original]="original" (dismissed)="editing.set(undefined)" />
 }
 @if (dialog() === 'pay') {
   <account-payment kind="expense" [owner]="selected()" (dismissed)="dialog.set('')" />

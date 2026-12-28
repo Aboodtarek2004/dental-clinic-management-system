@@ -1,5 +1,11 @@
 import { ClinicData } from './models';
-import { consumption, invoiceTotal, sumAmount, supplierAccount } from './accounts';
+import {
+  consumption,
+  expensePaymentsFor,
+  invoiceTotal,
+  sumAmount,
+  supplierAccount,
+} from './accounts';
 
 export const accountReportOptions = [
   { key: 'purchases', title: 'Purchases' },
@@ -62,19 +68,19 @@ export function accountReport(
           'Category',
           'Date',
           'Due date',
+          'Settlement date',
           'Cost (JOD)',
           'Paid by period end (JOD)',
           'Closing balance (JOD)',
         ],
         rows: s.expenses.filter(within).map((e) => {
-          const paid = sumAmount(
-            s.expensePayments.filter((p) => p.expenseId === e.id && p.date <= end),
-          );
+          const { paid, lastPayment } = expensePaymentsFor(s, e.id, end);
           return [
             label(e.description),
             label(e.category),
             formatDate(e.date),
             formatDate(e.due),
+            paid === e.amount && lastPayment ? formatDate(lastPayment) : '—',
             e.amount / 1000,
             paid / 1000,
             (e.amount - paid) / 1000,

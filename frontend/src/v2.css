@@ -1,23 +1,8 @@
-/* V2 desktop palette. The light rail remains available in Appearance. */
-:root:not([data-appearance='ice']) {
-  --rail-bg: linear-gradient(173deg, #103340 0%, #102d3c 62%, #10293a 100%);
-  --rail-text: #eff9fa;
-  --rail-active: #cbf7ea;
-  --rail-active-text: #123c40;
-  --rail-hover: #1e4855;
-  --rail-edge: #0f2e3c;
-  --rail-border: #54818a;
-  --navy: #153747;
-  --blue: #006f66;
-  --blue-hover: #07594f;
-  --blue-soft: #d1efe9;
-  --blue-wash: #eaf8f4;
-  --canvas: #f4f8f9;
-  --ink: #162e3d;
-  --muted: #526878;
-  --line: #d3dfe4;
-  --soft-line: #e3ebed;
-}
+@import './themes.css';
+@import './night.css';
+@import './glass.css';
+@import './glass-charts.css';
+@import './icon-colors.css';
 .visit-actions {
   display: flex;
   align-items: center;
@@ -34,9 +19,9 @@
   font-size: 0.72rem;
   line-height: 1;
   letter-spacing: 0.03em;
-  color: #074d47;
-  background: #a5e9d8;
-  border: 1px solid #84d7c4;
+  color: var(--navy);
+  background: var(--blue-soft);
+  border: 1px solid var(--line);
   border-radius: 6px;
   padding: 5px 6px;
 }
@@ -55,18 +40,32 @@ body .eyebrow {
 }
 body .panel,
 body .dash-panel {
-  border: 1px solid var(--soft-line);
-  border-radius: 15px;
-  box-shadow: 0 3px 10px rgba(20, 54, 68, 0.035);
+  border: 1px solid var(--card-edge);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
 }
 body .btn {
+  border-radius: 10px;
   transition:
     background-color 0.16s,
     border-color 0.16s,
     box-shadow 0.16s;
 }
 body .btn.primary {
-  box-shadow: 0 2px 5px #12334012;
+  background: var(--accent-fill);
+  border-color: transparent;
+  background-origin: border-box;
+  box-shadow: 0 3px 9px color-mix(in srgb, var(--blue) 15%, transparent);
+}
+body .btn.primary:hover {
+  background: var(--blue-hover);
+}
+body .btn:not(.primary, .danger, .send, .remind, .clock, .step-btn, [aria-pressed]):hover {
+  background: var(--blue-wash);
+  border-color: var(--blue-soft);
+}
+body .btn:not(.primary, .danger, .send, .remind, .clock, .step-btn, [aria-pressed]) {
+  border-color: var(--line);
 }
 body .btn.large {
   font-size: 0.96rem;
@@ -74,8 +73,8 @@ body .btn.large {
   padding: 10px 17px;
 }
 body .badge[data-tone='mint'] {
-  color: #096753;
-  background: #dcf6ec;
+  color: var(--positive);
+  background: var(--positive-soft);
 }
 body .badge[data-tone='mint'] i {
   background: #139377;
@@ -117,8 +116,8 @@ app-patient-record ui-allergy-alert {
   gap: 5px 18px;
   padding: 9px 12px;
   font-size: 0.88rem;
-  color: #134f4a;
-  background: #e5f6f2;
+  color: var(--positive);
+  background: var(--positive-soft);
   border-radius: 8px;
 }
 .session-summary b {
@@ -130,8 +129,8 @@ app-patient-record ui-allergy-alert {
 }
 .session-summary.over-estimate,
 .extra-count {
-  background: #fff3d7;
-  color: #814212;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 .extra-count {
   display: inline-block;
@@ -143,7 +142,7 @@ app-patient-record ui-allergy-alert {
 .plan-sessions .completed-line {
   margin-top: 6px;
   font-size: 0.92rem;
-  color: #10735d;
+  color: var(--positive);
   font-weight: 650;
 }
 .step-choices {
@@ -168,7 +167,7 @@ app-patient-record ui-allergy-alert {
   box-shadow: inset 0 0 0 1px var(--blue);
 }
 .step-choices .btn.danger[aria-pressed='true'] {
-  background: #fff1f0;
+  background: var(--negative-soft);
   border-color: #9c3340;
   box-shadow: inset 0 0 0 1px #9c3340;
 }
@@ -176,9 +175,9 @@ app-patient-record ui-allergy-alert {
   font-size: 0.85rem;
   padding: 6px 10px;
   min-height: 36px;
-  border-color: #addbd2;
-  background: #effaf6;
-  color: #096456;
+  border-color: var(--positive-border);
+  background: var(--positive-soft);
+  color: var(--positive);
 }
 .lab-stages {
   list-style: none;
@@ -213,14 +212,14 @@ app-patient-record ui-allergy-alert {
 .lab-stages .complete,
 .lab-stages [aria-current] {
   border-color: #399e8c;
-  color: #086455;
+  color: var(--positive);
 }
 .lab-stages .complete b {
-  background: #ddf5ed;
+  background: var(--positive-soft);
   color: #096455;
 }
 .lab-stages [aria-current] {
-  background: #eef9f6;
+  background: var(--positive-soft);
   font-weight: 720;
   border-color: #096455;
 }

@@ -2,7 +2,7 @@ th {
   text-align: start;
 }
 .late {
-  color: #973746;
+  color: var(--negative);
 }
 .soon {
   color: var(--amber);

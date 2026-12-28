@@ -13,6 +13,7 @@ import {
   type Claim,
 } from '../models';
 import { financialSummary } from '../accounts';
+import { AccountStore } from '../account-store';
 import { provideRouter } from '@angular/router';
 import { Reports } from '../../features/operations/reports';
 import { WorkspaceSearch } from '../../ui/workspace-search';
@@ -217,6 +218,73 @@ describe('connected clinic workspace', () => {
   it('requires an active staff record for the employee', async () => {
     await expect(load([])).rejects.toThrow('invalid employee');
     expect(store.data().patients).toEqual([]);
+  });
+  it('submits a settled expense in one write and refreshes bills and payments', async () => {
+    await load();
+    const row = createDemo(store.today()).expenses[0];
+    const p = {
+      id: 'first',
+      amount: row.amount,
+      date: store.today(),
+      method: 'Cash' as const,
+      reference: '',
+      notes: '',
+    };
+    const pending = TestBed.inject(AccountStore).expense(row, undefined, p);
+    await tick();
+    const post = http.expectOne({ method: 'POST', url: '/api/expenses' });
+    expect(post.request.body).toEqual({ ...row, initialPayment: p });
+    post.flush(null, { headers: updated });
+    await tick();
+    http.expectOne('/api/expenses').flush([row]);
+    http.expectOne('/api/expense-payments').flush([{ ...p, expenseId: row.id }]);
+    await pending;
+    expect(store.data().expensePayments[0].date).toBe(p.date);
+  });
+  it('voids a selected expense payment and refreshes the payment history', async () => {
+    const row = createDemo(store.today()).expenses[0];
+    const payment = {
+      id: 'p1',
+      expenseId: row.id,
+      amount: row.amount,
+      date: store.today(),
+      method: 'Cash' as const,
+      reference: '',
+      notes: '',
+    };
+    await load([person], { '/api/expenses': [row], '/api/expense-payments': [payment] });
+    const pending = TestBed.inject(AccountStore).voidExpensePayment(payment, 0, 'duplicate');
+    await tick();
+    const post = http.expectOne({
+      method: 'POST',
+      url: '/api/expenses/' + row.id + '/payments/p1/void',
+    });
+    expect(post.request.body).toEqual({ reason: 'duplicate', expectedBalance: 0 });
+    post.flush(null, { headers: updated });
+    await tick();
+    http
+      .expectOne('/api/expense-payments')
+      .flush([{ ...payment, voided: { date: store.today(), reason: 'duplicate' } }]);
+    await pending;
+    expect(financialSummary(store.data()).expensesPaid).toBe(0);
+  });
+  it('updates an expense by ID with the current revision and reloads the server row', async () => {
+    const original = createDemo(store.today()).expenses[0];
+    await load([person], { '/api/expenses': [original] });
+    const changed = { ...original, amount: 124125 };
+    const pending = TestBed.inject(AccountStore).expense(changed, original);
+    await tick();
+    const put = http.expectOne({ method: 'PUT', url: '/api/expenses/' + original.id });
+    expect(put.request.body).toEqual(changed);
+    expect(put.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(store.data().expenses[0]).toEqual(original);
+    put.flush(null, { headers: updated });
+    await tick();
+    const get = http.expectOne({ method: 'GET', url: '/api/expenses' });
+    expect(get.request.headers.get('If-Match')).toBe(updated.ETag);
+    get.flush([changed]);
+    await pending;
+    expect(store.data().expenses).toEqual([changed]);
   });
   it('creates a patient with a plain JSON body and publishes the server record', async () => {
     await load();

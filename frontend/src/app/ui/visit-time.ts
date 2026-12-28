@@ -53,7 +53,7 @@ import { timestampDate } from '../core/date';
       white-space: nowrap;
     }
     .live {
-      color: #007768;
+      color: var(--positive);
     }
   `,
 })

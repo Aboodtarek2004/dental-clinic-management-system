@@ -1,11 +1,11 @@
 import { Role } from './models';
 export const financeLinks = [
-  ['Finance overview', '/finance'],
-  ['Expenses', '/finance/expenses'],
-  ['Doctor compensation', '/finance/compensation'],
-  ['Doctor payments', '/finance/doctor-payments'],
-  ['Supplier balances', '/finance/supplier-balances'],
-  ['Financial reports', '/finance/reports'],
+  ['Finance overview', '/finance', 'home'],
+  ['Expenses', '/finance/expenses', 'receipt'],
+  ['Doctor compensation', '/finance/compensation', 'staff'],
+  ['Doctor payments', '/finance/doctor-payments', 'wallet'],
+  ['Supplier balances', '/finance/supplier-balances', 'box'],
+  ['Financial reports', '/finance/reports', 'chart'],
 ];
 export const activePage = {
   paths: 'exact',

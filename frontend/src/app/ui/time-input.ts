@@ -72,9 +72,9 @@ import { LanguageService } from '../core/i18n/language';
       align-items: center;
       padding: 3px;
       min-height: 41px;
-      border: 1px solid #bdcbdc;
+      border: 1px solid var(--field-edge);
       border-radius: 7px;
-      background: #fff;
+      background: var(--surface);
       font-variant-numeric: tabular-nums;
     }
     .clock:focus-within {
@@ -110,7 +110,7 @@ import { LanguageService } from '../core/i18n/language';
       background: var(--blue-wash);
     }
     .period button[aria-pressed='true'] {
-      background: var(--blue);
+      background: var(--theme-accent);
       color: white;
     }
     .clock :focus-visible {

@@ -1,0 +1,146 @@
+@let c = plot();
+@let d = domain();
+<header>
+  <h2>
+    {{ c.title }}
+    @if (c.unit !== 'count') {
+      <small>{{ i.label(c.unit) }}</small>
+    }
+  </h2>
+  @if (c.kind === 'trend') {
+    <div class="modes no-print">
+      @for (mode of [false, true]; track mode) {
+        @let label = i.label(mode ? 'Line chart' : 'Column chart');
+        <button
+          type="button"
+          [title]="label"
+          [attr.aria-label]="label"
+          [attr.aria-pressed]="line() === mode"
+          (click)="line.set(mode)"
+        >
+          <ui-icon [name]="mode ? 'activity' : 'chart'" />
+        </button>
+      }
+    </div>
+  }
+</header>
+@if (c.note) {
+  <p>{{ c.note }}</p>
+}
+@if (!d.length) {
+  <div class="blank"><ui-icon name="chart" />{{ i.label('No activity in this period.') }}</div>
+} @else if (c.kind === 'ring') {
+  @let focus = ring().parts[chosen()];
+  <div class="mix">
+    <div class="donut" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        @for (p of ring().parts; track $index) {
+          <circle
+            cx="60"
+            cy="60"
+            r="49"
+            pathLength="100"
+            fill="none"
+            [attr.stroke]="p.color"
+            [attr.stroke-dasharray]="p.length + ' ' + (100 - p.length)"
+            [attr.stroke-dashoffset]="-p.start"
+            [attr.stroke-width]="chosen() === $index ? 14 : 9"
+            [attr.opacity]="focus && chosen() !== $index ? 0.42 : 1"
+            (pointerenter)="chosen.set($index)"
+            (pointerleave)="chosen.set(-1)"
+          />
+        }
+      </svg>
+      <div class="center">
+        <strong
+          ><bdi>{{ focus ? i.percent(focus.fraction) : i.number(ring().total) }}</bdi></strong
+        >
+        <small>{{ focus ? focus.text : i.label('Total') }}</small>
+      </div>
+    </div>
+    <div class="breakdown">
+      @for (p of ring().parts; track $index; let j = $index) {
+        <button
+          type="button"
+          (pointerenter)="chosen.set(j)"
+          (pointerleave)="chosen.set(-1)"
+          (focus)="chosen.set(j)"
+          (blur)="chosen.set(-1)"
+          (click)="chosen.set(j)"
+          (keydown.escape)="chosen.set(-1)"
+          [class.hot]="chosen() === j"
+        >
+          <i [style.background]="p.color"></i><bdi>{{ p.text }}</bdi>
+          <strong>{{ i.number(p.values[0]) }}</strong>
+          <small
+            ><bdi>{{ i.percent(p.fraction) }}</bdi></small
+          >
+        </button>
+      }
+    </div>
+  </div>
+} @else {
+  @let zoomed = range();
+  @if (c.series.length > 1 || c.spotlight || zoomed) {
+    <div class="legend">
+      @if (c.spotlight) {
+        <strong class="featured-total"
+          ><bdi dir="ltr">{{ i.number(total()) }}</bdi></strong
+        >
+      } @else if (c.series.length > 1) {
+        @for (s of c.series; track $index) {
+          <span><i [style.background]="s.color"></i>{{ s.label }}</span>
+        }
+      }
+      @if (zoomed) {
+        <button
+          type="button"
+          class="zoom no-print"
+          [attr.aria-pressed]="zoom()"
+          [title]="zoomed.points[0].text + ' – ' + zoomed.points[zoomed.points.length - 1].text"
+          (click)="zoom.set(!zoom())"
+        >
+          <ui-icon [name]="zoom() ? 'calendar' : 'search'" />
+          {{ i.t(zoom() ? 'Show full period' : 'Zoom to activity') }}
+        </button>
+      }
+    </div>
+  }
+  @if (c.kind === 'trend') {
+    <trend-plot [plot]="zoom() && zoomed ? zoomed : c" [line]="line()" />
+  } @else {
+    <div class="ranks">
+      @for (p of c.points; track $index) {
+        <div class="item">
+          <div class="name">
+            <span
+              ><bdi>{{ p.text }}</bdi></span
+            >
+            @for (v of p.values; track $index) {
+              <strong [attr.aria-label]="c.series[$index].label + ' ' + i.number(v)">
+                @if (p.values.length > 1) {
+                  <i [style.background]="c.series[$index].color"></i>
+                }
+                <bdi dir="ltr">{{ i.number(v) }}</bdi>
+              </strong>
+            }
+          </div>
+          @for (v of p.values; track $index) {
+            <div class="track">
+              <span
+                [style.width.%]="(100 * abs(v)) / d.length"
+                [style.left.%]="max(0, d.zero + (100 * min(0, v)) / d.length)"
+                [style.background-color]="
+                  v < 0 ? 'var(--chart-5)' : (p.color ?? c.series[$index].color)
+                "
+              ></span>
+              @if (d.zero) {
+                <em [style.left.%]="d.zero"></em>
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  }
+}

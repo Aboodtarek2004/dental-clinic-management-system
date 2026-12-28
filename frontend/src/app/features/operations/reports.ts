@@ -10,17 +10,29 @@ import {
 } from '../../core/account-reports';
 import { clinicActivityReport, laboratoryExpenseReport } from '../../core/clinic-reports';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { monthStart, shiftDay, shiftMonth, startOfWeek } from '../../core/date';
+import { validDate } from '../../core/account-store';
+import { PlotCard } from '../../ui/charts/plot-card';
+import type { Plot } from '../../ui/charts/plot';
+import { ActivityMap } from './activity-map';
+import {
+  clinicTrend,
+  appointmentMix,
+  cashActivity,
+  sessionTime,
+  recordedExpenses,
+  registrations,
+} from './report-activity';
+import { periods, Period, reportRange, movePeriod, comparableRange } from './report-period';
+import { accountCards, sectionPlots } from './section-plots';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
 import { AccountNav } from '../finance/account-ui';
 import { downloadReportWorkbook, type ReportMetric, type ReportScope } from './report-workbook';
 
-type Period = 'Day' | 'Week' | 'Month';
-
 @Component({
   selector: 'app-reports',
-  imports: [QueryStatus, FormsModule, Icon, RouterLink, AccountNav],
+  imports: [QueryStatus, FormsModule, Icon, RouterLink, AccountNav, PlotCard, ActivityMap],
+  styleUrl: './reports.css',
   templateUrl: './reports.html',
 })
 export class Reports {
@@ -46,24 +58,148 @@ export class Reports {
     return this.financePage || this.selectedAccount() ? 'finance' : 'clinic';
   });
 
-  readonly periods: Period[] = ['Day', 'Week', 'Month'];
-  readonly period = signal<Period>('Week');
+  readonly periods = periods;
+  readonly tables = signal(false);
+  readonly period = signal<Period>('Month');
   readonly date = signal(this.store.today());
   readonly exporting = signal(false);
   readonly error = signal('');
-  readonly range = computed(() => {
-    const date = this.date() || this.store.today();
-    switch (this.period()) {
-      case 'Day':
-        return { start: date, end: date };
-      case 'Week': {
-        const start = startOfWeek(date);
-        return { start, end: shiftDay(start, 6) };
-      }
-      case 'Month':
-        return { start: monthStart(date), end: shiftDay(shiftMonth(date, 1), -1) };
-    }
+  readonly anchor = computed(() => (validDate(this.date()) ? this.date() : this.store.today()));
+  readonly range = computed(() => reportRange(this.anchor(), this.period()));
+  readonly priorRange = computed(() =>
+    reportRange(movePeriod(this.anchor(), this.period(), -1), this.period()),
+  );
+  readonly ongoing = computed(
+    () => this.store.today() >= this.range().start && this.store.today() < this.range().end,
+  );
+  readonly comparable = computed(() =>
+    this.ongoing()
+      ? comparableRange(this.priorRange(), this.period(), this.store.today())
+      : this.priorRange(),
+  );
+  readonly comparisonLabel = computed(() =>
+    this.ongoing()
+      ? {
+          Day: 'Previous day',
+          Week: 'Same period last week',
+          Month: 'Same period last month',
+          Year: 'Same period last year',
+        }[this.period()]
+      : this.previousLabel(),
+  );
+  readonly previousLabel = computed(
+    () =>
+      ({
+        Day: 'Previous day',
+        Week: 'Previous week',
+        Month: 'Previous month',
+        Year: 'Previous year',
+      })[this.period()],
+  );
+  move(step: number) {
+    const next = movePeriod(this.anchor(), this.period(), step);
+    if (validDate(next)) this.date.set(next);
+  }
+  readonly activity = computed(() =>
+    this.store
+      .data()
+      .appointments.filter((v) => v.date >= this.range().start && v.date <= this.range().end),
+  );
+  readonly flow = computed(() =>
+    cashActivity(this.store.data(), this.range(), this.period(), this.i18n),
+  );
+  private financeValues(range: ReturnType<typeof reportRange>) {
+    const flow =
+      range === this.range()
+        ? this.flow()
+        : cashActivity(this.store.data(), range, this.period(), this.i18n);
+    const bills = this.store
+      .data()
+      .expenses.filter((e) => e.date >= range.start && e.date <= range.end)
+      .reduce((n, e) => n + e.amount, 0);
+    return [flow.income, flow.out, flow.net, bills].map((v) => v / 1000);
+  }
+  readonly prior = computed(() => {
+    if (
+      this.remote ||
+      this.selectedAccount() ||
+      this.labOnly() ||
+      this.range().start > this.store.today()
+    )
+      return [];
+    const r = this.comparable();
+    if (this.financePage) return this.financeValues(r);
+    const data = this.store.data();
+    const within = (d: string) => d >= r.start && d <= r.end;
+    const income = data.invoices.reduce(
+      (n, item) => n + item.payments.reduce((v, p) => v + (within(p.date) ? p.amount : 0), 0),
+      0,
+    );
+    return [
+      income / 1000,
+      // Bookings include later dates, so compare them with the entire previous period.
+      data.appointments.filter(
+        (v) => v.date >= this.priorRange().start && v.date <= this.priorRange().end,
+      ).length,
+      data.patients.filter((p) => within(p.registered)).length,
+    ];
   });
+  readonly plots = computed<Plot[]>(() => {
+    const sections = this.sections(),
+      i = this.i18n;
+    const forTitle = (title: string) =>
+      sections.filter((s) => s.title === title).flatMap((s) => sectionPlots(s, i));
+    if (this.selectedAccount() || this.labOnly() || this.remote)
+      return sections.flatMap((s) => sectionPlots(s, i));
+    const cash = this.flow();
+    if (this.financePage)
+      return [
+        cash.trend,
+        cash.uses,
+        ...forTitle('Expenses'),
+        ...(this.period() === 'Day'
+          ? []
+          : [recordedExpenses(this.store.data(), this.range(), this.period(), i)]),
+        ...forTitle('Laboratory expenses'),
+        ...forTitle('Doctor earnings').slice(0, 1),
+        cash.sources,
+      ];
+    const visits = this.activity();
+    return [
+      clinicTrend(visits, this.range(), this.period(), i),
+      appointmentMix(visits, i),
+      ...(this.period() === 'Day' ? [] : [sessionTime(visits, this.range(), this.period(), i)]),
+      ...forTitle('Dentist activity'),
+      registrations(this.store.data(), this.range(), this.period(), i),
+      ...forTitle('Session timing'),
+      ...forTitle('Procedures completed'),
+      cash.trend,
+      cash.sources,
+    ];
+  });
+  readonly showTables = computed(() => this.tables() || !this.plots().length);
+  readonly cards = computed<readonly { label: string; value: number; suffix?: string }[]>(() => {
+    const kind = this.selectedAccount(),
+      s = this.sections()[0];
+    return kind && s && !this.metrics().length ? accountCards(kind, s) : this.metrics();
+  });
+  readonly cardIcons = computed(() =>
+    this.scope() === 'clinic'
+      ? ['wallet', 'calendar', 'user-plus', 'card']
+      : this.labOnly()
+        ? ['laboratory', 'check-ring', 'clock']
+        : ['coins', 'card', 'activity', 'receipt'],
+  );
+  readonly abs = Math.abs;
+  readonly activePlots = computed(() =>
+    this.plots().filter((c) => c.points.some((p) => p.values.some((v) => v !== 0))),
+  );
+  readonly selectedTitle = computed(
+    () => this.reportOptions.find((o) => o.key === this.selectedAccount())?.title,
+  );
+  readonly selectedLabName = computed(
+    () => this.store.laboratoryMap().get(this.selectedLaboratoryId() ?? '')?.name,
+  );
 
   private readonly clinicReport = computed(() =>
     clinicActivityReport(this.store.data(), this.range(), this.i18n, (id) =>
@@ -114,6 +250,7 @@ export class Reports {
     const selected = this.selectedAccount();
     if (selected) return [build(selected)];
     return [
+      this.flow().section,
       this.labReport().byLaboratory,
       ...(this.financePage ? [] : this.clinicReport().sections),
       ...accountReportOptions.map(({ key }) => build(key)),
@@ -123,8 +260,17 @@ export class Reports {
   protected readonly metrics = computed((): ReportMetric[] => {
     if (this.remote) return this.remote.hasValue() ? this.remote.value().metrics : [];
     switch (this.scope()) {
-      case 'finance':
-        return [];
+      case 'finance': {
+        if (this.selectedAccount()) return [];
+        const values = this.financeValues(this.range());
+        const labels = [
+          'Cash inflows (JOD)',
+          'Cash outflows (JOD)',
+          'Net cash flow (JOD)',
+          'Expenses recorded (JOD)',
+        ] as const;
+        return labels.map((label, n) => ({ label, value: values[n] }));
+      }
       case 'laboratory': {
         const { cost, paid, balance } = this.labReport().totals;
         return [

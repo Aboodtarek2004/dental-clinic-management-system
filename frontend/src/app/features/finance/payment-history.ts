@@ -1,5 +1,5 @@
 import { Component, input } from '@angular/core';
-import { CashPayment } from '../../core/accounts';
+import { CashPayment, ExpensePayment } from '../../core/accounts';
 import { AccountView } from './account-ui';
 
 @Component({
@@ -34,8 +34,24 @@ import { AccountView } from './account-ui';
             <td>{{ i18n.date(p.date) }}</td>
             <td>{{ i18n.label(p.method) }}</td>
             <td>{{ p.reference || '—' }}</td>
-            <td>{{ p.notes || '—' }}</td>
-            <td class="amount">{{ money(p.amount) }}</td>
+            <td>
+              {{ p.notes || '—' }}
+              @if (p.voided; as voided) {
+                <small class="voided"
+                  >{{ i18n.t('Voided payment') }} · {{ i18n.date(voided.date) }}</small
+                >
+                @if (voided.reason) {
+                  <small>{{ voided.reason }}</small>
+                }
+              }
+            </td>
+            <td class="amount">
+              @if (p.voided) {
+                <s>{{ money(p.amount) }}</s>
+              } @else {
+                {{ money(p.amount) }}
+              }
+            </td>
           </tr>
         } @empty {
           <tr>
@@ -47,5 +63,6 @@ import { AccountView } from './account-ui';
   </div>`,
 })
 export class PaymentHistory extends AccountView {
-  readonly rows = input.required<(CashPayment & { account: string })[]>();
+  readonly rows =
+    input.required<(CashPayment & Pick<ExpensePayment, 'voided'> & { account: string })[]>();
 }

@@ -1,7 +1,7 @@
 :host {
   display: block;
   min-width: 0;
-  --plot-color: #2878d6;
+  --plot-height: 130px;
 }
 .revenue-panel {
   height: 100%;
@@ -36,80 +36,25 @@ select {
   font-size: 0.78rem;
   font-weight: 650;
 }
-.legend {
+.view {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-block: 6px 12px;
+  gap: 4px;
+  margin-block: 12px 8px;
+}
+.view button {
+  padding: 6px 10px;
   color: var(--muted);
-  font-size: 0.8rem;
+  background: transparent;
+  border: none;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  border-radius: 8px;
 }
-.legend i,
-.point {
-  border-radius: 50%;
-  background: var(--plot-color);
-}
-.legend i {
-  width: 7px;
-  height: 7px;
-}
-.figure {
-  display: grid;
-  grid-template: 1fr auto / auto minmax(0, 1fr);
-  gap: 6px 9px;
-  margin: 9px 6px 1px 0;
-  flex: 1;
-  min-height: 133px;
-  align-content: stretch;
-  font-size: 0.68rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-end;
-  line-height: 0;
-}
-.plot {
-  position: relative;
-  min-height: 106px;
-}
-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.grid-line {
-  stroke: var(--soft-line);
-  stroke-width: 1;
-}
-.point {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid white;
-  transform: translate(-50%, -50%);
-}
-.dates {
-  grid-column: 2;
-  height: 19px;
-  position: relative;
-}
-.dates span {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
-  white-space: nowrap;
-}
-.dates .start {
-  transform: none;
-}
-.dates .end {
-  transform: translateX(-100%);
+.view button[aria-pressed='true'] {
+  background: var(--blue-wash);
+  color: var(--blue);
+  font-weight: 650;
 }
 .empty-period {
   flex: 1;
@@ -121,4 +66,39 @@ svg {
   font-size: 0.87rem;
   background: var(--canvas);
   border-radius: 8px;
+}
+@media screen {
+  section.revenue-panel {
+    padding: clamp(17px, 1.55vw, 25px);
+    background: var(--focus-fill);
+    border: 0;
+    color: white;
+    --canvas: #ffffff16;
+    --muted: #ffffffe8;
+    --blue: white;
+    --plot-border: var(--theme-accent);
+    --plot-grid: #ffffff26;
+    --plot-hover: #ffffff1a;
+    --chart-1: white;
+  }
+  select {
+    color: white;
+    background: #ffffff1f;
+    border: 1px solid #ffffff4d;
+    border-radius: 9px;
+  }
+  option {
+    color: var(--ink);
+    background: var(--surface);
+  }
+  .view button[aria-pressed='true'] {
+    color: var(--blue);
+    background: var(--canvas);
+  }
+  .revenue-value small {
+    color: inherit;
+  }
+  .view {
+    margin-bottom: 17px;
+  }
 }

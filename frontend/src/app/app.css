@@ -1,6 +1,6 @@
 :host {
-  --rail: clamp(196px, 15.15vw, 252px);
-  --workspace-gutter: clamp(18px, 1.48vw, 30px);
+  --rail: clamp(204px, 15.3vw, 245px);
+  --workspace-gutter: clamp(18px, 1.86vw, 34px);
   display: block;
   min-height: 100dvh;
 }
@@ -35,7 +35,7 @@
   place-items: center;
   border-radius: 11px;
   color: white;
-  background: linear-gradient(145deg, #3bd3bb, #047869 85%);
+  background: var(--accent-fill);
   box-shadow: inset 0 1px #ffffff55;
 }
 .brand-mark ui-icon {
@@ -52,7 +52,7 @@ nav {
   display: grid;
   align-content: start;
   gap: 4px;
-  margin-top: clamp(24px, 4.75vh, 48px);
+  margin-top: clamp(20px, 3.6vh, 40px);
   min-height: 0;
   overflow: auto;
   scrollbar-width: thin;
@@ -63,22 +63,29 @@ nav button,
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 0 12px;
   min-height: clamp(39px, 5.35vh, 51px);
   border: 0;
-  border-radius: 8px;
+  border-radius: 11px;
   text-align: start;
   text-decoration: none;
   background: transparent;
   color: var(--rail-text);
   font-size: clamp(0.89rem, 1vw, 1.04rem);
-  font-weight: 580;
+  font-weight: 550;
 }
-nav ui-icon,
+nav ui-icon:not([data-art]),
 .appearance-trigger ui-icon {
   width: 21px;
   height: 21px;
+}
+nav > a {
+  padding-inline-end: 6px;
+}
+nav > a > span {
+  line-height: 1.35;
+  text-wrap: balance;
 }
 nav a:hover,
 nav button:hover,
@@ -88,7 +95,17 @@ nav button:hover,
 nav a.active {
   background: var(--rail-active);
   color: var(--rail-active-text);
-  font-weight: 700;
+  font-weight: 720;
+  position: relative;
+}
+nav a.active::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 25%;
+  width: 3px;
+  background: currentColor;
+  border-radius: 4px;
 }
 .branch-arrow {
   margin-inline-start: auto;
@@ -97,11 +114,13 @@ nav a.active {
   transform: rotate(180deg);
 }
 .finance-links {
-  margin-inline-start: 21px;
-  padding-inline-start: 8px;
+  margin-inline-start: 22px;
+  padding-inline-start: 5px;
   border-inline-start: 1px solid var(--rail-border);
 }
 .finance-links a {
+  padding-inline: 6px 2px;
+  gap: 7px;
   min-height: 36px;
   font-size: 0.85rem;
 }
@@ -116,14 +135,15 @@ nav a.active {
 }
 .sample {
   margin-inline-start: auto;
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  border: 1px solid var(--rail-border);
-  background: linear-gradient(90deg, #204c85 50%, #e5f1ff 50%);
-}
-.sample.ice {
-  background: linear-gradient(90deg, #cce4ff 50%, #fff 50%);
+  background: conic-gradient(
+    var(--chart-1) 40%,
+    var(--chart-2) 40% 65%,
+    var(--chart-4) 65% 85%,
+    var(--chart-5) 85%
+  );
 }
 .workspace {
   margin-inline-start: var(--rail);
@@ -144,7 +164,7 @@ main {
   z-index: 40;
   top: -5rem;
   inset-inline-start: 1rem;
-  background: white;
+  background: var(--surface);
   color: var(--navy);
   padding: 12px;
   border: 1px solid;
@@ -161,7 +181,7 @@ main {
   gap: 12px;
   border: 0;
   border-bottom: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   padding: 12px;
   text-align: start;
 }

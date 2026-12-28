@@ -20,6 +20,11 @@ export const canBegin = (
 export const appointmentLabel = (v: Appointment) =>
   isRunning(v) ? 'With dentist' : appointmentNames[v.status];
 export const scheduledAt = (v: Appointment) => new Date(v.date + 'T' + v.start).getTime();
+export const canRemind = (v: Appointment, now: number) =>
+  (v.status === AppointmentStatus.Pending || v.status === AppointmentStatus.Confirmed) &&
+  !v.actualStart &&
+  !v.actualEnd &&
+  scheduledAt(v) > now;
 export const isPast = (v: Appointment, now: number) =>
   !isRunning(v) && (v.status === AppointmentStatus.Completed || scheduledAt(v) < now);
 export const timeOf = (stamp: string | number) => {
