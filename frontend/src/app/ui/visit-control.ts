@@ -6,11 +6,12 @@ import { LanguageService } from '../core/i18n/language';
 import { canBegin, entryKey, isRunning, timeOf } from '../core/visit-timing';
 import { Dialog } from './dialog';
 import { Feedback } from './feedback';
+import { Icon } from './icon';
 import { SessionFinish } from './session-finish';
 import type { SessionSource } from '../core/session-outcome';
 @Component({
   selector: 'ui-visit-control',
-  imports: [SessionFinish, Dialog],
+  imports: [SessionFinish, Dialog, Icon],
   template: `@if (visit(); as v) {
     @if (running(v) || canBegin(v, store.today())) {
       <button
@@ -23,13 +24,7 @@ import type { SessionSource } from '../core/session-outcome';
           i18n.t(running(v) ? 'Patient out' : 'Patient in') + ' · ' + store.patientName(v.patientId)
         "
       >
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          @if (running(v)) {
-            <rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" />
-          } @else {
-            <path d="M4 2L14 8L4 14Z" fill="currentColor" />
-          }
-        </svg>
+        <ui-icon [name]="running(v) ? 'stop' : 'play'" />
         {{ i18n.t(running(v) ? 'Patient out' : 'Patient in') }}
       </button>
       @if (running(v)) {

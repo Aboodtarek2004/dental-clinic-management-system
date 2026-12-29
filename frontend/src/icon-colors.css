@@ -1,12 +1,32 @@
-/* The sidebar and the appearance preview share the same outline artwork. */
+/* The app and each picker sample own a palette. A colorful sample must also
+   work when the rest of the app uses the single theme color. */
+[data-icons='colorful'] {
+  --icon-theme: initial;
+  --mark-fill: 0.21;
+  --rail-blend: 13%;
+}
+[data-icons='theme'] {
+  --icon-theme: var(--blue);
+  --mark-fill: 0.16;
+  --rail-blend: 78%;
+}
+
+/* Color the glyph only. Text, badges, dental findings and plotted data keep
+   their own colors. New symbols default to the current theme. */
+:root[data-icons] body ui-icon[data-mark] {
+  color: color-mix(
+    in srgb,
+    var(--icon-theme, var(--icon-tone, var(--blue))) var(--icon-strength, 100%),
+    currentColor
+  );
+}
 ui-icon[data-art='duotone'] {
-  color: var(--blue);
   width: var(--mark-size, 23px);
   height: var(--mark-size, 23px);
 }
 ui-icon[data-art='duotone'] svg {
   fill: none;
-  fill-opacity: 0.16;
+  fill-opacity: var(--mark-fill, 0.16);
   stroke: var(--mark-outline, currentColor);
   stroke-width: 1.7;
   stroke-linecap: round;
@@ -15,80 +35,148 @@ ui-icon[data-art='duotone'] svg {
 ui-icon[data-art='accent'] {
   width: 1.17em;
   height: 1.17em;
-  color: color-mix(in srgb, var(--blue) 78%, currentColor);
 }
-ui-icon[data-mark='alert'] {
-  color: var(--negative);
+
+[data-mark='home'],
+[data-mark='layers'],
+[data-mark='search'],
+[data-mark='edit'],
+[data-mark='plus'],
+[data-mark='menu'] {
+  --icon-tone: light-dark(#3165dc, #94b8ff);
 }
-/* In light mode a solid or gradient sidebar still needs light strokes.
-   The selected row has its own pale background. */
+[data-mark='calendar'],
+[data-mark='calendar-plus'],
+[data-mark='x-ring'],
+[data-mark='unpaid'],
+[data-mark='trash'],
+[data-mark='activity'],
+[data-mark='stop'],
+[data-mark='alert'] {
+  --icon-tone: light-dark(#d6385c, #ff93ab);
+}
+[data-mark='users'],
+[data-mark='user-plus'],
+[data-mark='phone'],
+[data-mark='capsule'] {
+  --icon-tone: light-dark(#008477, #54dfc9);
+}
+[data-mark='tooth'],
+[data-mark='drop'],
+[data-mark='globe'],
+[data-mark='wifi'] {
+  --icon-tone: light-dark(#037fb9, #69d4ff);
+}
+[data-mark='plan'],
+[data-mark='scalpel'],
+[data-mark='filter'],
+[data-mark='paperclip'] {
+  --icon-tone: light-dark(#8045d9, #c9a4ff);
+}
+[data-mark='laboratory'] {
+  --icon-tone: light-dark(#bd399a, #ff9ede);
+}
+[data-mark='card'],
+[data-mark='receipt'],
+[data-mark='file'],
+[data-mark='file-plus'],
+[data-mark='mail'],
+[data-mark='clipboard'],
+[data-mark='print'] {
+  --icon-tone: light-dark(#166fc8, #76c3ff);
+}
+[data-mark='shield'],
+[data-mark='check'],
+[data-mark='check-ring'],
+[data-mark='play'],
+[data-mark='message-phone'] {
+  --icon-tone: light-dark(#0a8657, #6bddad);
+}
+[data-mark='box'],
+[data-mark='wrench'] {
+  --icon-tone: light-dark(#c45b17, #ffae70);
+}
+[data-mark='coins'],
+[data-mark='wallet'],
+[data-mark='download'] {
+  --icon-tone: light-dark(#00826c, #59dbb6);
+}
+[data-mark='chart'],
+[data-mark='moon'],
+[data-mark='eclipse'],
+[data-mark='database'],
+[data-mark='settings'] {
+  --icon-tone: light-dark(#624cda, #b4a3ff);
+}
+[data-mark='staff'] {
+  --icon-tone: light-dark(#b14f23, #ffb47e);
+}
+[data-mark='sun'],
+[data-mark='clock'],
+[data-mark='partial'],
+[data-mark='bell'],
+[data-mark='bolt'] {
+  --icon-tone: light-dark(#b86a08, #ffc462);
+}
+[data-mark='chevron-left'],
+[data-mark='chevron-right'],
+[data-mark='chevron-down'],
+[data-mark='arrow-left'],
+[data-mark='lock'],
+[data-mark='close'],
+[data-mark='list'] {
+  --icon-tone: light-dark(#526b9b, #a7c3fa);
+}
+
+/* Use the card's own tint when it encodes a category or a series. */
+:is(.tile-icon, .emblem, .symbol, .kind, .payment-status) > ui-icon {
+  --icon-tone: currentColor;
+}
+:root[data-icons='theme'] :is(.kpis article, .account-metric, .summary-card) {
+  --tone: var(--blue);
+}
+:root[data-icons='theme'] :is(.symbol, .kind) {
+  background: var(--blue-wash);
+}
+
+/* Keep a light foreground on filled actions, selected modes and dark panels. */
+:is(.btn.primary, .btn.send, .btn.end, .toast, .stat[data-tone='total'], plot-card.spotlight),
+.display-bar .modes [aria-pressed='true'],
+.controls .seg [aria-pressed='true'] {
+  --icon-strength: 14%;
+}
+.brand-mark,
+.miniature {
+  --icon-theme: white;
+}
+
+/* A solid or gradient rail remains dark even in light mode. The selected
+   row has a light surface and continues to use the normal palette. */
 :root[data-mode='light']:not([data-sidebar='light'])
-  nav[data-icons]
+  :is(.sidebar, .drawer-content)
   :is(button, a:not(.active))
-  > ui-icon[data-art] {
+  > ui-icon {
   color-scheme: dark;
-  --mark-accent: color-mix(in srgb, var(--night-1) 75%, white);
 }
-[data-icons='theme'] ui-icon[data-art] {
-  color: var(--mark-accent, var(--blue));
-  --mark-outline: color-mix(in srgb, var(--rail-text) 78%, currentColor);
+:root[data-mode='light'][data-icons='theme']:not([data-sidebar='light'])
+  :is(.sidebar, .drawer-content)
+  :is(button, a:not(.active))
+  > ui-icon {
+  --icon-theme: color-mix(in srgb, var(--night-1) 75%, white);
 }
-[data-icons='colorful'] {
-  [data-mark='home'] {
-    --section-color: light-dark(#3165dc, #94b8ff);
-  }
-  [data-mark='calendar'] {
-    --section-color: light-dark(#df3c60, #ff93ab);
-  }
-  [data-mark='users'] {
-    --section-color: light-dark(#008b7e, #54dfc9);
-  }
-  [data-mark='tooth'] {
-    --section-color: light-dark(#0386c5, #69d4ff);
-  }
-  [data-mark='plan'] {
-    --section-color: light-dark(#8045d9, #c9a4ff);
-  }
-  [data-mark='laboratory'] {
-    --section-color: light-dark(#bd399a, #ff9ede);
-  }
-  [data-mark='card'],
-  [data-mark='receipt'] {
-    --section-color: light-dark(#166fc8, #76c3ff);
-  }
-  [data-mark='shield'] {
-    --section-color: light-dark(#11864f, #6bdd9d);
-  }
-  [data-mark='box'] {
-    --section-color: light-dark(#ce6118, #ffae70);
-  }
-  [data-mark='coins'],
-  [data-mark='wallet'] {
-    --section-color: light-dark(#00826c, #59dbb6);
-  }
-  [data-mark='chart'] {
-    --section-color: light-dark(#624cda, #b4a3ff);
-  }
-  [data-mark='staff'] {
-    --section-color: light-dark(#b14f23, #ffb47e);
-  }
-  ui-icon[data-art] {
-    color: var(--section-color, var(--mark-accent, var(--blue)));
-    --mark-outline: color-mix(in srgb, currentColor 87%, var(--rail-text));
-  }
-  ui-icon[data-art='duotone'] svg {
-    fill-opacity: 0.21;
-  }
+:is(.sidebar, .drawer-content) nav,
+.icon-sample {
+  --mark-outline: color-mix(in srgb, var(--rail-text) var(--rail-blend), currentColor);
 }
-.icon-sample[data-icons] {
+.icon-sample {
   --rail-text: var(--navy);
 }
-nav[data-icons]
+nav
   :is(a.active, button[aria-expanded='true'], a:hover, button:hover, :focus-visible)
   > ui-icon[data-art] {
   --mark-outline: currentColor;
 }
-nav[data-icons] a.active > ui-icon[data-art='duotone'] svg {
+nav a.active > ui-icon[data-art='duotone'] svg {
   fill-opacity: 0.27;
   stroke-width: 1.9;
 }
@@ -96,6 +184,9 @@ nav[data-icons] a.active > ui-icon[data-art='duotone'] svg {
   --mark-size: 21px;
 }
 @media (forced-colors: active) {
+  :root[data-icons] body ui-icon[data-mark] {
+    color: inherit;
+  }
   ui-icon[data-art='duotone'] svg {
     stroke: currentColor;
     fill-opacity: 0;

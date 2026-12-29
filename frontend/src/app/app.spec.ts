@@ -35,18 +35,27 @@ describe('workspace navigation', () => {
     expect(sections[1]).toEqual(sections[0]);
   });
 
-  it('switches icon colors in both menus without changing the theme or other profiles', async () => {
+  it('switches icons across the app while keeping both picker previews and other profiles independent', async () => {
     TestBed.overrideComponent(Dialog, { set: { template: '<ng-content/>', imports: [] } });
     const fixture = TestBed.createComponent(App);
     const app = fixture.nativeElement as HTMLElement;
     const appearance = TestBed.inject(AppearanceService);
     const clinic = TestBed.inject(ClinicStore);
-    const styles = () =>
-      Array.from(app.querySelectorAll('.sidebar nav, .nav-drawer nav'), (nav) =>
-        nav.getAttribute('data-icons'),
-      );
+    const checkStyle = (style: string) => {
+      expect(document.documentElement.dataset['icons']).toBe(style);
+      for (const area of ['.sidebar nav', '.nav-drawer nav', '.topbar', '.preferences']) {
+        const icons = app.querySelectorAll(area + ' ui-icon');
+        expect(icons.length).toBeGreaterThan(0);
+        for (const icon of icons) {
+          expect(icon.closest('[data-icons]')).toBe(document.documentElement);
+          expect(icon.getAttribute('data-mark')).toBe(
+            icon.querySelector('use')!.getAttribute('href')!.split('#')[1],
+          );
+        }
+      }
+    };
     await fixture.whenStable();
-    expect(styles()).toEqual(['colorful', 'colorful']);
+    checkStyle('colorful');
     app.querySelector<HTMLButtonElement>('.sidebar .appearance-trigger')!.click();
     await fixture.whenStable();
     const select = (id: string) =>
@@ -54,22 +63,28 @@ describe('workspace navigation', () => {
     expect(select('colorful').checked).toBe(true);
     select('theme').click();
     await fixture.whenStable();
-    expect(styles()).toEqual(['theme', 'theme']);
+    checkStyle('theme');
+    const previews = [...app.querySelectorAll('.icon-sample')];
+    expect(previews.map((el) => el.getAttribute('data-icons'))).toEqual(['colorful', 'theme']);
+    expect(app.querySelector('.display-bar ui-icon')!.closest('[data-icons]')).toBe(
+      document.documentElement,
+    );
     expect(appearance.current()).toBe('blue');
     appearance.choose('ice');
     appearance.selectMode('midnight');
     appearance.toggleGlass();
     await fixture.whenStable();
-    expect(styles()).toEqual(['theme', 'theme']);
+    checkStyle('theme');
     clinic.switchProfile('dina');
     await fixture.whenStable();
-    expect(styles()).toEqual(['colorful', 'colorful']);
+    checkStyle('colorful');
     clinic.switchProfile('salma');
     await fixture.whenStable();
+    checkStyle('theme');
     expect(select('theme').checked).toBe(true);
     select('colorful').click();
     await fixture.whenStable();
-    expect(styles()).toEqual(['colorful', 'colorful']);
+    checkStyle('colorful');
     expect(appearance.settings()).toMatchObject({ theme: 'ice', dark: true, glass: true });
   });
 
@@ -142,7 +157,7 @@ describe('workspace navigation', () => {
     try {
       await fixture.whenStable();
       expect(root.textContent).toContain('نقشة القائمة الجانبية');
-      expect(root.textContent).toContain('أيقونات القائمة');
+      expect(root.textContent).toContain('أيقونات البرنامج');
       expect(root.textContent).toContain('ملوّنة');
       expect(root.textContent).toContain('بلون الثيم');
       expect(

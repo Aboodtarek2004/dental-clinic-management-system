@@ -7,6 +7,7 @@ import { routes } from '../app.routes';
 import { ClinicStore } from '../core/clinic-store';
 import { ClinicFiles } from '../core/attachments';
 import { LanguageService } from '../core/i18n/language';
+import { createSampleClinic } from '../core/sample-clinic';
 import { Dialog } from '../ui/dialog';
 
 describe('V2 patient, booking and laboratory screens', () => {
@@ -70,7 +71,8 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(message.value).not.toContain(v.patientId);
     field(phone, '07');
     expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
-    field(phone, '٠٧٩ ١٢٣-٤٥٦٧');
+    // Reserved North American fictional number, entered with Arabic digits.
+    field(phone, '+١ ٢٠٢ ٥٥٥-٠١٠٠');
     field(message, '  ');
     expect(preview.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
     const edited = 'تأكيد الموعد؟\nA & B + 50% #1';
@@ -78,7 +80,7 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(open).not.toHaveBeenCalled();
     await click('فتح واتساب', preview);
     expect(open).toHaveBeenCalledExactlyOnceWith(
-      'https://wa.me/962791234567?text=' + encodeURIComponent(edited),
+      'https://wa.me/12025550100?text=' + encodeURIComponent(edited),
       '_blank',
       'noopener,noreferrer',
     );
@@ -614,10 +616,124 @@ describe('V2 patient, booking and laboratory screens', () => {
       'Preparation still in progress',
     );
     expect(page().querySelector('.plan-sessions')?.textContent).toContain('Crown placement');
-    expect(page().querySelector('.plan-sessions ui-visit-time')?.textContent).toContain(
+    expect(page().querySelector('.session-heading .elapsed')?.textContent).toContain(
       'Actual duration',
     );
+    await click('Details', page().querySelector('.session-history')!);
+    expect(page().querySelector('.session-info:not(.folded) ui-visit-time')?.textContent).toContain(
+      'Entry',
+    );
     expect(store.plans().find((p) => p.id === visit.planId)?.sessions).toHaveLength(1);
+  });
+  it('combines plan status, dentist and search filters without losing counts or hiding the reset', async () => {
+    await go('/plans');
+    const list = page().querySelector('plan-list')!;
+    const marks = [...list.querySelectorAll('.states button ui-icon')];
+    expect(marks.map((icon) => icon.querySelector('use')?.getAttribute('href'))).toEqual([
+      'clinic-marks.svg#layers',
+      'clinic-marks.svg#clock',
+      'clinic-marks.svg#check-ring',
+      'clinic-marks.svg#x-ring',
+    ]);
+    expect(marks.every((icon) => icon.getAttribute('aria-hidden') === 'true')).toBe(true);
+    const counts = () => [...list.querySelectorAll('.states bdi')].map((el) => el.textContent);
+    const rows = () => list.querySelectorAll('tbody tr');
+    expect(counts()).toEqual(['3', '2', '1', '0']);
+    list.querySelectorAll('button')[1].click();
+    await settle();
+    expect(rows()).toHaveLength(2);
+    expect(counts()).toEqual(['3', '2', '1', '0']);
+    field(list.querySelector('select')!, 'omar');
+    await settle();
+    expect(rows()).toHaveLength(1);
+    expect(counts()).toEqual(['1', '1', '0', '0']);
+    expect(rows()[0].querySelector('.person')?.getAttribute('href')).toBe('/patients/P-1043');
+    field(list.querySelector('input')!, 'PL-٠١٠٢');
+    await settle();
+    expect(rows()).toHaveLength(0);
+    await click('Clear filters', list);
+    expect(rows()).toHaveLength(3);
+    field(list.querySelector('input')!, 'PL-٠١٠٢');
+    await settle();
+    expect(counts()).toEqual(['1', '0', '1', '0']);
+    expect(rows()[0].textContent).toContain('Restorative care');
+    expect(rows()[0].querySelector('progress')?.value).toBe(2);
+    await click('Restorative care', list);
+    expect(page().querySelector('.plan-meta')?.textContent).toContain('PL-0102');
+  });
+  it('shows completed procedures separately from sessions and navigates directly to the Arabic session log', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    const sample = createSampleClinic(store.today());
+    const crown = sample.plans.find((p) => p.id === 'PL-0103')!;
+    const fitted = sample.plans.find((p) => p.id === 'PL-0109')!;
+    const cancelled = sample.plans.find((p) => p.status === PlanStatus.Cancelled)!;
+    crown.procedures.push({
+      label: 'Cancelled procedure',
+      status: 'Cancelled',
+      fee: 0,
+      tooth: null,
+    });
+    await store.mutate((data) => ({ ...data, plans: [crown, fitted, cancelled] }));
+    await go('/plans');
+    const [first, second, last] = page().querySelectorAll('plan-list tbody tr');
+    expect(first.querySelector('progress')?.value).toBe(1);
+    expect(first.querySelector('progress')?.max).toBe(2);
+    expect(last.querySelector('progress')).toBeNull();
+    expect(second.querySelector('.sessions')?.textContent.trim()).toBe('1');
+    expect(second.querySelector('.sessions')?.getAttribute('aria-label')).toContain('عرض الجلسات');
+    expect(second.textContent).not.toContain('عرض الجلسات');
+    expect(second.textContent).not.toMatch(/[٠-٩۰-۹]/);
+    second.querySelector<HTMLButtonElement>('.sessions')!.click();
+    await settle();
+    expect(page().querySelector('.plan-meta')?.textContent).toContain('PL-0109');
+    expect(document.activeElement).toBe(page().querySelector('.session-title'));
+    expect(page().querySelectorAll('.session-history li')).toHaveLength(2);
+  });
+  it('keeps Arabic treatment outcomes visible and expands timing for just the selected session', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    const sample = createSampleClinic(store.today());
+    const id = 'PL-0102';
+    const plan = sample.plans.find((p) => p.id === id)!;
+    plan.sessions[1].author = 'Salma Ali';
+    await store.mutate((data) => ({
+      ...data,
+      plans: [plan],
+      appointments: sample.appointments.filter((v) => v.planId === id),
+    }));
+    await go('/plans?plan=' + id);
+    const rows = page().querySelectorAll('.session-history li');
+    expect(rows).toHaveLength(2);
+    const [latest, earlier] = rows;
+    const details = latest.querySelector('.session-info')!;
+    const toggle = latest.querySelector('.session-toggle')!;
+    expect(toggle.getAttribute('aria-controls')).toBe(details.id);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(details.classList.contains('folded')).toBe(true);
+    expect(latest.querySelector('.session-heading')?.textContent).toContain('36 دقيقة');
+    expect(latest.querySelector('.session-heading')?.textContent).not.toContain('AM');
+    expect(latest.querySelector('.session-procedure')?.textContent).toContain('Composite filling');
+    expect(latest.querySelector('.tooth')?.textContent).toContain('السن 16');
+    expect(latest.querySelector('p')?.textContent).toBe('اكتملت الحشوة.');
+    expect(earlier.querySelector('.tooth')).toBeNull();
+    expect(latest.querySelector('a')?.getAttribute('href')).toContain('visit=A-PL-0102-s2');
+    await click('التفاصيل', latest);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(details.classList.contains('folded')).toBe(false);
+    expect(details.textContent).toContain('غرفة 1');
+    expect(details.textContent).toContain('Dr. Lina Saleh');
+    expect(details.textContent).not.toContain('وثّق الجلسة');
+    expect([...details.querySelectorAll('.schedule bdi')].map((t) => t.textContent)).toEqual([
+      '08:00 AM',
+      '08:03 AM',
+      '08:39 AM',
+    ]);
+    await click('التفاصيل', earlier);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(earlier.querySelector('.session-info:not(.folded)')?.textContent).toContain('08:36 AM');
+    expect(earlier.querySelector('.session-meta')?.textContent).toContain('Dr. Lina Saleh');
+    expect(earlier.querySelector('.session-info > small')?.textContent).toContain('Salma Ali');
+    await click('التفاصيل', earlier);
+    expect(page().querySelector('.session-info:not(.folded)')).toBeNull();
   });
   it('keeps estimates on procedures and omits the checklist even for a single procedure', async () => {
     await go('/plans?new=1&patient=P-1042');

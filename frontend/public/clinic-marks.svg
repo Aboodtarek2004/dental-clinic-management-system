@@ -26,6 +26,32 @@
     <rect x="8.5" y="2.5" width="7" height="4.3" rx="1.65" fill="currentColor"/>
     <path d="m8.6 13.45 2.2 2.25 4.75-4.85" stroke="currentColor"/>
   </symbol>
+  <symbol id="layers" viewBox="0 0 24 24">
+    <path d="m11 3-8 4a.8.8 0 0 0 0 1.4l8 4a2.2 2.2 0 0 0 2 0l8-4A.8.8 0 0 0 21 7l-8-4a2.2 2.2 0 0 0-2 0Z" fill="currentColor"/>
+    <path d="m2.7 12 8.3 4.2a2.2 2.2 0 0 0 2 0l8.3-4.2m-18.6 4.3 8.3 4.2a2.2 2.2 0 0 0 2 0l8.3-4.2" stroke="currentColor"/>
+  </symbol>
+  <symbol id="clock" viewBox="0 0 24 24">
+    <path d="M12 2.6a9.4 9.4 0 0 1 8.14 14.1L12 12Z" fill="currentColor" stroke="none"/>
+    <circle cx="12" cy="12" r="9.4"/>
+    <path d="M12 6.8V12l3.9 2.25" stroke="currentColor"/>
+  </symbol>
+  <symbol id="unpaid" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.4" fill="currentColor"/>
+    <path d="M8.25 12h7.5" stroke="currentColor"/>
+  </symbol>
+  <symbol id="partial" viewBox="0 0 24 24">
+    <path d="M12 2.6a9.4 9.4 0 0 0 0 18.8Z" fill="currentColor" stroke="none" fill-opacity=".46"/>
+    <circle cx="12" cy="12" r="9.4"/>
+    <path d="M12 2.6v18.8" stroke="currentColor"/>
+  </symbol>
+  <symbol id="check-ring" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.4" fill="currentColor"/>
+    <path d="m7.95 12.1 2.75 2.8 5.6-5.8" stroke="currentColor"/>
+  </symbol>
+  <symbol id="x-ring" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9.4" fill="currentColor"/>
+    <path d="m9.1 9.1 5.8 5.8m0-5.8-5.8 5.8" stroke="currentColor"/>
+  </symbol>
   <symbol id="laboratory" viewBox="0 0 24 24">
     <path d="M6.4 14q2.8-1.55 5.6 0t5.6 0l3 4.2q1.25 2.8-2.1 2.8h-13q-3.35 0-2.1-2.8Z" fill="currentColor" stroke="none"/>
     <path d="M6.4 14q2.8-1.55 5.6 0t5.6 0" stroke="currentColor"/>

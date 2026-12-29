@@ -6,7 +6,7 @@ import {
   palettes,
   patterns,
   densities,
-  sidebarIcons,
+  iconStyles,
   sidebarStyles,
 } from '../core/appearance';
 import { LanguageService } from '../core/i18n/language';
@@ -27,6 +27,6 @@ export class AppearancePicker {
   readonly options = palettes;
   readonly patterns = patterns;
   readonly densities = densities;
-  readonly sidebarIcons = sidebarIcons;
+  readonly iconStyles = iconStyles;
   readonly sidebarStyles = sidebarStyles;
 }

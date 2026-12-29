@@ -1,101 +1,214 @@
 <header class="page-heading">
-  <div>
-    <p class="eyebrow">{{ i18n.t('Finance workspace') }}</p>
-    <h1>{{ i18n.t('Billing') }}</h1>
+  <h1 id="billing-heading">{{ i18n.t('Billing') }}</h1>
+  <div class="inline">
+    <ui-deleted-records kind="invoices" />
+    <button type="button" class="btn primary large" (click)="adding.set(true)">
+      <ui-icon name="plus" />{{ i18n.t('Create invoice') }}
+    </button>
   </div>
-  <button class="btn primary large" (click)="adding.set(true)">
-    <ui-icon name="plus" />{{ i18n.t('Create invoice') }}
-  </button>
-  <ui-deleted-records kind="invoices" />
 </header>
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      #search
-      [attr.aria-label]="i18n.t('Search invoices')"
-      [placeholder]="i18n.t('Invoice or patient')"
-      [value]="query()"
-      (input)="query.set(search.value)"
-    />
+@if (context()) {
+  <div class="scope">
+    <h2><ui-icon [name]="receivedDate() ? 'calendar' : 'users'" />{{ context() }}</h2>
+    <a class="row-link" routerLink="/billing" (click)="clearFilters()">{{
+      i18n.t('All invoices')
+    }}</a>
   </div>
-  <select
-    #status
-    [attr.aria-label]="i18n.t('Invoice status')"
-    [value]="filter()"
-    (change)="filter.set(status.value)"
-  >
-    <option value="">{{ i18n.t('All statuses') }}</option>
-    <option value="Unpaid">{{ i18n.t('Unpaid') }}</option>
-    <option value="Partially paid">{{ i18n.t('Partially paid') }}</option>
-    <option value="Paid">{{ i18n.t('Paid') }}</option>
-  </select>
-</div>
-<section class="panel">
-  <div class="panel-head">
-    <h2>
-      {{
-        receivedDate()
-          ? i18n.t('Payments received on {date}', { date: i18n.date(receivedDate()) })
-          : i18n.t(patientBalances() ? 'Patient balances' : 'Invoices')
-      }}
-    </h2>
-    @if (receivedDate() || patientBalances()) {
-      <a class="row-link" routerLink="/billing">{{ i18n.t('All invoices') }}</a>
+}
+
+@let totals = summary();
+@let daily = receivedDate();
+@let patients = patientAmounts();
+@let totalLabel = i18n.t(patients ? 'Patient share' : 'Total');
+@let collectedLabel = i18n.t(patients ? 'Paid by patient' : 'Collected to date');
+<dl class="panel summary" [attr.aria-label]="i18n.t('Billing summary')" aria-live="polite">
+  <div>
+    <dt>
+      <ui-icon art="duotone" [name]="daily ? 'coins' : 'card'" />
+      {{ i18n.t(daily ? 'Daily collections' : patients ? 'Patient share' : 'Total invoiced') }}
+    </dt>
+    <dd>
+      <bdi dir="ltr">{{
+        i18n.money(daily ? totals.fromPatient + totals.fromInsurance : totals.total)
+      }}</bdi>
+      <small>{{ i18n.t('JOD') }}</small>
+    </dd>
+  </div>
+  <div>
+    <dt>
+      <ui-icon art="duotone" [name]="daily ? 'users' : 'coins'" />
+      {{ i18n.t(daily ? 'From patients' : patients ? 'Paid by patient' : 'Total collected') }}
+    </dt>
+    <dd>
+      <bdi dir="ltr">{{ i18n.money(daily ? totals.fromPatient : totals.paid) }}</bdi>
+      <small>{{ i18n.t('JOD') }}</small>
+    </dd>
+    @if (!daily && totals.total > 0) {
+      @let ratio = totals.paid / totals.total;
+      <dd class="rate" [style.--fraction]="ratio" [title]="i18n.t('Collection rate')">
+        <bdi dir="ltr">{{ i18n.percent(ratio * 100) }}</bdi>
+      </dd>
     }
   </div>
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('Invoice') }}</th>
-          <th>{{ i18n.t('Patient') }}</th>
-          <th>{{ i18n.t('Status') }}</th>
-          <th class="amount">{{ i18n.t('Total') }}</th>
-          <th class="amount">
-            {{
-              i18n.t(
-                receivedDate()
-                  ? 'Payments received'
-                  : patientBalances()
-                    ? 'Patient balance'
-                    : 'Open balance'
-              )
-            }}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of rows(); track r.invoice.id) {
-          <tr>
-            <td>
-              <a class="row-link" [routerLink]="['/billing', r.invoice.id]">{{
-                r.invoice.id
-              }}</a><small>{{ i18n.date(r.invoice.date) }}</small>
-            </td>
-            <td>{{ r.patient }}</td>
-            <td><ui-badge [value]="r.balance.status" /></td>
-            <td class="amount nowrap">{{ i18n.money(r.balance.total) }} {{ i18n.t('JOD') }}</td>
-            <td class="amount nowrap">
-              {{
-                i18n.money(
-                  receivedDate()
-                    ? r.received
-                    : patientBalances()
-                      ? r.balance.patientBalance
-                      : r.balance.open
-                )
-              }}
-              {{ i18n.t('JOD') }}
-            </td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="5" class="empty">{{ i18n.t('No matching invoices.') }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+  <div>
+    <dt>
+      <ui-icon art="duotone" [name]="daily ? 'shield' : 'clock'" />
+      {{ i18n.t(daily ? 'From insurers' : patients ? 'Patient balance' : 'Open balance') }}
+    </dt>
+    <dd>
+      <bdi dir="ltr">{{
+        i18n.money(daily ? totals.fromInsurance : totals.patientBalance + totals.insurerBalance)
+      }}</bdi>
+      <small>{{ i18n.t('JOD') }}</small>
+    </dd>
+    @if (!daily && !patients && totals.insurerBalance > 0) {
+      <dd class="split">
+        <span>{{ i18n.t('Patients') }}</span><bdi dir="ltr">{{
+          i18n.money(totals.patientBalance)
+        }}</bdi>
+        <span>{{ i18n.t('Insurance') }}</span><bdi dir="ltr">{{
+          i18n.money(totals.insurerBalance)
+        }}</bdi>
+      </dd>
+    }
   </div>
+</dl>
+
+<section #register class="panel register" tabindex="-1" aria-labelledby="billing-heading">
+  <ui-list-filters
+    [tabs]="tabs()"
+    [(status)]="filter"
+    [(query)]="query"
+    [statusLabel]="i18n.t('Invoice status')"
+    [searchLabel]="i18n.t('Search invoices')"
+    [placeholder]="i18n.t('Invoice or patient')"
+  />
+  @if (rows().length) {
+    <div class="table-scroll">
+      <table class="data-table" [attr.aria-label]="context() || i18n.t('Invoices')">
+        <thead>
+          <tr>
+            <th scope="col">{{ i18n.t('Invoice') }}</th>
+            <th scope="col">{{ i18n.t('Patient') }}</th>
+            <th class="center" scope="col">{{ i18n.t(patients ? 'Invoice status' : 'Status') }}</th>
+            <th class="amount" scope="col">{{ totalLabel }}</th>
+            <th class="amount" scope="col">{{ collectedLabel }}</th>
+            <th class="amount" scope="col">{{ finalColumn() }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of visible(); track r.invoice.id) {
+            <tr>
+              <td class="identity">
+                <a class="row-link" [routerLink]="['/billing', r.invoice.id]"
+                  ><bdi dir="ltr">{{ r.invoice.id }}</bdi></a
+                >
+                <small
+                  ><time [attr.datetime]="r.invoice.date">{{
+                    i18n.date(r.invoice.date)
+                  }}</time></small
+                >
+              </td>
+              <td>
+                <a
+                  class="person"
+                  [routerLink]="
+                    store.canOpenPatient(r.invoice.patientId)
+                      ? ['/patients', r.invoice.patientId]
+                      : null
+                  "
+                >
+                  <span class="avatar small" [attr.data-tint]="r.tint" aria-hidden="true">{{
+                    r.initials
+                  }}</span>
+                  <bdi>{{ r.patient }}</bdi>
+                </a>
+              </td>
+              <td class="center state">
+                <span class="badge" [attr.data-tone]="r.tone"
+                  ><i aria-hidden="true"></i>{{ i18n.label(r.balance.status) }}</span
+                >
+              </td>
+              <td class="amount" [attr.data-label]="totalLabel">
+                <span
+                  ><bdi dir="ltr">{{ i18n.money(r.total) }}</bdi
+                  ><small>{{ i18n.t('JOD') }}</small></span
+                >
+              </td>
+              <td class="amount" [attr.data-label]="collectedLabel">
+                <div class="collected">
+                  <span
+                    ><bdi dir="ltr">{{ i18n.money(r.paid) }}</bdi
+                    ><small>{{ i18n.t('JOD') }}</small></span
+                  >
+                  @if (r.total > 0) {
+                    @let percentage = i18n.percent((r.paid / r.total) * 100);
+                    <progress
+                      [value]="r.paid"
+                      [max]="r.total"
+                      [class.finished]="r.paid === r.total"
+                      [attr.aria-label]="i18n.t('Collection rate') + ' · ' + r.invoice.id"
+                      [attr.aria-valuetext]="percentage"
+                      [title]="percentage"
+                    ></progress>
+                  }
+                </div>
+              </td>
+              <td
+                class="amount outstanding"
+                [attr.data-label]="finalColumn()"
+                [class.settled]="!r.amount || daily"
+              >
+                <span
+                  ><bdi dir="ltr">{{ i18n.money(r.amount) }}</bdi
+                  ><small>{{ i18n.t('JOD') }}</small></span
+                >
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pages() > 1) {
+      <div class="pager no-print">
+        <span aria-live="polite">{{
+          i18n.t('Page {page} of {total}', {
+            page: i18n.number(page()),
+            total: i18n.number(pages()),
+          })
+        }}</span>
+        <div class="inline">
+          <button
+            type="button"
+            class="btn"
+            [disabled]="page() === 1"
+            (click)="changePage(page() - 1, register)"
+          >
+            <ui-icon name="chevron-left" />{{ i18n.t('Previous') }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            [disabled]="page() === pages()"
+            (click)="changePage(page() + 1, register)"
+          >
+            {{ i18n.t('Next') }}<ui-icon name="chevron-right" />
+          </button>
+        </div>
+      </div>
+    }
+  } @else {
+    @let filtered = query() || filter();
+    <div class="empty" role="status">
+      <ui-icon [name]="filtered ? 'search' : 'receipt'" />
+      <p>{{ i18n.t(filtered || context() ? 'No matching invoices.' : 'No invoices yet.') }}</p>
+      @if (filtered) {
+        <button type="button" class="row-link" (click)="clearFilters()">
+          {{ i18n.t('Clear filters') }}
+        </button>
+      }
+    </div>
+  }
 </section>
 @if (adding()) {
   @defer (on immediate) {

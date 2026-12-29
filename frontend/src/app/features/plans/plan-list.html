@@ -1,0 +1,116 @@
+<section class="panel" aria-labelledby="plans-heading">
+  <ui-list-filters
+    [tabs]="tabs()"
+    [(status)]="status"
+    [(query)]="query"
+    [statusLabel]="i18n.t('Plan status')"
+    [searchLabel]="i18n.t('Search treatment plans')"
+    [placeholder]="i18n.t('Plan or patient')"
+  >
+    @if (dentists().length > 1 || dentist()) {
+      <select [attr.aria-label]="i18n.t('Dentist')" [(ngModel)]="dentist">
+        <option value="">{{ i18n.t('All dentists') }}</option>
+        @for (doctor of dentists(); track doctor[0]) {
+          <option [value]="doctor[0]">{{ doctor[1] }}</option>
+        }
+      </select>
+    }
+  </ui-list-filters>
+  @if (visible().length) {
+    <table class="data-table" [attr.aria-label]="i18n.t('Treatment plans')">
+      <thead>
+        <tr>
+          <th scope="col">{{ i18n.t('Plan') }}</th>
+          <th scope="col">{{ i18n.t('Patient') }}</th>
+          <th scope="col">{{ i18n.t('Dentist') }}</th>
+          <th scope="col">{{ i18n.t('Procedure progress') }}</th>
+          <th scope="col" class="center">{{ i18n.t('Sessions') }}</th>
+          <th scope="col" class="center">{{ i18n.t('Status') }}</th>
+          <th scope="col" class="amount">{{ i18n.t('Estimate') }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of visible(); track row.plan.id) {
+          @let p = row.plan;
+          <tr>
+            <td class="identity">
+              <button class="row-link" type="button" (click)="details.emit(p.id)">
+                <bdi>{{ p.title }}</bdi>
+              </button>
+              <small
+                ><bdi dir="ltr">{{ p.id }}</bdi></small
+              >
+            </td>
+            <td class="patient">
+              <a class="person" [routerLink]="['/patients', p.patientId]">
+                <span class="avatar small" [attr.data-tint]="row.tint" aria-hidden="true">{{
+                  row.initials
+                }}</span>
+                <bdi>{{ row.patient }}</bdi>
+              </a>
+            </td>
+            <td class="doctor" [attr.data-label]="i18n.t('Dentist')">
+              <bdi>{{ row.doctor }}</bdi>
+            </td>
+            <td [attr.data-label]="i18n.t('Procedure progress')">
+              @if (row.total) {
+                @let description =
+                  i18n.t('{done} of {total} procedures completed', {
+                    done: row.done,
+                    total: row.total,
+                  });
+                <div class="progress" [title]="description">
+                  <progress
+                    [class.finished]="row.done === row.total"
+                    [value]="row.done"
+                    [max]="row.total"
+                    [attr.aria-label]="i18n.t('Procedure progress') + ' · ' + p.title"
+                    [attr.aria-valuetext]="description"
+                  ></progress>
+                  <bdi dir="ltr" aria-hidden="true"
+                    >{{ i18n.number(row.done) }} / {{ i18n.number(row.total) }}</bdi
+                  >
+                </div>
+              } @else {
+                <span class="muted">—</span>
+              }
+            </td>
+            <td class="center" [attr.data-label]="i18n.t('Sessions')">
+              <button
+                class="sessions"
+                type="button"
+                (click)="sessions.emit(p.id)"
+                [title]="i18n.t('View sessions')"
+                [attr.aria-label]="
+                  i18n.t('View sessions') + ' · ' + p.title + ' · ' + i18n.number(row.sessions)
+                "
+              >
+                <ui-icon name="calendar" />
+                {{ i18n.number(row.sessions) }}
+                <ui-icon name="chevron-right" />
+              </button>
+            </td>
+            <td class="state center"><ui-badge [value]="planNames[p.status]" /></td>
+            <td class="amount" [attr.data-label]="i18n.t('Estimate')">
+              <span
+                ><bdi dir="ltr">{{ i18n.money(row.amount) }}</bdi>
+                <small>{{ i18n.t('JOD') }}</small></span
+              >
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    @let filtered = status() || query() || dentist();
+    <div class="empty" role="status">
+      <ui-icon [name]="filtered ? 'search' : 'plan'" />
+      <p>{{ i18n.t(filtered ? 'No matching treatment plans.' : 'No treatment plans yet.') }}</p>
+      @if (filtered) {
+        <button type="button" class="row-link" (click)="clearFilters()">
+          {{ i18n.t('Clear filters') }}
+        </button>
+      }
+    </div>
+  }
+</section>

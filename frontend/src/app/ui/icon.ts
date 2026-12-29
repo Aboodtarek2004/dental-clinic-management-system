@@ -3,7 +3,7 @@ import { Component, input } from '@angular/core';
   selector: 'ui-icon',
   host: {
     'aria-hidden': 'true',
-    '[attr.data-mark]': 'art() ? name() : null',
+    '[attr.data-mark]': 'name()',
     '[attr.data-art]': 'art()',
   },
   template: `<svg viewBox="0 0 24 24" focusable="false">

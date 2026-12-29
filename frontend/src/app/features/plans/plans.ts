@@ -1,10 +1,18 @@
-import { AppointmentStatus, Plan, PlanStatus, planStatuses } from '../../core/models';
+import { AppointmentStatus, PlanStatus, planStatuses } from '../../core/models';
 import { appointmentLabel } from '../../core/visit-timing';
 import { planNames } from '../../core/contracts';
-import { Component, computed, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore } from '../../core/clinic-store';
 import { subtotal } from '../../core/finance';
@@ -13,13 +21,14 @@ import { VisitControl } from '../../ui/visit-control';
 import { ReminderButton } from '../../ui/appointment-reminder';
 import { AllergyAlert } from '../../ui/allergy-alert';
 import { SessionFinish } from '../../ui/session-finish';
-import { procedureRows, sessionProgress } from '../../core/plan-sessions';
+import { procedureRows, sessionCount, sessionProgress } from '../../core/plan-sessions';
 import type { SessionSource } from '../../core/session-outcome';
 import { timestampDate } from '../../core/date';
 import { Icon } from '../../ui/icon';
 import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { PlanEditor } from './plan-editor';
+import { PlanList } from './plan-list';
 import { ProcedurePosting } from './procedure-posting';
 import { procedureStatus } from '../../core/doctor-accounting';
 @Component({
@@ -31,6 +40,7 @@ import { procedureStatus } from '../../core/doctor-accounting';
     Badge,
     Dialog,
     PlanEditor,
+    PlanList,
     ProcedurePosting,
     VisitTime,
     VisitControl,
@@ -39,6 +49,7 @@ import { procedureStatus } from '../../core/doctor-accounting';
     AllergyAlert,
   ],
   templateUrl: './plans.html',
+  styleUrl: './plans.css',
 })
 export class Plans {
   readonly AppointmentStatus = AppointmentStatus;
@@ -48,11 +59,11 @@ export class Plans {
   readonly i18n = inject(LanguageService);
   readonly store = inject(ClinicStore);
   private readonly params = inject(ActivatedRoute).snapshot.queryParamMap;
-  readonly query = signal('');
-  private readonly searchTerm = computed(() => searchText(this.query()));
-  readonly status = signal<PlanStatus | ''>('');
+  private readonly injector = inject(Injector);
+  private readonly sessionTitle = viewChild<ElementRef<HTMLElement>>('sessionTitle');
   readonly adding = signal(this.params.has('new'));
   readonly selected = signal(this.params.get('plan') ?? '');
+  readonly expandedSession = signal<string | null>(null);
   readonly preset = this.params.get('patient') ?? '';
   readonly tooth = this.params.get('tooth') ? Number(this.params.get('tooth')) : null;
   readonly dateOf = timestampDate;
@@ -88,24 +99,11 @@ export class Plans {
       .filter((v) => !logged.has(v.id))
       .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
   });
-  count(plan: Plan) {
-    return plan.sessions.filter((s) => !s.labOrderId).length;
-  }
+  readonly count = sessionCount;
   readonly statuses = planStatuses;
   readonly procedureStatus = procedureStatus;
   readonly posting = signal<{ index?: number; next?: PlanStatus } | null>(null);
   readonly total = subtotal;
-  readonly list = computed(() =>
-    this.store
-      .plans()
-      .filter(
-        (p) =>
-          (!this.status() || p.status === this.status()) &&
-          searchText(p.title + ' ' + p.id + ' ' + this.store.patientName(p.patientId)).includes(
-            this.searchTerm(),
-          ),
-      ),
-  );
   readonly plan = computed(() => this.store.plans().find((p) => p.id === this.selected()));
   readonly labOrders = computed(() =>
     this.store.labOrders().filter((o) => o.planId === this.selected()),
@@ -113,9 +111,23 @@ export class Plans {
   readonly invoice = computed(() =>
     this.store.data().invoices.find((i) => i.planId === this.selected()),
   );
-  open(id: string): void {
+  open(id: string, showSessions = false): void {
     this.selected.set(id);
+    this.expandedSession.set(null);
     this.writing.set(null);
+    if (showSessions) {
+      afterNextRender(
+        () => {
+          const heading = this.sessionTitle()?.nativeElement;
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView?.({ block: 'start', inline: 'nearest' });
+        },
+        { injector: this.injector },
+      );
+    }
+  }
+  toggleSession(id: string): void {
+    this.expandedSession.update((current) => (current === id ? null : id));
   }
   changeStatus(status: PlanStatus): void {
     this.posting.set({ next: status });

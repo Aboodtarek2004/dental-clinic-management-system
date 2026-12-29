@@ -189,7 +189,7 @@ input {
     0 -4px,
     0 4px;
 }
-.sidebar-details {
+.display-details {
   display: grid;
   grid-template-columns: 1.25fr 1fr;
   column-gap: 18px;
@@ -200,7 +200,7 @@ input {
   --mark-size: 18px;
 }
 @media (max-width: 720px) {
-  .sidebar-details {
+  .display-details {
     grid-template-columns: 1fr;
   }
 }

@@ -120,7 +120,7 @@ export const densities = [
   { id: 'regular', label: 'Comfortable' },
   { id: 'compact', label: 'Compact' },
 ] as const;
-export const sidebarIcons = [
+export const iconStyles = [
   { id: 'colorful', label: 'Colorful' },
   { id: 'theme', label: 'Theme color' },
 ] as const;
@@ -139,7 +139,7 @@ interface Preferences {
   night: Exclude<DisplayMode, 'light'>;
   glass: boolean;
   sidebar?: Sidebar;
-  icons: (typeof sidebarIcons)[number]['id'];
+  icons: (typeof iconStyles)[number]['id'];
   pattern: (typeof patterns)[number]['id'];
   density: (typeof densities)[number]['id'];
 }
@@ -177,6 +177,7 @@ export class AppearanceService {
       root.dataset['mode'] = this.mode();
       root.dataset['glass'] = String(this.settings().glass);
       root.dataset['sidebar'] = this.sidebar();
+      root.dataset['icons'] = this.settings().icons;
       root.dataset['pattern'] = this.settings().pattern;
       root.dataset['density'] = this.settings().density;
       root.style.setProperty('--theme-accent', palette.accent);
@@ -240,7 +241,7 @@ export class AppearanceService {
         night: saved?.night === 'midnight' ? 'midnight' : 'dark',
         theme: palettes.find((p) => p.id === saved?.theme)?.id ?? defaults.theme,
         sidebar: sidebarStyles.find((p) => p.id === saved?.sidebar)?.id,
-        icons: sidebarIcons.find((p) => p.id === saved?.icons)?.id ?? defaults.icons,
+        icons: iconStyles.find((p) => p.id === saved?.icons)?.id ?? defaults.icons,
         pattern: patterns.find((p) => p.id === saved?.pattern)?.id ?? defaults.pattern,
         density: densities.find((p) => p.id === saved?.density)?.id ?? defaults.density,
       };

@@ -3,6 +3,7 @@ import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from '../../app.routes';
 import { ClinicStore } from '../../core/clinic-store';
+import { createSampleClinic } from '../../core/sample-clinic';
 import { LanguageService } from '../../core/i18n/language';
 import { Dialog } from '../../ui/dialog';
 import { expenseAccount, purchaseAccount } from '../../core/accounts';
@@ -507,12 +508,15 @@ describe('finance pages', () => {
     const billing = await harness.navigateByUrl('/billing', Billing);
     const first = billing.rows()[0];
     const search = page().querySelector<HTMLInputElement>('[aria-label="Search invoices"]')!;
-    const status = page().querySelector<HTMLSelectElement>('[aria-label="Invoice status"]')!;
+    const status = [
+      ...page().querySelectorAll<HTMLButtonElement>('[aria-label="Invoice status"] button'),
+    ].find((button) => button.textContent.includes(first.balance.status))!;
     search.value = first.invoice.id;
     search.dispatchEvent(new Event('input'));
-    status.value = first.balance.status;
-    status.dispatchEvent(new Event('change'));
+    status.click();
     harness.detectChanges();
+    expect(billing.filter()).toBe(first.balance.status);
+    expect(status.getAttribute('aria-pressed')).toBe('true');
     expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
     expect(billing.rows()[0]).toBe(first);
 
@@ -522,6 +526,93 @@ describe('finance pages', () => {
     await store.savePatient({ ...store.patient(first.invoice.patientId)!, name: search.value });
     await harness.fixture.whenStable();
     expect(page().querySelector('tbody')!.textContent).toContain('Renamed patient');
+  });
+  it('summarizes every matching invoice across pages and splits the unpaid amount by payer', async () => {
+    const sample = createSampleClinic(store.today());
+    await store.mutate((data) => ({ ...data, invoices: sample.invoices.slice(0, 13) }));
+    const billing = await harness.navigateByUrl('/billing', Billing);
+    const overall = billing.summary();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(12);
+    expect(overall.total).toBe(overall.paid + overall.patientBalance + overall.insurerBalance);
+    await click('Next');
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(billing.page()).toBe(2);
+    expect(billing.summary()).toEqual(overall);
+
+    const search = page().querySelector<HTMLInputElement>('[aria-label="Search invoices"]')!;
+    search.value = 'inv-٠٢٤٨';
+    search.dispatchEvent(new Event('input'));
+    harness.detectChanges();
+    expect(billing.page()).toBe(1);
+    expect(billing.tabs().map((tab) => tab.count)).toEqual([1, 0, 1, 0]);
+    expect(billing.summary()).toMatchObject({
+      total: 100000,
+      paid: 30000,
+      patientBalance: 20000,
+      insurerBalance: 50000,
+    });
+    expect([...page().querySelectorAll('.split bdi')].map((n) => n.textContent)).toEqual([
+      '20',
+      '50',
+    ]);
+    expect(page().querySelector('.rate')?.textContent).toContain('30%');
+    expect(page().querySelector('progress')?.getAttribute('aria-valuetext')).toBe('30%');
+
+    page().querySelectorAll<HTMLButtonElement>('.states button')[1].click();
+    harness.detectChanges();
+    expect(billing.summary().total).toBe(0);
+    expect(page().querySelector('tbody')).toBeNull();
+    await click('Clear filters');
+    expect(search.value).toBe('');
+    expect(billing.summary()).toEqual(overall);
+  });
+  it('separates daily receipts from lifetime collections and scopes patient balances to their share', async () => {
+    const date = store.today();
+    const invoice = createSampleClinic(date).invoices[0];
+    invoice.payments = [
+      { ...invoice.payments[0], date: shiftDay(date, -1) },
+      { id: 'p', payer: 'Patient', date, amount: 5000, method: 'Cash' },
+      { id: 'i', payer: 'Insurer', date, amount: 10000, method: 'Bank transfer' },
+    ];
+    await store.mutate((data) => ({ ...data, invoices: [invoice] }));
+    const numbers = (selector: string) =>
+      [...page().querySelectorAll(selector)].map((n) => n.textContent);
+    const summary = () => numbers('.summary dd:not(.rate, .split) > bdi');
+    const row = () => numbers('td.amount bdi');
+    await harness.navigateByUrl('/billing?received=' + date, Billing);
+    expect(summary()).toEqual(['15', '5', '10']);
+    expect(row()).toEqual(['100', '45', '15']);
+    expect(page().querySelector('.rate')).toBeNull();
+    await harness.navigateByUrl('/billing?balance=patient', Billing);
+    expect(summary()).toEqual(['50', '35', '15']);
+    expect(row()).toEqual(summary());
+    expect(page().querySelector('.rate')?.textContent).toContain('70%');
+    await harness.navigateByUrl('/billing', Billing);
+    expect(summary()).toEqual(['100', '45', '55']);
+    expect(row()).toEqual(summary());
+  });
+  it('handles a fully discounted invoice without invalid percentages or a restricted patient link', async () => {
+    await store.mutate((data) => ({
+      ...data,
+      invoices: [
+        {
+          id: 'INV-0300',
+          patientId: 'P-1042',
+          date: store.today(),
+          planId: null,
+          items: [{ label: 'Checkup', fee: 20000, tooth: null }],
+          discount: 20000,
+          insurerShare: 0,
+          payments: [],
+        },
+      ],
+    }));
+    store.switchProfile('rana');
+    await harness.navigateByUrl('/billing', Billing);
+    expect(page().querySelector('tbody .badge')?.textContent).toContain('Paid');
+    expect(page().querySelector('.rate, progress')).toBeNull();
+    expect(page().querySelector('a.person[href]')).toBeNull();
+    expect(page().querySelector('a[href="/billing/INV-0300"]')).toBeTruthy();
   });
   it('allows Billing to change the invoice rate without changing the staff suggestion or payment receipts', async () => {
     await harness.navigateByUrl('/billing/INV-0248');

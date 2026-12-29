@@ -1,77 +1,10 @@
 <header class="page-heading">
-  <div>
-    <p class="eyebrow">{{ i18n.t('Clinical workspace') }}</p>
-    <h1>{{ i18n.t('Treatment plans') }}</h1>
-  </div>
+  <h1 id="plans-heading">{{ i18n.t('Treatment plans') }}</h1>
   <button class="btn primary large" (click)="adding.set(true)">
     <ui-icon name="plus" />{{ i18n.t('New treatment plan') }}
   </button>
 </header>
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      [attr.aria-label]="i18n.t('Search treatment plans')"
-      [placeholder]="i18n.t('Plan or patient')"
-      [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-    />
-  </div>
-  <select
-    [attr.aria-label]="i18n.t('Plan status')"
-    [ngModel]="status()"
-    (ngModelChange)="status.set($event)"
-  >
-    <option value="">{{ i18n.t('All statuses') }}</option>
-    @for (s of statuses; track s) {
-      <option [ngValue]="s">{{ i18n.label(planNames[s]) }}</option>
-    }
-  </select>
-</div>
-<section class="panel">
-  <div class="table-scroll">
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>{{ i18n.t('Plan') }}</th>
-          <th>{{ i18n.t('Patient') }}</th>
-          <th>{{ i18n.t('Dentist') }}</th>
-          <th>{{ i18n.t('Treatment sessions') }}</th>
-          <th>{{ i18n.t('Status') }}</th>
-          <th class="amount">{{ i18n.t('Estimate') }}</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (p of list(); track p.id) {
-          <tr>
-            <td>
-              <button class="row-link" (click)="open(p.id)">{{ p.title }}</button><small>{{
-                p.id
-              }}</small>
-            </td>
-            <td>
-              <a class="row-link" [routerLink]="['/patients', p.patientId]">{{
-                store.patientName(p.patientId)
-              }}</a>
-            </td>
-            <td>{{ store.staffName(p.dentistId) }}</td>
-            <td>
-              <button class="row-link" (click)="open(p.id)">
-                <bdi dir="ltr">{{ i18n.number(count(p)) }}</bdi>
-                · {{ i18n.t('View sessions') }}
-              </button>
-            </td>
-            <td><ui-badge [value]="planNames[p.status]" /></td>
-            <td class="amount nowrap">{{ i18n.money(total(p.procedures)) }} {{ i18n.t('JOD') }}</td>
-          </tr>
-        } @empty {
-          <tr>
-            <td colspan="6" class="empty">{{ i18n.t('No matching treatment plans.') }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
-  </div>
-</section>
+<plan-list (details)="open($event)" (sessions)="open($event, true)" />
 @if (adding()) {
   <plan-editor
     [patientId]="preset"
@@ -91,9 +24,13 @@
   } @else {
     <ui-dialog [heading]="p.title" [wide]="true" (dismissed)="selected.set('')"
       ><div class="stack">
-        <p>
-          {{ p.id }} · <strong>{{ store.patientName(p.patientId) }}</strong> ·
-          {{ store.staffName(p.dentistId) }} · {{ i18n.date(p.date) }}
+        <p class="plan-meta">
+          <bdi>{{ p.id }}</bdi>
+          <strong
+            ><bdi>{{ store.patientName(p.patientId) }}</bdi></strong
+          >
+          <bdi>{{ store.staffName(p.dentistId) }}</bdi>
+          <time [attr.datetime]="p.date">{{ i18n.date(p.date) }}</time>
         </p>
         <ui-allergy-alert [patientId]="p.patientId" />
         <div class="inline">
@@ -131,7 +68,7 @@
                     }
                   </td>
                   <td>{{ row.tooth ?? '—' }}</td>
-                  <td>
+                  <td class="procedure-status">
                     <ui-badge [value]="procedureStatus(p, row)" />
                     @if (
                       p.status !== PlanStatus.Cancelled && procedureStatus(p, row) !== 'Cancelled'
@@ -164,7 +101,10 @@
         </div>
         <section class="plan-sessions stack">
           <div class="inline">
-            <h3>{{ i18n.t('Treatment sessions') }} · {{ i18n.number(count(p)) }}</h3>
+            <h3 class="session-title" #sessionTitle tabindex="-1">
+              {{ i18n.t('Treatment sessions') }}
+              <span>{{ i18n.number(count(p)) }}</span>
+            </h3>
             @if (progress()?.additional) {
               <span class="extra-count"
                 >{{ i18n.t('Extra sessions') }} · {{ i18n.number(progress()!.additional) }}</span
@@ -189,19 +129,20 @@
             }
           </div>
           @if (appointments().length) {
-            <div>
-              <small>{{ i18n.t('Appointments') }}</small>
+            <div class="session-bookings">
+              <h4>{{ i18n.t('Appointments') }}</h4>
               <ul class="note-list">
                 @for (v of appointments(); track v.id) {
                   <li class="inline">
                     <a
-                      class="row-link"
+                      class="row-link booking-date"
                       routerLink="/appointments"
                       [queryParams]="{ visit: v.id, date: v.date }"
                     >
-                      {{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi>
+                      <time [attr.datetime]="v.date">{{ i18n.date(v.date) }}</time>
+                      <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi>
                     </a>
-                    <span>{{ store.roomName(v.roomId) }}</span>
+                    <small>{{ store.roomName(v.roomId) }}</small>
                     <ui-badge class="push" [value]="appointmentLabel(v)" />
                     @if (v.actualStart || v.status === AppointmentStatus.Completed) {
                       <ui-visit-time [visit]="v" />
@@ -212,32 +153,78 @@
                 }
               </ul>
             </div>
+            @if (history().length) {
+              <h4 class="history-title">{{ i18n.t('Session history') }}</h4>
+            }
           }
-          <ul class="note-list">
-            @for (item of history(); track item.entry.id) {
+          <ul class="session-history">
+            @for (item of history(); track item.entry.id; let index = $index) {
               @let s = item.entry;
               <li>
-                <div class="inline">
-                  @if (item.visit; as v) {
+                @if (item.visit; as v) {
+                  @let expanded = expandedSession() === s.id;
+                  <div class="session-heading">
                     <a
-                      class="row-link"
+                      class="row-link session-date"
                       routerLink="/appointments"
                       [queryParams]="{ visit: v.id, date: v.date }"
                     >
-                      {{ i18n.date(v.date) }} · <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi>
+                      <ui-icon name="calendar" />
+                      <time [attr.datetime]="v.date">{{ i18n.date(v.date) }}</time>
                     </a>
-                    <span>{{ store.roomName(v.roomId) }}</span>
-                    <ui-visit-time [visit]="v" />
-                  } @else {
-                    <span>{{ i18n.date(dateOf(s.at)) }}</span>
-                  }
-                  <small>{{ s.author }}</small>
-                  @if (s.labOrderId) {
-                    <a class="row-link" [routerLink]="['/laboratories/orders', s.labOrderId]">
-                      {{ i18n.t('Fitted / completed') }} · <bdi>{{ s.labOrderId }}</bdi>
-                    </a>
-                  }
-                </div>
+                    @if (v.actualStart) {
+                      <span class="elapsed">
+                        <ui-icon name="clock" />
+                        <span [class.sr-duration]="v.actualEnd">{{
+                          i18n.t(v.actualEnd ? 'Actual duration' : 'With dentist')
+                        }}</span>
+                        <bdi>{{ i18n.duration(timing.duration()) }}</bdi>
+                      </span>
+                    }
+                    <button
+                      type="button"
+                      class="session-toggle push no-print"
+                      [attr.aria-expanded]="expanded"
+                      [attr.aria-controls]="'session-info-' + index"
+                      [attr.aria-label]="i18n.t('Session details') + ' · ' + i18n.date(v.date)"
+                      (click)="toggleSession(s.id)"
+                    >
+                      {{ i18n.t('Details') }} <ui-icon name="chevron-down" />
+                    </button>
+                  </div>
+                  <div
+                    class="session-info"
+                    [class.folded]="!expanded"
+                    [id]="'session-info-' + index"
+                  >
+                    @let dentist = store.staffName(v.dentistId);
+                    <div class="session-meta">
+                      <bdi>{{ dentist }}</bdi>
+                      <bdi>{{ store.roomName(v.roomId) }}</bdi>
+                    </div>
+                    <ui-visit-time #timing [visit]="v" [showSchedule]="true" />
+                    @if (s.author && s.author !== dentist) {
+                      <small
+                        >{{ i18n.t('Documented by') }} <bdi>{{ s.author }}</bdi></small
+                      >
+                    }
+                  </div>
+                } @else {
+                  <div class="session-heading">
+                    <span class="session-date">
+                      <ui-icon [name]="s.labOrderId ? 'laboratory' : 'calendar'" />
+                      {{ i18n.date(dateOf(s.at)) }}
+                    </span>
+                    <small class="push"
+                      ><bdi>{{ s.author }}</bdi></small
+                    >
+                  </div>
+                }
+                @if (s.labOrderId) {
+                  <a class="row-link" [routerLink]="['/laboratories/orders', s.labOrderId]">
+                    {{ i18n.t('Fitted / completed') }} · <bdi>{{ s.labOrderId }}</bdi>
+                  </a>
+                }
                 @if (s.pendingReview) {
                   <div class="inline">
                     <small>{{ i18n.t('Awaiting session notes') }}</small>
@@ -251,23 +238,27 @@
                   </div>
                 }
                 @for (row of item.completed; track row.id) {
-                  <div class="completed-line">
-                    {{ i18n.t('Completed') }} · <bdi>{{ row.label }}</bdi>
+                  <div class="session-procedure">
+                    <span class="done"><ui-icon name="check-ring" />{{ i18n.t('Completed') }}</span>
+                    <bdi>{{ row.label }}</bdi>
                     @if (row.tooth) {
-                      · {{ i18n.t('Tooth') }} {{ row.tooth }}
+                      <span class="tooth">{{ i18n.t('Tooth') }} {{ row.tooth }}</span>
                     }
                   </div>
                 }
                 @for (row of item.previous; track row.id) {
-                  <small
-                    >{{ i18n.t('Procedure') }} · <bdi>{{ row.label }}</bdi>
+                  <div class="session-procedure">
+                    <small>{{ i18n.t('Procedure') }}</small>
+                    <bdi>{{ row.label }}</bdi>
                     @if (row.tooth) {
-                      · {{ i18n.t('Tooth') }} {{ row.tooth }}
+                      <span class="tooth">{{ i18n.t('Tooth') }} {{ row.tooth }}</span>
                     }
-                  </small>
+                  </div>
                 }
                 @if (s.note) {
-                  <p dir="auto">{{ s.note }}</p>
+                  <p>
+                    <bdi>{{ s.note }}</bdi>
+                  </p>
                 }
               </li>
             } @empty {

@@ -8,10 +8,7 @@
     ><span>{{ i18n.t('Dental') }}<br />{{ i18n.t('Clinic OS') }}</span
     ><b class="version-tag" dir="ltr">V2</b>
   </div>
-  <nav
-    [attr.aria-label]="i18n.t('Main navigation')"
-    [attr.data-icons]="appearance.settings().icons"
-  >
+  <nav [attr.aria-label]="i18n.t('Main navigation')">
     @for (item of links(); track item.path) {
       @if (item.path === 'finance') {
         <button

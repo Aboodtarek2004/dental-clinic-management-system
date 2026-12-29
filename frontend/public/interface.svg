@@ -1,4 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 24 24">
+    <path d="M6 3.8Q6 2 7.6 3L21 11.1q1.5.9 0 1.8L7.6 21Q6 22 6 20.2Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="stop" viewBox="0 0 24 24">
+    <rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="currentColor"/>
+  </symbol>
   <symbol id="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
     <circle cx="12" cy="12" r="4.5"/><path d="M12 1.5V4m0 16v2.5M1.5 12H4m16 0h2.5M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8m0-14.8-1.8 1.8M6.4 17.6l-1.8 1.8"/>
   </symbol>

@@ -7,26 +7,35 @@ import { timestampDate } from '../core/date';
 @Component({
   selector: 'ui-visit-time',
   template: `@if (visit(); as v) {
-    @if (v.actualStart) {
-      <span class="stamp"
-        ><span
-          >{{ i18n.t('Entry') }} <bdi dir="ltr">{{ i18n.time(timeOf(v.actualStart)) }}</bdi></span
-        >
-        @if (v.actualEnd) {
+    @if (showSchedule() || v.actualStart) {
+      <span class="stamp" [class.schedule]="showSchedule()">
+        @if (showSchedule()) {
           <span
-            >{{ i18n.t('Exit') }}
-            @if (day(v.actualStart) !== day(v.actualEnd)) {
-              {{ i18n.date(day(v.actualEnd)) }}
-            }
-            <bdi dir="ltr">{{ i18n.time(timeOf(v.actualEnd)) }}</bdi></span
+            >{{ i18n.t('Appointment time') }} <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></span
           >
         }
+        @if (v.actualStart) {
+          <span
+            >{{ i18n.t('Entry') }} <bdi dir="ltr">{{ i18n.time(timeOf(v.actualStart)) }}</bdi></span
+          >
+          @if (v.actualEnd) {
+            <span
+              >{{ i18n.t('Exit') }}
+              @if (day(v.actualStart) !== day(v.actualEnd)) {
+                {{ i18n.date(day(v.actualEnd)) }}
+              }
+              <bdi dir="ltr">{{ i18n.time(timeOf(v.actualEnd)) }}</bdi>
+            </span>
+          }
+        }
       </span>
+    }
+    @if (v.actualStart && !showSchedule()) {
       <b class="duration" [class.live]="!v.actualEnd"
         >{{ i18n.t(v.actualEnd ? 'Actual duration' : 'With dentist') }} ·
         <bdi>{{ i18n.duration(duration()) }}</bdi></b
       >
-    } @else if (v.status === AppointmentStatus.Completed) {
+    } @else if (!v.actualStart && v.status === AppointmentStatus.Completed) {
       <small>{{ i18n.t('Time not recorded') }}</small>
     }
   }`,
@@ -48,6 +57,18 @@ import { timestampDate } from '../core/date';
     .stamp bdi {
       white-space: nowrap;
     }
+    .schedule {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+      gap: 8px;
+      text-align: center;
+    }
+    .schedule bdi {
+      display: block;
+      color: var(--ink);
+      font-size: 0.91rem;
+      font-weight: 600;
+    }
     .duration {
       font-size: 0.86rem;
       white-space: nowrap;
@@ -61,6 +82,7 @@ export class VisitTime {
   readonly AppointmentStatus = AppointmentStatus;
   readonly i18n = inject(LanguageService);
   readonly visit = input.required<Appointment>();
+  readonly showSchedule = input(false);
   readonly timeOf = timeOf;
   readonly day = timestampDate;
   private readonly now = signal(Date.now());

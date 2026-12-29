@@ -139,12 +139,6 @@ app-patient-record ui-allergy-alert {
   font-weight: 600;
   font-size: 0.8rem;
 }
-.plan-sessions .completed-line {
-  margin-top: 6px;
-  font-size: 0.92rem;
-  color: var(--positive);
-  font-weight: 650;
-}
 .step-choices {
   display: flex;
   gap: 9px;

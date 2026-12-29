@@ -12,6 +12,10 @@ import { procedureRef } from './accounts';
 export const validEstimate = (n: number | null | undefined): n is number =>
   n != null && Number.isInteger(n) && n >= 1 && n <= 999;
 
+export function sessionCount(plan: Plan) {
+  return plan.sessions.filter((entry) => !entry.labOrderId).length;
+}
+
 export function procedureRows(plan: Plan) {
   return plan.procedures.map((row, index) => ({
     ...row,

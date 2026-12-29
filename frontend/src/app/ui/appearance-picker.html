@@ -65,6 +65,48 @@
       }
     </div>
   </fieldset>
+  <div class="display-details">
+    <fieldset>
+      <legend>{{ i18n.t('App icons') }}</legend>
+      <div class="choices">
+        @for (style of iconStyles; track style.id) {
+          <label>
+            <input
+              type="radio"
+              name="icons"
+              [value]="style.id"
+              [checked]="settings.icons === style.id"
+              (change)="appearance.update({ icons: style.id })"
+            />
+            <span class="icon-sample" [attr.data-icons]="style.id" aria-hidden="true">
+              <ui-icon art="duotone" name="calendar" />
+              <ui-icon art="duotone" name="check-ring" />
+              <ui-icon art="duotone" name="layers" />
+            </span>
+            {{ i18n.t(style.label) }}
+          </label>
+        }
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>{{ i18n.t('Spacing') }}</legend>
+      <div class="choices">
+        @for (density of densities; track density.id) {
+          <label>
+            <input
+              type="radio"
+              name="density"
+              [value]="density.id"
+              [checked]="settings.density === density.id"
+              (change)="appearance.update({ density: density.id })"
+            />
+            <i class="lines" [class.compact]="density.id === 'compact'" aria-hidden="true"></i>
+            {{ i18n.t(density.label) }}
+          </label>
+        }
+      </div>
+    </fieldset>
+  </div>
   <fieldset>
     <legend>{{ i18n.t('Sidebar style') }}</legend>
     <div class="choices">
@@ -106,48 +148,6 @@
       }
     </div>
   </fieldset>
-  <div class="sidebar-details">
-    <fieldset>
-      <legend>{{ i18n.t('Sidebar icons') }}</legend>
-      <div class="choices">
-        @for (style of sidebarIcons; track style.id) {
-          <label>
-            <input
-              type="radio"
-              name="icons"
-              [value]="style.id"
-              [checked]="settings.icons === style.id"
-              (change)="appearance.update({ icons: style.id })"
-            />
-            <span class="icon-sample" [attr.data-icons]="style.id" aria-hidden="true">
-              <ui-icon art="duotone" name="calendar" />
-              <ui-icon art="duotone" name="users" />
-              <ui-icon art="duotone" name="plan" />
-            </span>
-            {{ i18n.t(style.label) }}
-          </label>
-        }
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>{{ i18n.t('Spacing') }}</legend>
-      <div class="choices">
-        @for (density of densities; track density.id) {
-          <label>
-            <input
-              type="radio"
-              name="density"
-              [value]="density.id"
-              [checked]="settings.density === density.id"
-              (change)="appearance.update({ density: density.id })"
-            />
-            <i class="lines" [class.compact]="density.id === 'compact'" aria-hidden="true"></i>
-            {{ i18n.t(density.label) }}
-          </label>
-        }
-      </div>
-    </fieldset>
-  </div>
   <div class="form-actions">
     <button class="row-link" type="button" (click)="appearance.reset()">
       {{ i18n.t('Restore default appearance') }}

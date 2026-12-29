@@ -1,0 +1,40 @@
+select {
+  border-color: var(--line);
+  border-radius: 10px;
+  width: clamp(145px, 15cqw, 205px);
+  padding-inline-end: 10px;
+}
+.doctor {
+  color: var(--muted);
+  font-weight: 500;
+}
+.sessions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 34px;
+  border: 1px solid transparent;
+  color: var(--blue);
+  background: var(--blue-wash);
+  border-radius: 9px;
+  font-weight: 660;
+  font-size: 0.89rem;
+}
+.sessions ui-icon:last-child {
+  font-size: 0.67rem;
+}
+.sessions:hover {
+  border-color: var(--blue);
+}
+@container (max-width: 1060px) {
+  select {
+    width: auto;
+    flex: 1 1 145px;
+  }
+}
+@container (max-width: 895px) {
+  .doctor {
+    color: var(--ink);
+  }
+}

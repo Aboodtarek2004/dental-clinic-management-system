@@ -1,0 +1,113 @@
+:host,
+.states,
+.states button,
+.tools {
+  display: flex;
+  align-items: center;
+}
+:host {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-inline: 20px;
+  gap: 0 14px;
+}
+.states {
+  --mark-size: 1.35em;
+  gap: clamp(12px, 1.7cqw, 28px);
+  align-self: stretch;
+}
+.states button {
+  position: relative;
+  gap: 7px;
+  white-space: nowrap;
+  align-self: stretch;
+  justify-content: center;
+  border: none;
+  padding: 8px 2px;
+  min-height: 48px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 620;
+}
+.states button:focus-visible {
+  outline-offset: -3px;
+}
+.states bdi {
+  min-width: 24px;
+  border-radius: 8px;
+  background: var(--canvas);
+  color: var(--muted);
+  padding: 2px 6px;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+.states button:is(:hover, [aria-pressed='true']) {
+  color: var(--blue);
+}
+.states button[aria-pressed='true']::after {
+  position: absolute;
+  content: '';
+  inset-inline: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: currentColor;
+}
+.states button[aria-pressed='true'] bdi {
+  background: var(--accent-fill);
+  color: white;
+}
+.tools {
+  gap: 10px;
+  padding-block: 16px;
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.searchbox {
+  border-color: var(--line);
+  border-radius: 10px;
+  width: var(--search-width, clamp(210px, 23cqw, 320px));
+}
+@container (max-width: 1060px) {
+  :host {
+    flex-direction: column-reverse;
+    padding-inline: 14px;
+  }
+  .tools {
+    width: 100%;
+    padding-block: 14px 2px;
+  }
+  .searchbox {
+    flex: 2 1 190px;
+  }
+  .states {
+    flex-wrap: wrap;
+    column-gap: 12px;
+  }
+  .states button {
+    flex: 1 1 auto;
+    font-size: 0.85rem;
+    gap: 5px;
+  }
+}
+@container (max-width: 560px) {
+  .states {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --mark-size: 1.2em;
+  }
+  .states button {
+    justify-content: start;
+    padding-inline: 4px;
+    min-height: 44px;
+    white-space: normal;
+  }
+  .states bdi {
+    margin-inline-start: auto;
+  }
+  .tools {
+    padding-block-end: 8px;
+  }
+}
