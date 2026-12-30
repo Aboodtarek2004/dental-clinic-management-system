@@ -1,3 +1,4 @@
+import { procedureRef } from './procedures';
 import { sampleHistoryId } from './sample-files';
 import {
   AllergySeverity,
@@ -15,7 +16,6 @@ import {
   VisitType,
 } from './models';
 import { shiftDay, clockAt, minutesAt } from './date';
-import { procedureRef } from './accounts';
 
 const historyExamples = [
   [History.Disease, 'ارتفاع ضغط الدم مسجّل في التاريخ الطبي.'],

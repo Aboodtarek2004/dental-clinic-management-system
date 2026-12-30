@@ -30,7 +30,7 @@ import { Dialog } from '../../ui/dialog';
 import { PlanEditor } from './plan-editor';
 import { PlanList } from './plan-list';
 import { ProcedurePosting } from './procedure-posting';
-import { procedureStatus } from '../../core/doctor-accounting';
+import { procedureStatus } from '../../core/procedures';
 @Component({
   selector: 'app-plans',
   imports: [

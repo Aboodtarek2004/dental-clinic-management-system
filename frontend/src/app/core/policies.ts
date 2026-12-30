@@ -7,7 +7,7 @@ import {
 } from './insurance-shares';
 import type { ClinicData, Invoice, Policy } from './models';
 
-export const validOn = (p: Policy, patientId: string, date: string) =>
+const validOn = (p: Policy, patientId: string, date: string) =>
   p.patientId === patientId && p.start <= date && date <= p.end;
 
 export function policiesOn(data: ClinicData, patientId: string, date: string) {

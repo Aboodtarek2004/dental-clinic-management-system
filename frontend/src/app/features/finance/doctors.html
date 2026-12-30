@@ -13,8 +13,8 @@
       </label>
       <label>
         <ui-icon name="calendar" art="duotone" />
-        <select [attr.aria-label]="i18n.t('Date range')" [(ngModel)]="period">
-          @for (name of periods; track name) {
+        <select [attr.aria-label]="i18n.t('Date range')" [(ngModel)]="dateFilter.period">
+          @for (name of dateFilter.options; track name) {
             <option [value]="name">{{ i18n.t(name) }}</option>
           }
         </select>
@@ -26,16 +26,24 @@
   </div>
 </header>
 <account-nav />
-@if (period() !== 'All dates' || selected()) {
+@if (dateFilter.period() !== 'All dates' || selected()) {
   <div class="inline range">
-    @if (period() !== 'All dates') {
+    @if (dateFilter.period() !== 'All dates') {
       <label
         >{{ i18n.label('From date') }}
-        <input type="date" [value]="start()" (change)="changeDate('from', $event.target.value)" />
+        <input
+          type="date"
+          [value]="dateFilter.range().from"
+          (change)="dateFilter.changeDate('from', $event.target.value)"
+        />
       </label>
       <label
         >{{ i18n.label('Through date') }}
-        <input type="date" [value]="end()" (change)="changeDate('to', $event.target.value)" />
+        <input
+          type="date"
+          [value]="dateFilter.range().to"
+          (change)="dateFilter.changeDate('to', $event.target.value)"
+        />
       </label>
     }
     <button type="button" class="row-link" (click)="clearFilters()">
@@ -43,7 +51,7 @@
     </button>
   </div>
 }
-@if (invalidRange()) {
+@if (dateFilter.invalid()) {
   <p class="message error" role="alert">{{ i18n.label('End date must follow the start date.') }}</p>
 } @else {
   @let totals = metrics();
@@ -51,7 +59,7 @@
     <div>
       <dt>
         <ui-icon name="coins" art="duotone" />{{
-          i18n.t(hasRange() ? 'Earnings in period' : 'Total earnings')
+          i18n.t(dateFilter.hasBounds() ? 'Earnings in period' : 'Total earnings')
         }}
       </dt>
       <dd>
@@ -61,13 +69,18 @@
     <div>
       <dt>
         <ui-icon name="check-ring" art="duotone" />{{
-          i18n.t(hasRange() ? 'Payments in period' : 'Total paid')
+          i18n.t(dateFilter.hasBounds() ? 'Payments in period' : 'Total paid')
         }}
       </dt>
       <dd>
         <bdi dir="ltr">{{ i18n.money(totals.paid) }}</bdi><small>{{ i18n.t('JOD') }}</small>
       </dd>
-      @if (!hasRange() && totals.earned > 0 && totals.paid >= 0 && totals.paid <= totals.earned) {
+      @if (
+        !dateFilter.hasBounds() &&
+        totals.earned > 0 &&
+        totals.paid >= 0 &&
+        totals.paid <= totals.earned
+      ) {
         @let rate = totals.paid / totals.earned;
         <dd class="rate" [style.--fraction]="rate" [title]="i18n.t('Share of earnings paid')">
           <bdi dir="ltr">{{ i18n.percent(rate * 100) }}</bdi>
@@ -77,8 +90,10 @@
     <div>
       <dt>
         <ui-icon name="clock" art="duotone" />{{
-          hasRange()
-            ? i18n.t('Balance through {date}', { date: i18n.date(end() || store.today()) })
+          dateFilter.hasBounds()
+            ? i18n.t('Balance through {date}', {
+                date: i18n.date(dateFilter.range().to || store.today()),
+              })
             : i18n.t('Remaining balance')
         }}
       </dt>

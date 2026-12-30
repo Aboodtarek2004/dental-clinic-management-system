@@ -22,9 +22,9 @@
           <select
             [attr.aria-label]="i18n.t('Invoice date')"
             [title]="i18n.t('Invoice date')"
-            [(ngModel)]="period"
+            [(ngModel)]="dateFilter.period"
           >
-            @for (name of periods; track name) {
+            @for (name of dateFilter.options; track name) {
               <option [value]="name">
                 {{ i18n.t(name === 'All dates' ? 'All invoice dates' : name) }}
               </option>
@@ -49,24 +49,28 @@
   }
 </div>
 @if (section() === 'Claims') {
-  @if (period() !== 'All dates') {
+  @if (dateFilter.period() !== 'All dates') {
     <div class="inline range">
       <strong>{{ i18n.t('Invoice date') }}</strong>
       <label
         >{{ i18n.t('From date') }}
         <input
           type="date"
-          [value]="range().from"
-          (change)="changeDate('from', $event.target.value)"
+          [value]="dateFilter.range().from"
+          (change)="dateFilter.changeDate('from', $event.target.value)"
         />
       </label>
       <label
         >{{ i18n.t('Through date') }}
-        <input type="date" [value]="range().to" (change)="changeDate('to', $event.target.value)" />
+        <input
+          type="date"
+          [value]="dateFilter.range().to"
+          (change)="dateFilter.changeDate('to', $event.target.value)"
+        />
       </label>
     </div>
   }
-  @if (invalidRange()) {
+  @if (dateFilter.invalid()) {
     <p class="message error" role="alert">{{ i18n.t('End date must follow the start date.') }}</p>
   } @else {
     @let totals = summary();

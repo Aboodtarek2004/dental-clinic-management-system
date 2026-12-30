@@ -1,7 +1,7 @@
 import { PagedTable } from '../../ui/paged-table';
 import { Initials } from '../../ui/record-tools';
 import { ListFilters } from '../../ui/list-filters';
-import { datesFor, periods, type AccountPeriod } from '../finance/account-period';
+import { AccountDateFilter } from '../finance/account-period';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -58,29 +58,21 @@ export class Insurance {
   readonly filter = signal('');
   readonly query = signal('');
   readonly provider = signal('');
-  readonly periods = periods;
-  readonly period = signal<AccountPeriod>('All dates');
-  private readonly custom = signal({ from: '', to: '' });
-  readonly range = computed(() =>
-    this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
-  );
-  readonly invalidRange = computed(() => {
-    const { from, to } = this.range();
-    return !!(from && to && from > to);
-  });
+  readonly dateFilter = new AccountDateFilter(this.store.today);
   readonly filtered = computed(
-    () => !!(this.query() || this.filter() || this.provider() || this.period() !== 'All dates'),
+    () =>
+      !!(
+        this.query() ||
+        this.filter() ||
+        this.provider() ||
+        this.dateFilter.period() !== 'All dates'
+      ),
   );
-  changeDate(key: 'from' | 'to', value: string) {
-    this.custom.set({ ...this.range(), [key]: value });
-    this.period.set('Custom range');
-  }
   clearFilters() {
     this.filter.set('');
     this.query.set('');
     this.provider.set('');
-    this.period.set('All dates');
-    this.custom.set({ from: '', to: '' });
+    this.dateFilter.clear();
   }
 
   readonly editing = signal(false);
@@ -128,12 +120,10 @@ export class Insurance {
   private readonly matches = computed(() => {
     const term = searchText(this.query());
     const provider = this.provider();
-    const { from, to } = this.range();
     return this.claimRows().filter(
       (r) =>
         (!provider || r.c.provider === provider) &&
-        (!from || r.i.date >= from) &&
-        (!to || r.i.date <= to) &&
+        this.dateFilter.includes(r.i.date) &&
         r.search.includes(term),
     );
   });

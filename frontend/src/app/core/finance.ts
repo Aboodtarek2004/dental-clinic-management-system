@@ -1,7 +1,7 @@
 import { PlanStatus, Claim, ClinicData, Invoice, Payment, Procedure } from './models';
 import { verifyPolicy } from './policies';
 import { claimShare, receivedFor, validateSplit } from './insurance-shares';
-import { isFdiTooth } from './dentition';
+import { validProcedures } from './procedures';
 export const toFils = (amount: number): number => Math.round(amount * 1000);
 export const subtotal = (items: readonly Procedure[]): number =>
   items.reduce((sum, item) => sum + item.fee, 0);
@@ -29,14 +29,7 @@ export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: I
   )
     throw new Error('Select an active treatment plan belonging to this patient.');
   if (
-    !draft.items.length ||
-    draft.items.some(
-      (r) =>
-        !r.label.trim() ||
-        !Number.isSafeInteger(r.fee) ||
-        r.fee < 0 ||
-        (r.tooth !== null && !isFdiTooth(r.tooth)),
-    ) ||
+    !validProcedures(draft.items) ||
     !Number.isSafeInteger(draft.discount) ||
     draft.discount < 0 ||
     draft.discount > subtotal(draft.items) ||
@@ -68,9 +61,6 @@ export function balances(invoice: Invoice) {
     open,
     status: open === 0 ? 'Paid' : paid > 0 ? 'Partially paid' : 'Unpaid',
   };
-}
-export function invoiceStatus(invoice: Invoice): string {
-  return balances(invoice).status;
 }
 export function paymentLimit(invoice: Invoice, payer: Payment['payer'], claim?: Claim): number {
   const balance = balances(invoice);

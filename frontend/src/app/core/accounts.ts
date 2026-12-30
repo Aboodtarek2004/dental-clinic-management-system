@@ -172,8 +172,6 @@ export const doctorAccount = (s: Accounts, id: string, through = '9999-12-31') =
   );
 export const outstandingDoctorBalance = (s: ClinicData) =>
   s.staff.reduce((n, d) => n + Math.max(0, doctorAccount(s, d.id).balance), 0);
-export const procedureRef = (planId: string, index: number) =>
-  planId + '-' + String(index + 1).padStart(2, '0');
 export const stockValue = (item: StockItem) => item.valueFils ?? item.onHand * item.unitCost;
 export function consumption(item: StockItem, start = '', end = '9999-12-31') {
   const rows = item.movements.filter((m) => m.delta < 0 && m.date >= start && m.date <= end);

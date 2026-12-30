@@ -1,4 +1,5 @@
-import { Accounts, procedureRef } from './accounts';
+import { procedureRef } from './procedures';
+import { Accounts } from './accounts';
 import { shiftDay } from './date';
 
 export function demoAccounts(today: string): Accounts {

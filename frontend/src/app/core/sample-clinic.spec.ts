@@ -1,3 +1,4 @@
+import { procedureRef } from './procedures';
 import { signal } from '@angular/core';
 import { DemoWorkspace } from './demo-workspace';
 import { createSampleClinic, sampleClinic } from './sample-clinic';
@@ -10,7 +11,7 @@ import { labStatuses, labStatusPath, nextLabStatuses, labPaid } from './laborato
 import { validateAllergies } from './allergies';
 import { validateInvoiceDraft, balances } from './finance';
 import { claimShare, receivedFor } from './insurance-shares';
-import { doctorAccount, expenseAccount, purchaseAccount, procedureRef } from './accounts';
+import { doctorAccount, expenseAccount, purchaseAccount } from './accounts';
 
 describe('The populated demo clinic', () => {
   const today = '2026-12-28';

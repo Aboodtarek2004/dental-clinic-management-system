@@ -1,3 +1,4 @@
+import { withProcedureIds } from './procedures';
 import { PlanStatus, Invoice, InvoiceCommission } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
@@ -10,7 +11,6 @@ import {
   purchaseAccount,
   stockValue,
   supplierAccount,
-  procedureRef,
 } from './accounts';
 import { ProcedureChange, postProcedures, quoteProcedure } from './doctor-accounting';
 import { shiftDay } from './date';
@@ -295,7 +295,7 @@ describe('inventory and finance postings', () => {
       payments: [],
       insurerShare: 0,
       doctorCommission: terms,
-      items: plan.procedures.map((r, i) => ({ ...r, id: r.id ?? procedureRef(plan.id, i) })),
+      items: withProcedureIds(plan.id, plan.procedures),
     });
     const before = store.data();
     await store.setDoctorCommissions(false);
@@ -341,7 +341,7 @@ describe('inventory and finance postings', () => {
       planId: plan,
       patientId: p.patientId,
       date: day,
-      items: p.procedures.map((r, i) => ({ ...r, id: r.id ?? procedureRef(p.id, i) })),
+      items: withProcedureIds(p.id, p.procedures),
       discount: 0,
       insurerShare: 0,
       payments: [],

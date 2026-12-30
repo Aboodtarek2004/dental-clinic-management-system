@@ -30,7 +30,7 @@ Use **Appointments → New appointment** as an example of where a change belongs
 | 1. Open the form | The appointments page chooses the date, opens the editor and handles its saved or dismissed event. This interaction belongs to the scheduling feature. | [Page template](src/app/features/appointments/appointments.html) |
 | 2. Choose a patient | The shared picker searches patients visible to the active profile. Selecting a result emits its ID through `valueChange`. The editor copies that ID into its `patientId` form control. The same picker works on the insurance policy form. | [Picker](src/app/ui/patient-picker.ts) · [Booking form binding](src/app/features/appointments/appointment-editor.html) · [Policy form](src/app/features/operations/coverage.html) |
 | 3. Submit | `AppointmentEditor.save()` checks the form, builds an appointment and passes it, plus an optional waiting-list ID, to `ClinicStore.saveAppointment()`. A failed save leaves an error in the editor. | [Editor](src/app/features/appointments/appointment-editor.ts) |
-| 4. Check and save | The store checks the patient and calls `scheduleError()` to check the current schedule for patient, dentist and room conflicts. On success it saves the visit and removes the linked waiting entry in the same update. | [Store](src/app/core/clinic-store.ts) · [Scheduling rule](src/app/core/scheduling.ts) |
+| 4. Check and save | The store runs the booking rules against the latest records. They check the patient, dentist, room and linked plan. A successful booking removes the waiting-list entry in the same write. | [Booking rules](src/app/core/records/appointments.ts) · [Schedule conflicts](src/app/core/scheduling.ts) |
 | 5. Refresh the calendar | The editor emits the saved date. The page reads the visits signal and displays the booking for that day. | [Calendar](src/app/features/appointments/appointments.ts) · [Booking tests](src/app/features/appointments/appointments.spec.ts) |
 
 If a ticket changes how patient suggestions look in every form, start in `ui/patient-picker.html`. If it changes which fields appear when booking, start in `features/appointments/appointment-editor.html`. If it changes what counts as an overlap, start in `core/scheduling.ts`.
@@ -54,6 +54,19 @@ If a ticket changes how patient suggestions look in every form, start in `ui/pat
 | [src/index.html](src/index.html) and [src/main.ts](src/main.ts) | You change the HTML host or how the root component starts. The [design previews](../design-previews) contain screenshots used by the project docs. |
 
 ## How shared state works
+
+Start in [ClinicStore](src/app/core/clinic-store.ts) to follow a write from a screen to local storage or the API. The functions in [core/records](src/app/core/records) check the latest state and return the updated collections. Keep unchanged collections by reference so both persistence paths can tell what changed.
+
+| Workflow | Where to change its rules |
+| --- | --- |
+| Registration, medical history and allergies | [patients.ts](src/app/core/records/patients.ts) |
+| Rooms, booking and waiting lists | [appointments.ts](src/app/core/records/appointments.ts) |
+| Plan validation, linked procedures and session notes | [plans.ts](src/app/core/records/plans.ts) |
+| Issuing invoices, receipts and duplicate requests | [billing.ts](src/app/core/records/billing.ts) |
+| Policy matching and claim approvals | [claims.ts](src/app/core/records/claims.ts) |
+| Preventing changes to a running session's plan or an archived patient's records | [guards.ts](src/app/core/records/guards.ts) |
+
+[Procedure rules](src/app/core/procedures.ts) are shared by the plan and invoice forms and their save operations. [AccountDateFilter](src/app/features/finance/account-period.ts) gives each expense, insurance and doctor account screen independent date controls. [Its tests](src/app/features/finance/account-period.spec.ts) cover presets, custom dates and calendar boundaries.
 
 [ClinicStore](src/app/core/clinic-store.ts) is a root-provided Angular service. In API mode it loads the signed-in employee and records from the [session service](src/app/core/api/session.api.ts) and [feature API services](../docs/backend-integration.md#where-to-connect-each-feature). In demo mode [DemoWorkspace](src/app/core/demo-workspace.ts) builds fictional records using [seed.ts](src/app/core/seed.ts) and [account-seed.ts](src/app/core/account-seed.ts), then overlays the collections saved in this browser. Pages read the store's read-only `data` signal or derived signals such as `plans`, `lowStock` and `pendingClaims`. A page can keep its search query or open dialog in a local signal.
 
@@ -88,7 +101,7 @@ Consider an invoice for ten units at 18 JOD each. The UI exposes three actions b
 
 | Workflow | Start at the screen | Follow the business rule |
 | --- | --- | --- |
-| Appointments and waiting list | [Booking editor](src/app/features/appointments/appointment-editor.ts) | `ClinicStore.saveAppointment()` calls [scheduleError()](src/app/core/scheduling.ts) to check dentist hours and prevent double-booking the patient, dentist or room. A successful booking also removes the linked waiting-list entry. |
+| Appointments and waiting list | [Booking editor](src/app/features/appointments/appointment-editor.ts) | [Booking rules](src/app/core/records/appointments.ts) call [scheduleError()](src/app/core/scheduling.ts) to check dentist hours and prevent double-booking the patient, dentist or room. A successful booking also removes the linked waiting-list entry. |
 | Dental chart and treatment plans | [Dental chart](src/app/features/patients/dental-chart.ts) and [plan editor](src/app/features/plans/plan-editor.ts) | The chart passes the patient ID and FDI tooth number to the plan editor. [dentition.ts](src/app/core/dentition.ts) contains tooth definitions and FDI validation. |
 | Patient billing and insurance | [Billing](src/app/features/billing/billing.ts) and [insurance](src/app/features/operations/insurance.ts) | [finance.ts](src/app/core/finance.ts) calculates invoice totals, payer balances and payment limits. `ClinicStore.recordPayment()` records patient and insurer receipts. |
 | Doctor compensation | [Invoice commission form](src/app/features/billing/invoice-commission-dialog.ts), [procedure completion](src/app/features/plans/procedure-posting.ts) and [doctor accounts](src/app/features/finance/doctors.ts) | In commission mode, each patient invoice has its own doctor and commission, entered as a percentage or a fixed JOD amount. Staff profiles can suggest a percentage. [Invoice commission rules](src/app/core/invoice-commission.ts) post earnings once the terms and treatment completion are confirmed. A change to posted earnings creates an adjustment. A completed 150 JOD procedure at 30% earns 45 JOD regardless of patient collections. |
@@ -164,4 +177,4 @@ npm run build
 npm run build:api
 ```
 
-The build checks TypeScript and Angular templates and writes the browser bundle to `dist/dental-clinic/browser/`. Build and serve settings live in [angular.json](angular.json).
+The build checks TypeScript, unused local declarations and parameters, and Angular templates and writes the browser bundle to `dist/dental-clinic/browser/`. Build and serve settings live in [angular.json](angular.json).

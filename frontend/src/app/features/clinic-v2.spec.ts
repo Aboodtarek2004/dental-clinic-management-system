@@ -875,6 +875,11 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(visit.procedureIds).toBeUndefined();
     expect(visit.planId).toBe('PL-0103');
     expect(page().querySelectorAll('.lane')).toHaveLength(3);
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('appointment-editor')).toBeNull();
+    });
+    await settle();
     await click('Agenda');
     await click('Patient in', page().querySelector('visit-list article')!);
     expect(store.running()[0].id).toBe(visit.id);

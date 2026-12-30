@@ -24,7 +24,7 @@ import { ClinicData } from './models';
 export function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && dateKey(localDay(value)) === value;
 }
-export function postedDate(value: string, today: string) {
+function postedDate(value: string, today: string) {
   if (!validDate(value) || value > today)
     throw new Error('Choose a valid posting date on or before today.');
 }

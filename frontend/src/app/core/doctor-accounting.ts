@@ -1,7 +1,7 @@
+import { procedureRef, procedureStatus } from './procedures';
 import { planStatuses } from './contracts';
-import { commission, DoctorEarning, procedureRef, sumAmount } from './accounts';
-import { invoiceForProcedure, procedureStatus } from './invoice-commission';
-export { procedureStatus } from './invoice-commission';
+import { commission, DoctorEarning, sumAmount } from './accounts';
+import { invoiceForProcedure } from './invoice-commission';
 import { newId } from './date';
 import { ClinicData, Plan, PlanStatus } from './models';
 import { completionSessions } from './plan-sessions';

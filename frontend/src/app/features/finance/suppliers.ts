@@ -48,7 +48,7 @@ import { PaymentHistory } from './payment-history';
       /></form
   ></ui-dialog>`,
 })
-export class SupplierEditor extends PostingDialog implements OnInit {
+class SupplierEditor extends PostingDialog implements OnInit {
   readonly row = input<Supplier>();
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', Validators.required],

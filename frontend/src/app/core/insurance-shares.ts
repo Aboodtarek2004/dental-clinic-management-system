@@ -41,11 +41,10 @@ export function shareOption(invoice: Invoice, row: InsuranceShare) {
   return row.policyId || (row.provider ? 'manual-' + invoice.coverage!.indexOf(row) : '');
 }
 
-export const invalidShare = 'Check the fees, discount and insurer share.';
-export const tooMuch = 'Combined coverage cannot exceed 100% of the discounted invoice.';
+const invalidShare = 'Check the fees, discount and insurer share.';
+const tooMuch = 'Combined coverage cannot exceed 100% of the discounted invoice.';
 export const pickPolicies = 'Choose a different valid policy for each insurance share.';
-export const missingMembership =
-  'Enter the insurance company and membership ID or select a policy.';
+const missingMembership = 'Enter the insurance company and membership ID or select a policy.';
 
 // All percentages use the same net total. Distribute rounding by largest
 // fractional remainder so a fully covered invoice never gains or loses a fils.

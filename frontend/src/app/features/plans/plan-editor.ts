@@ -1,3 +1,4 @@
+import { validProcedures } from '../../core/procedures';
 import { PlanStatus, Procedure } from '../../core/models';
 import { Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -7,7 +8,7 @@ import { subtotal } from '../../core/finance';
 import { validEstimate } from '../../core/plan-sessions';
 import { Dialog } from '../../ui/dialog';
 import { PatientPicker } from '../../ui/patient-picker';
-import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
+import { ProcedureEditor, blankProcedure } from '../../ui/procedure-editor';
 import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'plan-editor',
@@ -44,7 +45,7 @@ export class PlanEditor implements OnInit {
       this.error.set('Enter a whole number of sessions from 1 to 999.');
       return;
     }
-    if (this.form.invalid || !value.title.trim() || !validRows(this.items())) {
+    if (this.form.invalid || !value.title.trim() || !validProcedures(this.items())) {
       this.error.set(
         'Select a patient and dentist, name the plan, and enter a procedure. Use a valid FDI number when a tooth is specified.',
       );

@@ -1,7 +1,7 @@
 import { AppointmentStatus, VisitType, PlanStatus, Appointment } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
-import { balances, invoiceStatus, paymentLimit, toFils } from './finance';
+import { balances, paymentLimit, toFils } from './finance';
 import { scheduleError } from './scheduling';
 import { shiftDay } from './date';
 
@@ -148,9 +148,9 @@ describe('clinic workflows', () => {
     invoice = clinic.data().invoices.find((i) => i.id === invoiceId)!;
     expect(balances(invoice).insurerBalance).toBe(0);
     expect(clinic.data().claims.find((c) => c.invoiceId === invoiceId)?.status).toBe('Paid');
-    expect(invoiceStatus(invoice)).toBe('Partially paid');
+    expect(balances(invoice).status).toBe('Partially paid');
     await clinic.recordPayment(invoiceId, { ...payment, amount: 17500 });
-    expect(invoiceStatus(clinic.data().invoices.find((i) => i.id === invoiceId)!)).toBe('Paid');
+    expect(balances(clinic.data().invoices.find((i) => i.id === invoiceId)!).status).toBe('Paid');
   });
   it('does not treat an estimate as an approved insurer payment', async () => {
     const invoice = clinic.data().invoices[1];

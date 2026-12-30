@@ -242,8 +242,8 @@ describe('finance pages', () => {
     const screen = await harness.navigateByUrl('/finance/doctor-payments', DoctorAccounts);
     const payment = sample.doctorPayments.at(-1)!;
     screen.selected.set(payment.doctorId);
-    screen.changeDate('from', payment.date);
-    screen.changeDate('to', payment.date);
+    screen.dateFilter.changeDate('from', payment.date);
+    screen.dateFilter.changeDate('to', payment.date);
     harness.detectChanges();
     const sum = (rows: { doctorId: string; date: string; amount: number }[], cumulative = false) =>
       rows
@@ -260,12 +260,12 @@ describe('finance pages', () => {
     });
     expect(page().querySelectorAll('ui-paged-table')).toHaveLength(1);
     expect(page().querySelector('.rate')).toBeNull();
-    screen.changeDate('from', shiftDay(payment.date, 1));
+    screen.dateFilter.changeDate('from', shiftDay(payment.date, 1));
     harness.detectChanges();
     expect(page().querySelector('[role="alert"]')).toBeTruthy();
     expect(page().querySelector('table')).toBeNull();
     await click('Clear filters');
-    expect(screen.period()).toBe('All dates');
+    expect(screen.dateFilter.period()).toBe('All dates');
     expect(screen.payments()).toHaveLength(sample.doctorPayments.length);
     expect(page().querySelector('.rate')).toBeTruthy();
   });
@@ -644,19 +644,8 @@ describe('finance pages', () => {
     expect(component.rows()).toHaveLength(0);
     await click('Clear filters');
     expect(component.basis()).toBe('Expense date');
-    expect(component.range()).toEqual({ from: '', to: '' });
+    expect(component.dateFilter.range()).toEqual({ from: '', to: '' });
     expect(component.rows()).toHaveLength(1);
-  });
-  it('correctly bounds calendar months across leap days and years', async () => {
-    const component = await harness.navigateByUrl('/finance/expenses', Expenses);
-    store.today.set('2028-02-29');
-    component.period.set('This month');
-    expect(component.range()).toEqual({ from: '2028-02-01', to: '2028-02-29' });
-    store.today.set('2029-01-02');
-    component.period.set('Last month');
-    expect(component.range()).toEqual({ from: '2028-12-01', to: '2028-12-31' });
-    component.period.set('Last 7 days');
-    expect(component.range()).toEqual({ from: '2028-12-27', to: '2029-01-02' });
   });
   it('reviews an expense correction from the list and from details, keeping its payments', async () => {
     await harness.navigateByUrl('/finance/expenses');

@@ -1,3 +1,4 @@
+import { procedureRef } from './procedures';
 import { PlanStatus, Invoice } from './models';
 import { TestBed } from '@angular/core/testing';
 import { ClinicStore } from './clinic-store';
@@ -6,7 +7,6 @@ import { balances } from './finance';
 import { fixedCommission, invoiceCommissionPreview } from './invoice-commission';
 import { LaboratoryStore } from './laboratory-store';
 import { postProcedures, quoteProcedure } from './doctor-accounting';
-import { procedureRef } from './accounts';
 
 describe('correction of clinic records', () => {
   let store: ClinicStore, corrections: RecordCorrections;

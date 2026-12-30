@@ -2,7 +2,7 @@ import { apiBaseUrl } from '../../environments/data-source';
 
 // Freeze the selection for this window. Other tabs may be editing the other clinic.
 const key = 'dental-clinic-os.v2.workspace';
-export function selectedSample(): boolean {
+function selectedSample(): boolean {
   if (apiBaseUrl !== null) return false;
   try {
     return localStorage.getItem(key) === 'sample';

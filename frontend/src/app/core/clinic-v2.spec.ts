@@ -24,7 +24,7 @@ import { toothArches, toothSymbol, isFdiTooth } from './dentition';
 import { createDemo } from './seed';
 import { policiesOn } from './policies';
 import { RecordCorrections } from './record-corrections';
-import { validRows } from '../ui/procedure-editor';
+import { validProcedures } from './procedures';
 import { linkPreviousSessions, sessionProgress, sessionsFor } from './plan-sessions';
 import { sessionPreview } from './session-outcome';
 
@@ -611,7 +611,7 @@ describe('Independent V2 clinic', () => {
       { label: 'Cleaning', tooth: null, fee: 5000, expectedSessions: 6 },
       { label: 'Orthodontics', tooth: null, fee: 20000 },
     ];
-    expect(validRows(procedures)).toBe(true);
+    expect(validProcedures(procedures)).toBe(true);
     const draft = {
       id: '',
       patientId: 'P-1044',

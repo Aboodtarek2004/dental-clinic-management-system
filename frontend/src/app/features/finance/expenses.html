@@ -16,11 +16,11 @@
       </label>
       <label>
         <select
-          [(ngModel)]="period"
+          [(ngModel)]="dateFilter.period"
           [attr.aria-label]="i18n.t('Date range')"
           [title]="i18n.t('Date range')"
         >
-          @for (name of periods; track name) {
+          @for (name of dateFilter.options; track name) {
             <option [value]="name">{{ i18n.t(name) }}</option>
           }
         </select>
@@ -32,27 +32,27 @@
   </div>
 </header>
 <account-nav />
-@if (period() !== 'All dates') {
+@if (dateFilter.period() !== 'All dates') {
   <div class="range inline">
     <label
       >{{ i18n.t('From') }}
       <input
         type="date"
-        [value]="range().from"
+        [value]="dateFilter.range().from"
         [attr.aria-label]="i18n.t('From')"
-        (change)="changeDate('from', $event.target.value)"
+        (change)="dateFilter.changeDate('from', $event.target.value)"
       />
     </label>
     <label
       >{{ i18n.t('To') }}
       <input
         type="date"
-        [value]="range().to"
+        [value]="dateFilter.range().to"
         [attr.aria-label]="i18n.t('To')"
-        (change)="changeDate('to', $event.target.value)"
+        (change)="dateFilter.changeDate('to', $event.target.value)"
       />
     </label>
-    @if (invalidRange()) {
+    @if (dateFilter.invalid()) {
       <span class="message error" role="alert">{{
         i18n.t('End date must follow the start date.')
       }}</span>
@@ -65,7 +65,7 @@
       <div>
         <span>{{ i18n.t(metric.label) }}</span>
         <strong>
-          @if (invalidRange()) {
+          @if (dateFilter.invalid()) {
             —
           } @else {
             <bdi dir="ltr">{{ i18n.money(metric.amount) }}</bdi> <small>{{ i18n.t('JOD') }}</small>
@@ -127,7 +127,7 @@
       }
     </div>
   </div>
-  @if (byPayment() && !invalidRange()) {
+  @if (byPayment() && !dateFilter.invalid()) {
     <div class="range-payment inline">
       <strong>{{ i18n.t('Payments in range') }} · {{ money(periodPaid()) }}</strong>
       <small>{{ i18n.t('Includes partial payments. Balances reflect all payments.') }}</small>
@@ -142,7 +142,7 @@
       (edit)="edit($event)"
       (undo)="undo($event)"
     />
-  } @else if (!invalidRange()) {
+  } @else if (!dateFilter.invalid()) {
     <div class="empty" role="status">
       <ui-icon [name]="filtered() ? 'search' : 'receipt'" />
       <p>{{ i18n.t(filtered() ? 'No expenses match this view.' : 'No expenses recorded yet.') }}</p>

@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
 import { planNames } from '../../core/contracts';
 import { initials } from '../../core/date';
-import { procedureStatus } from '../../core/doctor-accounting';
+import { procedureStatus } from '../../core/procedures';
 import { subtotal } from '../../core/finance';
 import { LanguageService } from '../../core/i18n/language';
 import { searchText } from '../../core/i18n/search';

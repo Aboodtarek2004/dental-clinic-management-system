@@ -3,7 +3,7 @@ import { LanguageService } from '../../core/i18n/language';
 import { Datum, Plot, PlotUnit, ring, series } from '../../ui/charts/plot';
 
 // Reuse the displayed report rows (also the workbook source), never parse formatted dates or currency.
-export function grouped(s: ReportSection, key: string, columns: string[]): Datum[] {
+function grouped(s: ReportSection, key: string, columns: string[]): Datum[] {
   const field = s.columns.indexOf(key);
   const indices = columns.map((c) => s.columns.indexOf(c));
   if (field < 0 || indices.includes(-1)) return [];

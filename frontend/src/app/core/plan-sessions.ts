@@ -1,3 +1,4 @@
+import { procedureRef } from './procedures';
 import {
   AppointmentStatus,
   PlanStatus,
@@ -7,7 +8,6 @@ import {
   type Procedure,
 } from './models';
 import { isRunning } from './visit-timing';
-import { procedureRef } from './accounts';
 
 export const validEstimate = (n: number | null | undefined): n is number =>
   n != null && Number.isInteger(n) && n >= 1 && n <= 999;

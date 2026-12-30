@@ -12,7 +12,7 @@ import {
 } from '../../core/accounts';
 import { toFils } from '../../core/finance';
 import { newId } from '../../core/date';
-import { datesFor, periods, AccountPeriod } from './account-period';
+import { AccountDateFilter } from './account-period';
 import { validDate } from '../../core/account-store';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
@@ -62,7 +62,7 @@ import { PaymentReview, UndoPayment } from './undo-payment';
     }
   `,
 })
-export class ExpenseEditor extends PostingDialog implements OnInit {
+class ExpenseEditor extends PostingDialog implements OnInit {
   readonly original = input<Expense>();
   readonly payments = computed(() =>
     expensePaymentsFor(this.store.data(), this.original()?.id ?? ''),
@@ -167,17 +167,8 @@ export class Expenses extends AccountView {
     this.editing.set(this.store.data().expenses.find((e) => e.id === id));
   }
   readonly dates = ['Expense date', 'Due date', 'Settlement date'] as const;
-  readonly periods = periods;
+  readonly dateFilter = new AccountDateFilter(this.store.today);
   readonly basis = signal<(typeof this.dates)[number]>('Expense date');
-  readonly period = signal<AccountPeriod>('All dates');
-  readonly custom = signal({ from: '', to: '' });
-  readonly range = computed(() =>
-    this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
-  );
-  readonly invalidRange = computed(() => {
-    const { from, to } = this.range();
-    return !!(from && to && from > to);
-  });
   readonly byPayment = computed(() => this.basis() === 'Settlement date');
   readonly filtered = computed(
     () =>
@@ -185,19 +176,14 @@ export class Expenses extends AccountView {
       this.category() ||
       this.status() ||
       this.basis() !== 'Expense date' ||
-      this.period() !== 'All dates',
+      this.dateFilter.period() !== 'All dates',
   );
-  changeDate(key: 'from' | 'to', value: string) {
-    this.custom.set({ ...this.range(), [key]: value });
-    this.period.set('Custom range');
-  }
   clearFilters() {
     this.query.set('');
     this.category.set('');
     this.status.set('');
     this.basis.set('Expense date');
-    this.period.set('All dates');
-    this.custom.set({ from: '', to: '' });
+    this.dateFilter.clear();
   }
   private readonly accountsByExpense = computed(() => {
     const data = this.store.data();
@@ -214,9 +200,7 @@ export class Expenses extends AccountView {
     });
   });
   readonly rows = computed(() => {
-    if (this.invalidRange()) return [];
-    const { from, to } = this.range();
-    const inPeriod = (day: string) => (!from || day >= from) && (!to || day <= to);
+    if (this.dateFilter.invalid()) return [];
     const query = this.query().toLowerCase().trim();
     return this.accountsByExpense()
       .filter(
@@ -231,10 +215,12 @@ export class Expenses extends AccountView {
       )
       .map((e) => {
         if (this.byPayment()) {
-          const matched = paymentSummary(e.payments.filter((p) => inPeriod(p.date)));
+          const matched = paymentSummary(
+            e.payments.filter((p) => this.dateFilter.includes(p.date)),
+          );
           return matched.lastPayment ? { ...e, matched } : null;
         }
-        return inPeriod(this.basis() === 'Due date' ? e.due : e.date)
+        return this.dateFilter.includes(this.basis() === 'Due date' ? e.due : e.date)
           ? { ...e, matched: null }
           : null;
       })

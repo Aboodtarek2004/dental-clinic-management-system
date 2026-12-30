@@ -3,25 +3,12 @@ import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../core/i18n/language';
 import { Procedure } from '../core/models';
 import { toFils } from '../core/finance';
-import { isFdiTooth } from '../core/dentition';
 import { Icon } from './icon';
 export const blankProcedure = (tooth: number | null = null): Procedure => ({
   label: '',
   tooth,
   fee: 0,
 });
-export function validRows(items: readonly Procedure[]): boolean {
-  return (
-    items.length > 0 &&
-    items.every(
-      (i) =>
-        i.label.trim() &&
-        Number.isSafeInteger(i.fee) &&
-        i.fee >= 0 &&
-        (i.tooth === null || isFdiTooth(i.tooth)),
-    )
-  );
-}
 @Component({
   selector: 'procedure-editor',
   imports: [FormsModule, Icon],

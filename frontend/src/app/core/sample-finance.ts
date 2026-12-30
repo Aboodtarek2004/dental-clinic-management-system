@@ -1,3 +1,4 @@
+import { procedureRef } from './procedures';
 import {
   AppointmentStatus,
   PlanStatus,
@@ -6,7 +7,7 @@ import {
   type ClaimStatus,
   type Invoice,
 } from './models';
-import { commission, procedureRef, rateOn, expenseCategories } from './accounts';
+import { commission, rateOn, expenseCategories } from './accounts';
 import { shiftDay } from './date';
 import { applyMovement } from './inventory-accounting';
 

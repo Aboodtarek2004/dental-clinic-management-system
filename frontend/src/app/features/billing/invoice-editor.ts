@@ -5,7 +5,7 @@ import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { RecordCorrections } from '../../core/record-corrections';
 import { Feedback } from '../../ui/feedback';
-import { procedureRef } from '../../core/accounts';
+import { validProcedures, withProcedureIds } from '../../core/procedures';
 import { newId } from '../../core/date';
 import { InvoiceCommissionDialog } from './invoice-commission-dialog';
 import { subtotal, toFils } from '../../core/finance';
@@ -16,7 +16,7 @@ import {
   splitInsurance,
 } from '../../core/insurance-shares';
 import { InsuranceSplit } from './insurance-split';
-import { ProcedureEditor, blankProcedure, validRows } from '../../ui/procedure-editor';
+import { ProcedureEditor, blankProcedure } from '../../ui/procedure-editor';
 import { PatientPicker } from '../../ui/patient-picker';
 import { Dialog } from '../../ui/dialog';
 @Component({
@@ -101,15 +101,13 @@ export class InvoiceEditor implements OnInit {
     this.plan.set(p?.id ?? '');
     this.items.set(
       p
-        ? p.procedures
-            .map((row, index) => ({ ...row, id: row.id ?? procedureRef(p.id, index) }))
-            .filter((row) => row.status !== 'Cancelled')
+        ? withProcedureIds(p.id, p.procedures).filter((row) => row.status !== 'Cancelled')
         : [blankProcedure()],
     );
   }
   async save(): Promise<void> {
     if (this.busy()) return;
-    if (!this.patient() || !validRows(this.items())) {
+    if (!this.patient() || !validProcedures(this.items())) {
       this.error.set('Select a patient and enter valid procedure details.');
       return;
     }

@@ -21,7 +21,7 @@ import { Badge } from '../../ui/badge';
 import { Feedback } from '../../ui/feedback';
 import { LabFiles } from './lab-files';
 
-export const labActions = {
+const labActions = {
   status: 'Update order status',
   correct: 'Correct order status',
   due: 'Reschedule delivery',

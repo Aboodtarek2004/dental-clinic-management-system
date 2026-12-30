@@ -7,7 +7,7 @@ import { PaymentDialog } from './payment-dialog';
 import { Icon } from '../../ui/icon';
 import { Initials } from '../../ui/record-tools';
 import { PagedTable } from '../../ui/paged-table';
-import { datesFor, periods, AccountPeriod } from './account-period';
+import { AccountDateFilter } from './account-period';
 import { PaymentHistory } from './payment-history';
 @Component({
   selector: 'app-doctor-accounts',
@@ -35,23 +35,10 @@ export class DoctorAccounts extends AccountView {
   }
   readonly paymentsOnly = inject(ActivatedRoute).snapshot.data['payments'] === true;
   readonly selected = signal('');
-  readonly periods = periods;
-  readonly period = signal<AccountPeriod>('All dates');
-  readonly custom = signal({ from: '', to: '' });
-  readonly range = computed(() =>
-    this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
-  );
-  readonly start = computed(() => this.range().from);
-  readonly end = computed(() => this.range().to);
-  readonly hasRange = computed(() => !!(this.start() || this.end()));
-  changeDate(key: 'from' | 'to', value: string) {
-    this.custom.set({ ...this.range(), [key]: value });
-    this.period.set('Custom range');
-  }
+  readonly dateFilter = new AccountDateFilter(this.store.today);
   clearFilters() {
     this.selected.set('');
-    this.period.set('All dates');
-    this.custom.set({ from: '', to: '' });
+    this.dateFilter.clear();
   }
   readonly paying = signal(false);
   readonly doctors = computed(() =>
@@ -61,17 +48,12 @@ export class DoctorAccounts extends AccountView {
         (d) => d.role === 'Dentist' || this.store.data().earnings.some((e) => e.doctorId === d.id),
       ),
   );
-  readonly invalidRange = computed(
-    () => !!this.start() && !!this.end() && this.start() > this.end(),
-  );
-  private inRange(date: string) {
-    return date >= this.start() && (!this.end() || date <= this.end());
-  }
   readonly earnings = computed(() =>
     this.store
       .data()
       .earnings.filter(
-        (e) => (!this.selected() || this.selected() === e.doctorId) && this.inRange(e.date),
+        (e) =>
+          (!this.selected() || this.selected() === e.doctorId) && this.dateFilter.includes(e.date),
       )
       .sort((a, b) => b.date.localeCompare(a.date)),
   );
@@ -79,7 +61,8 @@ export class DoctorAccounts extends AccountView {
     this.store
       .data()
       .doctorPayments.filter(
-        (p) => (!this.selected() || this.selected() === p.doctorId) && this.inRange(p.date),
+        (p) =>
+          (!this.selected() || this.selected() === p.doctorId) && this.dateFilter.includes(p.date),
       )
       .map((p) => ({ ...p, account: this.store.staffName(p.doctorId) }))
       .sort((a, b) => b.date.localeCompare(a.date)),
@@ -98,7 +81,9 @@ export class DoctorAccounts extends AccountView {
       .filter((d) => !this.selected() || d.id === this.selected())
       .reduce(
         (n, d) =>
-          n + doctorAccount(this.store.data(), d.id, this.end() || this.store.today()).balance,
+          n +
+          doctorAccount(this.store.data(), d.id, this.dateFilter.range().to || this.store.today())
+            .balance,
         0,
       );
     return { earned, paid, balance };

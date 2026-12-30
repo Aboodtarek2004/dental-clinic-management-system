@@ -3,14 +3,10 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Plan, PlanStatus } from '../../core/models';
+import { procedureStatus } from '../../core/procedures';
 import { procedureRows, completionSessions } from '../../core/plan-sessions';
 import { timestampDate } from '../../core/date';
-import {
-  postProcedures,
-  procedureStatus,
-  quoteProcedure,
-  ProcedureChange,
-} from '../../core/doctor-accounting';
+import { postProcedures, quoteProcedure, ProcedureChange } from '../../core/doctor-accounting';
 import { toFils } from '../../core/finance';
 import { errorText } from '../../core/clinic-store';
 import { Dialog } from '../../ui/dialog';
