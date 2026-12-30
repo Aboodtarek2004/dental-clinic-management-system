@@ -18,6 +18,7 @@ import { Feedback } from '../../ui/feedback';
 import { TimeInput } from '../../ui/time-input';
 import { nameControls, PersonNameFields } from '../../ui/person-name-fields';
 import { completeName, nameRequired, savePerson } from '../../core/person-name';
+import { DoctorPaySettings } from './doctor-pay-settings';
 @Component({
   selector: 'app-staff',
   imports: [
@@ -30,6 +31,7 @@ import { completeName, nameRequired, savePerson } from '../../core/person-name';
     Icon,
     TimeInput,
     PersonNameFields,
+    DoctorPaySettings,
   ],
   templateUrl: './staff.html',
 })
@@ -41,6 +43,7 @@ export class StaffPage {
   readonly roles = roles;
   readonly rateOn = rateOn;
   readonly confirming = signal(false);
+  readonly paySettings = signal(false);
   private initialRate = '';
   history() {
     return this.store
@@ -77,7 +80,9 @@ export class StaffPage {
     this.selected.set(s?.id ?? '');
     this.form.reset();
     if (s) this.form.patchValue(s);
-    const rate = rateOn(this.store.data(), s?.id ?? '', this.store.today());
+    const rate = this.store.commissions()
+      ? rateOn(this.store.data(), s?.id ?? '', this.store.today())
+      : undefined;
     this.form.patchValue({
       percent: rate?.percent ?? 0,
       effectiveFrom: rate?.effectiveFrom ?? this.store.today(),
@@ -99,7 +104,9 @@ export class StaffPage {
       return;
     }
     const rateChanged =
-      v.role === 'Dentist' && this.initialRate !== JSON.stringify([v.percent, v.effectiveFrom]);
+      this.store.commissions() &&
+      v.role === 'Dentist' &&
+      this.initialRate !== JSON.stringify([v.percent, v.effectiveFrom]);
     if (rateChanged && !this.confirming()) {
       this.confirming.set(true);
       return;

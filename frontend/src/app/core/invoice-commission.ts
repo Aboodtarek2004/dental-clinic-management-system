@@ -167,6 +167,8 @@ export function applyInvoiceCommission(
   reason: string,
   expected?: string,
 ): ClinicData {
+  if (s.doctorCommissions === false)
+    throw new Error('This action is unavailable in your workspace.');
   const plan = s.plans.find((p) => p.id === invoice.planId);
   const doctor = s.staff.find((d) => d.id === terms.doctorId && d.role === 'Dentist');
   if (

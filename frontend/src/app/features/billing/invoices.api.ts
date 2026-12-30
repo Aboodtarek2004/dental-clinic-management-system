@@ -24,7 +24,7 @@ export class InvoicesApi {
       existing ? 'PUT' : 'POST',
       existing ? itemPath(invoices, invoice.id) : invoices,
       invoice,
-      ['earnings'],
+      invoice.doctorCommission ? ['earnings'] : [],
     );
   }
   commission(id: string, terms: InvoiceCommission, reason: string) {

@@ -3,10 +3,25 @@
     <p class="eyebrow">{{ i18n.t('Practice administration') }}</p>
     <h1>{{ i18n.t('Staff') }}</h1>
   </div>
-  <button class="btn primary large" (click)="open()">
-    <ui-icon name="plus" />{{ i18n.t('Add staff member') }}
-  </button>
+  <div class="actions">
+    @if (store.role() === 'Clinic administrator') {
+      <button
+        type="button"
+        class="btn large"
+        aria-haspopup="dialog"
+        (click)="paySettings.set(true)"
+      >
+        <ui-icon name="settings" />{{ i18n.t('Pay structure') }}
+      </button>
+    }
+    <button class="btn primary large" (click)="open()">
+      <ui-icon name="plus" />{{ i18n.t('Add staff member') }}
+    </button>
+  </div>
 </header>
+@if (paySettings() && store.role() === 'Clinic administrator') {
+  <doctor-pay-settings (dismissed)="paySettings.set(false)" />
+}
 <section class="panel registry">
   <ui-record-tools
     [heading]="i18n.t('Staff directory')"
@@ -21,7 +36,9 @@
         <tr>
           <th scope="col">{{ i18n.t('Staff member') }}</th>
           <th scope="col">{{ i18n.t('Role') }}</th>
-          <th scope="col" class="center">{{ i18n.t('Suggested invoice rate') }}</th>
+          @if (store.commissions()) {
+            <th scope="col" class="center">{{ i18n.t('Suggested invoice rate') }}</th>
+          }
           <th scope="col">{{ i18n.t('Working hours') }}</th>
           <th scope="col" class="center">{{ i18n.t('Status') }}</th>
         </tr>
@@ -42,13 +59,15 @@
             <td [attr.data-label]="i18n.t('Role')">
               <span>{{ i18n.label(s.role) }}</span>
             </td>
-            <td class="center" [attr.data-label]="i18n.t('Suggested invoice rate')">
-              @if (s.role === 'Dentist' && rateOn(store.data(), s.id, store.today()); as r) {
-                {{ i18n.percent(r.percent) }}
-              } @else {
-                —
-              }
-            </td>
+            @if (store.commissions()) {
+              <td class="center" [attr.data-label]="i18n.t('Suggested invoice rate')">
+                @if (s.role === 'Dentist' && rateOn(store.data(), s.id, store.today()); as r) {
+                  {{ i18n.percent(r.percent) }}
+                } @else {
+                  —
+                }
+              </td>
+            }
             <td class="nowrap" [attr.data-label]="i18n.t('Working hours')">
               <bdi dir="ltr">{{ i18n.time(s.start) }} – {{ i18n.time(s.end) }}</bdi>
             </td>
@@ -56,7 +75,9 @@
           </tr>
         } @empty {
           <tr>
-            <td colspan="5" class="empty">{{ i18n.t('No matching records.') }}</td>
+            <td [attr.colspan]="store.commissions() ? 5 : 4" class="empty">
+              {{ i18n.t('No matching records.') }}
+            </td>
           </tr>
         }
       </tbody>
@@ -91,7 +112,7 @@
         <ui-time-input formControlName="start" [label]="i18n.t('Workday starts')" />
         <ui-time-input formControlName="end" [label]="i18n.t('Workday ends')" />
       </div>
-      @if (form.controls.role.value === 'Dentist') {
+      @if (store.commissions() && form.controls.role.value === 'Dentist') {
         <div class="form-grid">
           <label
             >{{ i18n.t('Suggested invoice rate')
@@ -122,7 +143,7 @@
           }
         </ul>
       }
-      @if (confirming()) {
+      @if (store.commissions() && confirming()) {
         <p class="message" role="status">
           {{ i18n.label('Confirm the commission rate and effective date.') }}
           {{ i18n.percent(form.controls.percent.value) }} ·
@@ -135,7 +156,9 @@
       <div class="form-actions">
         <button class="btn" type="button" (click)="editing.set(false)">
           {{ i18n.t('Cancel') }}</button><button class="btn primary">
-          {{ i18n.label(confirming() ? 'Confirm rate' : 'Save staff member') }}
+          {{
+            i18n.label(store.commissions() && confirming() ? 'Confirm rate' : 'Save staff member')
+          }}
         </button>
       </div>
     </form></ui-dialog

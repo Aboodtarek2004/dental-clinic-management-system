@@ -11,7 +11,7 @@ When two screens disagree, first identify the record and the event each screen c
 | Patient invoice and claim | `Invoice.items` contains billed procedures. `Invoice.payments` holds receipts with payer, amount and date. A claim points to the invoice through `invoiceId`. | One invoice can have several claims. The approved amount for each claim limits payments from that insurer. Policies independently connect a patient and a provider through `patientId` and `providerId`. |
 | Laboratory order | `patientId`, `planId` and `laboratoryId` connect the order to its clinical and supplier records. The order holds status history, attachment references, cost and payments. | The order detail, patient record and lab profile can show different views of the same job. Recording a fitting also adds a session with `labOrderId` to the plan. |
 | Material purchase | A purchase names a `supplierId` and each line has a `materialId`. A goods receipt references `purchaseId`. The resulting inventory movement references `receiptId`. | An invoice creates a payable, a delivery adds stock and a supplier payment settles part or all of the payable. |
-| Doctor and clinic accounts | An invoice's `doctorCommission` identifies the doctor and terms. Earnings and payouts carry `doctorId`. Expense payments carry `expenseId`. | Doctor balances come from earnings and adjustments less payouts. A clinic bill can have several payments. |
+| Doctor and clinic accounts | In commission mode an invoice's `doctorCommission` identifies the doctor and terms. Earnings and payouts carry `doctorId`. Expense payments carry `expenseId`. | Doctor balances come from earnings and adjustments less payouts. A clinic bill can have several payments. |
 
 Money is stored in integer fils. For example, an input of 12.500 JOD becomes `12500`. Convert once at the form boundary with `toFils()`. Display through the language service so English and Arabic screens use the same underlying value. See [finance.ts](../frontend/src/app/core/finance.ts) and [language.ts](../frontend/src/app/core/i18n/language.ts).
 
@@ -44,6 +44,10 @@ For two policies covering 20% and 30% of a 100 JOD invoice, enter both percentag
 3. To reconcile a month, open **Finance → Financial reports**, choose **Laboratory expense report** and select **Month**. Cost changes count on the dates they were recorded, payments count on their payment dates, and the closing balance includes earlier activity through the end of the period. See [laboratory reports](../frontend/src/app/core/clinic-reports.ts).
 
 ## Follow a procedure into doctor compensation
+
+Under **Staff → Pay structure**, a clinic administrator can choose **Fixed salary**. This hides rate fields, doctor account pages and commission reports. Issue invoices directly and enter salary payments under **Expenses → Salaries**. The switch preserves historical entries in the totals. Return to **Invoice commission** to review or settle outstanding amounts.
+
+The following rules apply in commission mode.
 
 The staff profile can suggest a rate. Billing records the treating doctor and actual terms on each invoice. For a completed **150 JOD** procedure, **30%** earns **45 JOD**. A fixed commission amount can also be entered in JOD, and the app calculates the equivalent percentage and allocates the amount across eligible billed work.
 

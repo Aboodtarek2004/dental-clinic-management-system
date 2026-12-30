@@ -1,5 +1,5 @@
 import { Role } from './models';
-export const financeLinks = [
+const financeLinks = [
   ['Finance overview', '/finance', 'home'],
   ['Expenses', '/finance/expenses', 'receipt'],
   ['Doctor compensation', '/finance/compensation', 'staff'],
@@ -7,6 +7,13 @@ export const financeLinks = [
   ['Supplier balances', '/finance/supplier-balances', 'box'],
   ['Financial reports', '/finance/reports', 'chart'],
 ];
+export function financeNavigation(commissions: boolean) {
+  return commissions
+    ? financeLinks
+    : financeLinks.filter(
+        ([, path]) => path !== '/finance/compensation' && path !== '/finance/doctor-payments',
+      );
+}
 export const activePage = {
   paths: 'exact',
   queryParams: 'ignored',

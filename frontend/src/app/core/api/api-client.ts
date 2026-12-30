@@ -8,7 +8,7 @@ export const API_BASE = new InjectionToken<string | null>('Clinic API base', {
   providedIn: 'root',
   factory: () => apiBaseUrl,
 });
-export type Collection = Exclude<keyof ClinicData, 'removed' | 'rooms'>;
+export type Collection = Exclude<keyof ClinicData, 'removed' | 'rooms' | 'doctorCommissions'>;
 export type Write = { send: (etag: string) => Promise<string>; refresh: Collection[] };
 
 export function revision(response: HttpResponse<unknown>): string {

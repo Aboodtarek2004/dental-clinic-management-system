@@ -123,6 +123,72 @@ describe('connected clinic workspace', () => {
       await save;
     },
   );
+  it('confirms the clinic pay setting from the API, omits commission terms, and filters legacy reports', async () => {
+    await load();
+    expect(store.commissions()).toBe(true);
+    const pending = store.setDoctorCommissions(false);
+    await tick();
+    const change = http.expectOne({ method: 'PUT', url: '/api/settings/doctor-commissions' });
+    expect(change.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(change.request.body).toEqual({ enabled: false });
+    change.flush(null, { headers: updated });
+    await tick();
+    http
+      .expectOne(me)
+      .flush({ profileId: person.id, doctorCommissions: false }, { headers: updated });
+    await pending;
+    expect(store.commissions()).toBe(false);
+    const invoice = store.issueInvoice({
+      id: '',
+      patientId: patient.id,
+      planId: null,
+      date: store.today(),
+      discount: 0,
+      insurerShare: 0,
+      items: [{ label: 'Consultation', fee: 10000, tooth: null }],
+      payments: [],
+    });
+    await tick();
+    const post = http.expectOne({ method: 'POST', url: '/api/invoices' });
+    expect(post.request.body).not.toHaveProperty('doctorCommission');
+    expect(post.request.headers.get('If-Match')).toBe(updated.ETag);
+    post.flush(null, { headers: { ETag: '"v3"' } });
+    await tick();
+    http.expectOne('/api/invoices').flush([post.request.body]);
+    await invoice;
+    const fixture = TestBed.createComponent(Reports);
+    fixture.componentRef.setInput('report', 'payments');
+    fixture.detectChanges();
+    await tick();
+    const report = http.expectOne((r) => r.url === '/api/reports');
+    expect(report.request.params.has('kind')).toBe(false);
+    report.flush({
+      sections: [
+        { title: 'Doctor earnings', columns: ['Commission percentage'], rows: [[50]] },
+        { title: 'Doctor payments', columns: ['Dentist'], rows: [['Doctor A']] },
+        { title: 'Rates', columns: ['Commission percentage'], rows: [[40]] },
+        {
+          title: 'Daily cash activity (JOD)',
+          columns: ['Expense payments', 'Doctor payments', 'Net cash flow'],
+          rows: [[12.1, 3.2, -15.3]],
+        },
+      ],
+      metrics: [
+        { label: 'Doctor balances', value: 8 },
+        { label: 'Net cash flow', value: -15.3 },
+      ],
+    });
+    await tick();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.sections()).toEqual([
+      {
+        title: 'Daily cash activity (JOD)',
+        columns: ['Operating payments', 'Net cash flow'],
+        rows: [[15.3, -15.3]],
+      },
+    ]);
+    expect(fixture.componentInstance.cards()).toEqual([{ label: 'Net cash flow', value: -15.3 }]);
+  });
   it('requests the selected report and disables export after a failed filter change', async () => {
     await load();
     const fixture = TestBed.createComponent(Reports);

@@ -29,6 +29,8 @@ export function postedDate(value: string, today: string) {
     throw new Error('Choose a valid posting date on or before today.');
 }
 export function setRate(s: ClinicData, rate: DoctorCommissionSettings): ClinicData {
+  if (s.doctorCommissions === false)
+    throw new Error('This action is unavailable in your workspace.');
   if (
     !s.staff.some((p) => p.id === rate.doctorId && p.role === 'Dentist') ||
     !validDate(rate.effectiveFrom) ||
@@ -278,7 +280,10 @@ export class AccountStore {
   pay(target: PaymentTarget, p: CashPayment) {
     return this.clinic.mutate(
       (s) => {
-        if (target.kind === 'expense' && !this.clinic.finance())
+        if (
+          (target.kind === 'expense' && !this.clinic.finance()) ||
+          (target.kind === 'doctor' && (!this.clinic.finance() || s.doctorCommissions === false))
+        )
           throw new Error('This action is unavailable in your workspace.');
         if (paymentExists(s, p.id)) return s;
         postedDate(p.date, this.clinic.today());

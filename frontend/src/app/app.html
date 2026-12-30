@@ -22,7 +22,7 @@
         </button>
         @if (financeExpanded()) {
           <div class="finance-links">
-            @for (link of financeLinks; track link[1]) {
+            @for (link of financeLinks(); track link[1]) {
               <a
                 [routerLink]="link[1]"
                 routerLinkActive="active"

@@ -1,5 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { doctorAccount, sumAmount } from '../../core/accounts';
 import { AccountNav, AccountView } from './account-ui';
@@ -25,6 +25,14 @@ import { PaymentHistory } from './payment-history';
   templateUrl: './doctors.html',
 })
 export class DoctorAccounts extends AccountView {
+  constructor() {
+    super();
+    const router = inject(Router);
+    // A second window may have changed the clinic setting while this page was open.
+    effect(() => {
+      if (!this.store.commissions()) void router.navigateByUrl('/finance', { replaceUrl: true });
+    });
+  }
   readonly paymentsOnly = inject(ActivatedRoute).snapshot.data['payments'] === true;
   readonly selected = signal('');
   readonly periods = periods;

@@ -19,17 +19,29 @@ export class FinanceOverview extends AccountView {
   readonly summary = computed(() =>
     this.remote ? this.remote.value()!.summary : financialSummary(this.store.data()),
   );
-  readonly costMix = computed(() => {
+  readonly costs = computed(() => {
     const s = this.summary();
-    const values = [s.operating, s.consumed, s.earned, s.lab.cost];
-    return ring(
+    return [
+      { name: 'Operating expenses', value: s.operating },
+      { name: 'Inventory consumption', value: s.consumed },
+      ...(this.store.commissions()
+        ? [{ name: 'Doctor earnings', value: s.earned }]
+        : s.earned
+          ? [{ name: 'Other operating costs', value: s.earned }]
+          : []),
+      { name: 'Laboratory expenses', value: s.lab.cost },
+    ];
+  });
+  readonly costMix = computed(() =>
+    ring(
       this.i18n.t('Operating costs by source'),
       'JOD',
-      ['Operating expenses', 'Inventory consumption', 'Doctor earnings', 'Laboratory expenses'].map(
-        (name, n) => ({ text: this.i18n.label(name), values: [values[n] / 1000] }),
-      ),
-    );
-  });
+      this.costs().map(({ name, value }) => ({
+        text: this.i18n.label(name),
+        values: [value / 1000],
+      })),
+    ),
+  );
   readonly collections = computed(() =>
     this.remote
       ? new Map(Object.entries(this.remote.value()!.receipts))
@@ -54,7 +66,11 @@ export class FinanceOverview extends AccountView {
     const s = this.summary();
     return [
       { label: 'Supplier balances', amount: s.suppliers, path: '/finance/supplier-balances' },
-      { label: 'Doctor balances', amount: s.doctors, path: '/finance/compensation' },
+      ...(this.store.commissions()
+        ? [{ label: 'Doctor balances', amount: s.doctors, path: '/finance/compensation' }]
+        : s.doctors
+          ? [{ label: 'Other balances', amount: s.doctors, path: '' }]
+          : []),
       { label: 'Unpaid clinic expenses', amount: s.unpaidExpenses, path: '/finance/expenses' },
       {
         label: 'Laboratory balances',
@@ -80,8 +96,12 @@ export class FinanceOverview extends AccountView {
         amount: s.outflows,
         details: [
           { name: 'Supplier payments', value: s.supplierPaid },
-          { name: 'Doctor payments', value: s.doctorPaid },
-          { name: 'Expense payments', value: s.expensesPaid },
+          ...(this.store.commissions()
+            ? [
+                { name: 'Doctor payments', value: s.doctorPaid },
+                { name: 'Expense payments', value: s.expensesPaid },
+              ]
+            : [{ name: 'Operating payments', value: s.expensesPaid + (s.doctorPaid ?? 0) }]),
           { name: 'Laboratory payments', value: s.lab.paid },
         ],
       },

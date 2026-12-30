@@ -1,4 +1,4 @@
-@if (draft(); as invoice) {
+@if (store.commissions() && draft(); as invoice) {
   <invoice-commission-dialog
     [invoice]="invoice"
     [original]="original()"
@@ -9,7 +9,7 @@
   <ui-dialog
     [heading]="i18n.t(original() ? 'Edit invoice' : 'Create invoice')"
     [wide]="true"
-    (dismissed)="dismissed.emit()"
+    (dismissed)="!busy() && dismissed.emit()"
     ><form (ngSubmit)="save()">
       @if (lockedOwner()) {
         <p>
@@ -55,9 +55,19 @@
         <p class="message error" role="alert">{{ i18n.label(error()) }}</p>
       }
       <div class="form-actions">
-        <button class="btn" type="button" (click)="dismissed.emit()">
-          {{ i18n.t('Cancel') }}</button><button class="btn primary">
-          {{ i18n.t('Set doctor commission') }}
+        <button class="btn" type="button" [disabled]="busy()" (click)="dismissed.emit()">
+          {{ i18n.t('Cancel') }}</button><button class="btn primary" [disabled]="busy()">
+          {{
+            i18n.t(
+              busy()
+                ? 'Saving…'
+                : store.commissions()
+                  ? 'Set doctor commission'
+                  : original()
+                    ? 'Save changes'
+                    : 'Issue invoice'
+            )
+          }}
         </button>
       </div>
     </form></ui-dialog

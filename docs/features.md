@@ -34,7 +34,7 @@ Both areas are available to the administrator and accountant.
 
 | Screen and URL | What the team can do | Start in the code |
 | --- | --- | --- |
-| Billing · `/billing` | Issue a standalone invoice or bill an existing treatment plan. Set the treating doctor and the invoice's commission terms. | [Billing list](../frontend/src/app/features/billing/billing.ts) · [Invoice editor](../frontend/src/app/features/billing/invoice-editor.ts) |
+| Billing · `/billing` | Issue a standalone invoice or bill an existing treatment plan. In commission mode, set the treating doctor and the invoice's terms. | [Billing list](../frontend/src/app/features/billing/billing.ts) · [Invoice editor](../frontend/src/app/features/billing/invoice-editor.ts) |
 | Invoice · `/billing/:id` | Review charges, patient and per-insurer shares, receipts and doctor commission. Add insurance after issue or correct an eligible invoice. | [Invoice detail](../frontend/src/app/features/billing/invoice-detail.ts) · [Correction rules](../frontend/src/app/core/record-corrections.ts) |
 | Insurance · `/insurance` | Use multiple policies on one invoice. Track approvals and payments for each claim separately. | [Claims](../frontend/src/app/features/operations/insurance.ts) · [Policies and providers](../frontend/src/app/features/operations/coverage.ts) |
 
@@ -49,8 +49,8 @@ Inventory routes and Staff are administrator-only. The administrator and account
 | Supplier accounts · `/inventory/suppliers`, `/inventory/payments`, `/finance/supplier-balances` | Look up the supplier ledger and payments against purchase invoices. The route selects the inventory, payments or finance view of the same component. | [Suppliers](../frontend/src/app/features/finance/suppliers.ts) |
 | Finance overview · `/finance` | Reconcile invoiced revenue, actual cash receipts, costs, cash outflows and unpaid balances. Includes labs, suppliers, doctors and clinic expenses. | [Finance overview](../frontend/src/app/features/finance/finance-overview.ts) · [Financial summary](../frontend/src/app/core/accounts.ts) |
 | Clinic expenses · `/finance/expenses` | Record an operating bill, its due date and each payment against it. | [Expenses](../frontend/src/app/features/finance/expenses.ts) |
-| Doctor accounts · `/finance/compensation`, `/finance/doctor-payments` | Inspect earnings and adjustments by doctor, record payouts and see the remaining balance. | [Doctor accounts](../frontend/src/app/features/finance/doctors.ts) |
+| Doctor accounts · `/finance/compensation`, `/finance/doctor-payments` | In commission mode, inspect earnings and adjustments by doctor, record payouts and see the remaining balance. | [Doctor accounts](../frontend/src/app/features/finance/doctors.ts) |
 | Reports · `/reports`, `/finance/reports` | Choose a day, week or month, inspect clinic, laboratory or financial activity, and export the selected report to Excel. The finance route selects the financial view. | [Reports](../frontend/src/app/features/operations/reports.ts) · [Workbook export](../frontend/src/app/features/operations/report-workbook.ts) |
-| Staff · `/staff` | Manage roles, active status, working hours and suggested doctor rates. A change to working hours checks affected future appointments. | [Staff](../frontend/src/app/features/operations/staff.ts) |
+| Staff · `/staff` | Manage roles, active status and working hours. Administrators can select fixed salary or invoice commission for the clinic. Suggested rates appear in commission mode. A change to working hours checks affected future appointments. | [Staff](../frontend/src/app/features/operations/staff.ts) |
 
 For examples of what should change after a booking, lab payment or goods receipt, see the [data and workflow guide](data-and-workflows.md) and the [worked purchase example](../frontend/README.md#follow-a-purchase-from-form-to-dashboard).

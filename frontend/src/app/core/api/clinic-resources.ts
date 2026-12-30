@@ -56,7 +56,7 @@ type RemovedKey = keyof NonNullable<ClinicData['removed']>;
 type ListKey = Collection | `removed.${RemovedKey}`;
 @Injectable({ providedIn: 'root' })
 export class ClinicResources {
-  private readonly session = inject(SessionApi);
+  readonly session = inject(SessionApi);
   readonly patients = inject(PatientsApi);
   readonly appointments = inject(AppointmentsApi);
   readonly plans = inject(PlansApi);
@@ -101,9 +101,9 @@ export class ClinicResources {
 
   async load(): Promise<Workspace> {
     try {
-      const session = await this.session.current();
+      const { doctorCommissions, ...session } = await this.session.current();
       const data = await this.read(
-        emptyClinic(),
+        { ...emptyClinic(), doctorCommissions },
         Object.keys(this.lists) as ListKey[],
         session.revision,
       );
@@ -128,6 +128,16 @@ export class ClinicResources {
     // The write has committed. Any read failure now requires reconciliation before another write.
     try {
       const data = await this.read(current.data, [...keys], revision);
+      if (current.data.doctorCommissions !== next.doctorCommissions) {
+        const session = await this.session.current();
+        if (
+          session.revision !== revision ||
+          session.profileId !== current.profileId ||
+          session.doctorCommissions !== next.doctorCommissions
+        )
+          throw new Error(reloadWorkspace);
+        data.doctorCommissions = session.doctorCommissions;
+      }
       this.checkProfile(data, current.profileId);
       return { ...current, revision, data };
     } catch {

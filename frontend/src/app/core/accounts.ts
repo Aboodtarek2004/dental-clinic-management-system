@@ -170,6 +170,8 @@ export const doctorAccount = (s: Accounts, id: string, through = '9999-12-31') =
     sumAmount(s.earnings.filter((p) => p.doctorId === id && p.date <= through)),
     sumAmount(s.doctorPayments.filter((p) => p.doctorId === id && p.date <= through)),
   );
+export const outstandingDoctorBalance = (s: ClinicData) =>
+  s.staff.reduce((n, d) => n + Math.max(0, doctorAccount(s, d.id).balance), 0);
 export const procedureRef = (planId: string, index: number) =>
   planId + '-' + String(index + 1).padStart(2, '0');
 export const stockValue = (item: StockItem) => item.valueFils ?? item.onHand * item.unitCost;
@@ -204,7 +206,7 @@ export function financialSummary(s: ClinicData) {
     doctorPaid,
     expensesPaid,
     suppliers: s.purchases.reduce((n, p) => n + invoiceTotal(p), 0) - supplierPaid,
-    doctors: s.staff.reduce((n, d) => n + Math.max(0, doctorAccount(s, d.id).balance), 0),
+    doctors: outstandingDoctorBalance(s),
     unpaidExpenses: operating - expensesPaid,
     inflows: patient + insurer,
     outflows: supplierPaid + doctorPaid + expensesPaid + lab.paid,

@@ -2,7 +2,9 @@ import { PlanStatus, Invoice, Procedure } from '../../core/models';
 import { Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
-import { ClinicStore } from '../../core/clinic-store';
+import { ClinicStore, errorText } from '../../core/clinic-store';
+import { RecordCorrections } from '../../core/record-corrections';
+import { Feedback } from '../../ui/feedback';
 import { procedureRef } from '../../core/accounts';
 import { newId } from '../../core/date';
 import { InvoiceCommissionDialog } from './invoice-commission-dialog';
@@ -38,6 +40,9 @@ export class InvoiceEditor implements OnInit {
   readonly dismissed = output<void>();
   readonly saved = output<string>();
   readonly store = inject(ClinicStore);
+  private readonly corrections = inject(RecordCorrections);
+  private readonly feedback = inject(Feedback);
+  readonly busy = signal(false);
   readonly patient = signal('');
   readonly plan = signal('');
   readonly shares = signal<ShareInput[]>([blankShare()]);
@@ -102,7 +107,8 @@ export class InvoiceEditor implements OnInit {
         : [blankProcedure()],
     );
   }
-  save(): void {
+  async save(): Promise<void> {
+    if (this.busy()) return;
     if (!this.patient() || !validRows(this.items())) {
       this.error.set('Select a patient and enter valid procedure details.');
       return;
@@ -113,7 +119,7 @@ export class InvoiceEditor implements OnInit {
       return;
     }
     this.error.set('');
-    this.draft.set({
+    const invoice: Invoice = {
       requestId: this.requestId,
       id: this.original()?.id ?? '',
       patientId: this.patient(),
@@ -123,6 +129,23 @@ export class InvoiceEditor implements OnInit {
       discount: toFils(this.discount()),
       ...split.allocation,
       payments: [],
-    });
+    };
+    if (this.store.commissions()) {
+      this.draft.set(invoice);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const original = this.original();
+      let id = invoice.id;
+      if (original) await this.corrections.editInvoice(original, invoice);
+      else id = await this.store.issueInvoice(invoice);
+      this.feedback.show(original ? 'Invoice updated.' : 'Invoice issued.');
+      this.saved.emit(id);
+    } catch (error) {
+      this.error.set(errorText(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

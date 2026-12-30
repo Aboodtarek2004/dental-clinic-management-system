@@ -27,6 +27,7 @@ import {
   type RemoteAction,
 } from './api/clinic-resources';
 import { paymentLimit, validateInvoiceDraft } from './finance';
+import { applyInvoiceCommission } from './invoice-commission';
 import { claimShare, invoiceShares, matchesShare, receivedFor } from './insurance-shares';
 import { validateAllergies } from './allergies';
 import { historyRecord, nextHistoryId, patientHistory } from './medical-history';
@@ -56,6 +57,7 @@ export class ClinicStore {
   readonly revision = this.serverRevision.asReadonly();
   private writes = Promise.resolve();
   readonly data = this.state.asReadonly();
+  readonly commissions = computed(() => this.data().doctorCommissions !== false);
   readonly invoices = computed(() => this.data().invoices);
   private readonly appointmentRows = computed(() => this.data().appointments);
   private readonly staffRows = computed(() => this.data().staff);
@@ -166,6 +168,18 @@ export class ClinicStore {
   }
   staffName(id: string): string {
     return this.staffMap().get(id)?.name ?? id;
+  }
+  setDoctorCommissions(enabled: boolean): Promise<void> {
+    return this.mutate(
+      (s) => {
+        if (this.role() !== 'Clinic administrator' || typeof enabled !== 'boolean')
+          throw new Error('This action is unavailable in your workspace.');
+        return (s.doctorCommissions !== false) === enabled
+          ? s
+          : { ...s, doctorCommissions: enabled };
+      },
+      (api) => api.session.setDoctorCommissions(enabled),
+    );
   }
   canOpenPatient(id: string): boolean {
     return this.role() !== 'Accountant' && this.patients().some((p) => p.id === id);
@@ -551,7 +565,11 @@ export class ClinicStore {
               plan.patientId !== previous.patientId ||
               JSON.stringify(procedures) !== JSON.stringify(previousRows)))
         ) {
-          throw new Error('Review the treatment earnings before changing this plan.');
+          throw new Error(
+            s.doctorCommissions === false
+              ? 'Review the completed procedures before changing this plan.'
+              : 'Review the treatment earnings before changing this plan.',
+          );
         }
         return {
           ...s,
@@ -604,7 +622,6 @@ export class ClinicStore {
     );
   }
   async issueInvoice(draft: Invoice, expected?: string): Promise<string> {
-    const { applyInvoiceCommission } = await import('./invoice-commission');
     let id = '';
     await this.mutate(
       (s) => {
@@ -618,6 +635,10 @@ export class ClinicStore {
         validateInvoiceDraft(s, draft);
         id = nextId('INV-', [...s.invoices, ...(s.removed?.invoices ?? [])], 248);
         const { doctorCommission, ...invoice } = draft;
+        if (s.doctorCommissions === false) {
+          if (doctorCommission) throw new Error('This record changed. Reopen it before editing.');
+          return { ...s, invoices: [{ ...invoice, id }, ...s.invoices] };
+        }
         if (!doctorCommission)
           throw new Error('Choose the treating doctor and enter an invoice rate from 0 to 100%.');
         return applyInvoiceCommission(
@@ -643,7 +664,6 @@ export class ClinicStore {
     reason: string,
     expected: string,
   ): Promise<void> {
-    const { applyInvoiceCommission } = await import('./invoice-commission');
     await this.mutate(
       (s) => {
         const invoice = s.invoices.find((i) => i.id === invoiceId);

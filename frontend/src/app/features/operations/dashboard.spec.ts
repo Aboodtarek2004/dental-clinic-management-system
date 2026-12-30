@@ -36,6 +36,30 @@ describe('dashboard figures', () => {
     i = TestBed.inject(LanguageService);
   });
 
+  it('keeps the cash ledger balanced in both modes and retains actual salaries once', () => {
+    const data = createDemo(today);
+    data.expensePayments.push({
+      id: 'paid',
+      expenseId: 'salary',
+      date: today,
+      amount: 101005,
+      method: 'Cash',
+      reference: '',
+      notes: '',
+    });
+    const flow = (doctorCommissions: boolean) =>
+      cashActivity({ ...data, doctorCommissions }, { start: today, end: today }, 'Day', i);
+    const original = flow(true),
+      salary = flow(false);
+    expect(salary.net).toBe(original.net);
+    expect(salary.out).toBe(original.out);
+    expect(salary.section.columns).not.toContain('Doctor payments');
+    const index = salary.section.columns.indexOf('Operating payments');
+    expect(salary.section.rows[0][index]).toBe(116.005);
+    expect(salary.totals[index - 1]).toBe(116005);
+    expect(salary.totals.length + 1).toBe(salary.section.columns.length);
+    expect(salary.section.rows[0].at(-1)).toBe(original.section.rows[0].at(-1));
+  });
   it('zooms to a continuous range and preserves inactive dates between first and last activity', () => {
     const points = Array.from({ length: 31 }, (_, n) => ({
       text: String(n + 1),

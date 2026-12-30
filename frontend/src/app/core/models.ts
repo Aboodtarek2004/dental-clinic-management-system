@@ -265,6 +265,8 @@ export interface StockItem {
   movements: StockMovement[];
 }
 export interface ClinicData extends Accounts {
+  /** Absent in older workspaces, which used per-invoice commissions. */
+  doctorCommissions?: boolean;
   rooms: Room[];
   removed?: { patients?: Patient[]; invoices?: Invoice[]; labOrders?: LabOrder[] };
   laboratories: Laboratory[];

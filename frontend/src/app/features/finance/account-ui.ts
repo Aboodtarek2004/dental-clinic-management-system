@@ -1,12 +1,12 @@
 import { Component, computed, Directive, inject, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AccountStore } from '../../core/account-store';
-import { errorText } from '../../core/clinic-store';
+import { ClinicStore, errorText } from '../../core/clinic-store';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 
-import { activePage, financeLinks } from '../../core/navigation';
+import { activePage, financeNavigation } from '../../core/navigation';
 const inventoryLinks = [
   ['Materials', '/inventory', 'box'],
   ['Stock movements', '/inventory/movements', 'activity'],
@@ -33,7 +33,10 @@ export class AccountNav {
   readonly activePage = activePage;
   readonly i18n = inject(LanguageService);
   readonly area = input<'Finance' | 'Inventory'>('Finance');
-  readonly links = computed(() => (this.area() === 'Finance' ? financeLinks : inventoryLinks));
+  private readonly store = inject(ClinicStore);
+  readonly links = computed(() =>
+    this.area() === 'Finance' ? financeNavigation(this.store.commissions()) : inventoryLinks,
+  );
 }
 @Directive()
 export abstract class AccountView {

@@ -283,6 +283,48 @@ describe('inventory and finance postings', () => {
     await expect(accounts.expense(row, row, pay('p-second', row.amount))).rejects.toThrow();
     expect(store.data().expensePayments).toHaveLength(1);
   });
+  it('stops postings on older agreements without rewriting balances or accruing retroactively', async () => {
+    const plan = store.data().plans.find((p) => p.id === 'PL-0103')!;
+    const terms = { doctorId: plan.dentistId, percent: 30, standaloneCompleted: false };
+    const id = await store.issueInvoice({
+      id: '',
+      planId: plan.id,
+      patientId: plan.patientId,
+      date: day,
+      discount: 0,
+      payments: [],
+      insurerShare: 0,
+      doctorCommission: terms,
+      items: plan.procedures.map((r, i) => ({ ...r, id: r.id ?? procedureRef(plan.id, i) })),
+    });
+    const before = store.data();
+    await store.setDoctorCommissions(false);
+    expect(financialSummary(store.data())).toEqual(financialSummary(before));
+    await expect(store.updateInvoiceCommission(id, terms, '', '')).rejects.toThrow('unavailable');
+    await expect(
+      accounts.pay({ kind: 'doctor', doctorId: 'lina' }, pay('blocked', 5000)),
+    ).rejects.toThrow('unavailable');
+    expect(() => setRate(store.data(), before.rates[0])).toThrow('unavailable');
+    await post(plan.id, [{ index: 0, status: 'Completed', value: 150000 }]);
+    expect(store.data().plans.find((p) => p.id === plan.id)!.procedures[0].status).toBe(
+      'Completed',
+    );
+    await store.setDoctorCommissions(true);
+    expect(store.data().earnings).toEqual(before.earnings);
+    expect(store.data().doctorPayments).toEqual(before.doctorPayments);
+    expect(store.data().rates).toEqual(before.rates);
+    expect(store.invoices()).toEqual(before.invoices);
+    await post(plan.id, [
+      { index: 0, status: 'Completed', value: 150000 },
+      { index: 1, status: 'Completed', value: 150000 },
+    ]);
+    expect(
+      store
+        .data()
+        .earnings.filter((e) => e.invoiceId === id)
+        .map((e) => e.amount),
+    ).toEqual([45000]);
+  });
   it('posts earnings on completed treatment, freezes rates and appends adjustments after payment', async () => {
     const plan = 'PL-0103',
       doctor = 'omar';

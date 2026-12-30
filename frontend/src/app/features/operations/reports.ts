@@ -1,5 +1,5 @@
 import { QueryStatus } from '../../ui/query-status';
-import { reportQuery } from './reports.api';
+import { reportQuery, salaryReport } from './reports.api';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ReportTable } from './report-table';
@@ -46,13 +46,17 @@ export class Reports {
 
   readonly financePage = this.route.snapshot.data['area'] === 'Finance';
   protected readonly pageTitle = this.financePage ? 'Financial reports' : 'Clinic reports';
-  protected readonly reportOptions = accountReportOptions;
+  protected readonly reportOptions = computed(() =>
+    this.store.commissions()
+      ? accountReportOptions
+      : accountReportOptions.filter((o) => o.key !== 'earnings' && o.key !== 'payments'),
+  );
   readonly labOnly = computed(() => this.report() === 'laboratory');
   private readonly selectedLaboratoryId = computed(() =>
     this.labOnly() ? this.laboratory() : undefined,
   );
-  private readonly selectedAccount = computed(
-    () => accountReportOptions.find((option) => option.key === this.report())?.key,
+  protected readonly selectedAccount = computed(
+    () => this.reportOptions().find((option) => option.key === this.report())?.key,
   );
   protected readonly scope = computed<ReportScope>(() => {
     if (this.labOnly()) return 'laboratory';
@@ -196,7 +200,7 @@ export class Reports {
     this.plots().filter((c) => c.points.some((p) => p.values.some((v) => v !== 0))),
   );
   readonly selectedTitle = computed(
-    () => this.reportOptions.find((o) => o.key === this.selectedAccount())?.title,
+    () => this.reportOptions().find((o) => o.key === this.selectedAccount())?.title,
   );
   readonly selectedLabName = computed(
     () => this.store.laboratoryMap().get(this.selectedLaboratoryId() ?? '')?.name,
@@ -231,8 +235,13 @@ export class Reports {
     return filters;
   });
   readonly ready = computed(() => !this.remote || this.remote.hasValue());
+  private readonly remoteReport = computed(() => {
+    if (!this.remote?.hasValue()) return undefined;
+    const report = this.remote.value();
+    return this.store.commissions() ? report : salaryReport(report, this.i18n);
+  });
   readonly sections = computed(() => {
-    if (this.remote) return this.remote.hasValue() ? this.remote.value().sections : [];
+    if (this.remote) return this.remoteReport()?.sections ?? [];
     if (this.labOnly()) {
       const lab = this.labReport();
       return [lab.byLaboratory, lab.byOrder];
@@ -254,12 +263,12 @@ export class Reports {
       this.flow().section,
       this.labReport().byLaboratory,
       ...(this.financePage ? [] : this.clinicReport().sections),
-      ...accountReportOptions.map(({ key }) => build(key)),
+      ...this.reportOptions().map(({ key }) => build(key)),
     ];
   });
 
   protected readonly metrics = computed((): ReportMetric[] => {
-    if (this.remote) return this.remote.hasValue() ? this.remote.value().metrics : [];
+    if (this.remote) return this.remoteReport()?.metrics ?? [];
     switch (this.scope()) {
       case 'finance': {
         if (this.selectedAccount()) return [];

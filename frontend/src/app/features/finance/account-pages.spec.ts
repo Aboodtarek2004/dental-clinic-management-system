@@ -49,6 +49,112 @@ describe('finance pages', () => {
     );
     harness.detectChanges();
   }
+  it('lets the administrator preview or cancel salary mode, then save it across reloads and register a dentist without a rate', async () => {
+    await harness.navigateByUrl('/staff');
+    const chooseSalary = async () => {
+      await click('Pay structure');
+      const salary = page().querySelector<HTMLInputElement>(
+        'doctor-pay-settings input[value="false"]',
+      )!;
+      expect(salary.checked).toBe(false);
+      salary.click();
+      harness.detectChanges();
+      expect(page().textContent).toContain('Previous balance');
+      expect(store.commissions()).toBe(true);
+    };
+    await chooseSalary();
+    await click('Cancel');
+    expect(page().textContent).toContain('Suggested invoice rate');
+    await chooseSalary();
+    await click('Save changes');
+    expect(store.commissions()).toBe(false);
+    expect(page().querySelectorAll('thead th')).toHaveLength(4);
+    expect(page().textContent).not.toContain('Suggested invoice rate');
+    const rates = store.data().rates;
+    await click('Add staff member');
+    expect(
+      page().querySelector('[formControlName="percent"], [formControlName="effectiveFrom"]'),
+    ).toBeNull();
+    set('firstName', 'New');
+    set('middleName', 'Team');
+    set('lastName', 'Member');
+    set('email', 'new.dentist@example.test');
+    await click('Save staff member');
+    expect(store.data().staff.at(-1)?.role).toBe('Dentist');
+    expect(store.data().staff.at(-1)?.name).toBe('New Team Member');
+    expect(store.data().rates).toEqual(rates);
+    TestBed.resetTestingModule();
+    expect(TestBed.inject(ClinicStore).commissions()).toBe(false);
+  });
+  it('issues and corrects salary-mode invoices in one step and finishes treatment without a rate', async () => {
+    await store.setDoctorCommissions(false);
+    const prior = store.data().earnings;
+    await harness.navigateByUrl('/billing?new=1&plan=PL-0103');
+    await harness.fixture.whenStable();
+    expect(page().textContent).not.toContain('Set doctor commission');
+    await click('Issue invoice');
+    const invoice = () => store.invoices().find((i) => i.planId === 'PL-0103')!;
+    expect(invoice().doctorCommission).toBeUndefined();
+    await harness.navigateByUrl('/billing/' + invoice().id);
+    expect(page().textContent).not.toMatch(/commission|invoice rate/i);
+    await click('Edit invoice');
+    const discount = page().querySelector<HTMLInputElement>('[name=discount]')!;
+    discount.value = '12';
+    discount.dispatchEvent(new Event('input', { bubbles: true }));
+    harness.detectChanges();
+    await click('Save changes');
+    expect(invoice().discount).toBe(12000);
+    expect(invoice().doctorCommission).toBeUndefined();
+    await harness.navigateByUrl('/plans?plan=PL-0103');
+    await click('Complete procedure');
+    expect(page().textContent).not.toMatch(/commission|invoice rate|earning/i);
+    await click('Review');
+    await click('Confirm treatment');
+    expect(store.data().earnings).toEqual(prior);
+    await harness.navigateByUrl('/billing/INV-0248');
+    expect(page().textContent).not.toMatch(/commission|doctor earnings|invoice rate/i);
+    expect(page().textContent).toContain('Invoice items are locked');
+  });
+  it('hides financial links, blocks saved URLs, and keeps clinical statistics in reports', async () => {
+    await store.setDoctorCommissions(false);
+    const hidden =
+      /doctor (compensation|earnings|balances|payments)|commission|earnings by dentist|payments by dentist/i;
+    for (const path of ['/finance/compensation', '/finance/doctor-payments']) {
+      const finance = await harness.navigateByUrl(path, FinanceOverview);
+      expect(page().textContent).not.toMatch(hidden);
+      expect(page().querySelectorAll('account-nav a')).toHaveLength(4);
+      expect(finance.flows()[1].details.reduce((n, x) => n + x.value, 0)).toBe(
+        finance.summary().outflows,
+      );
+      expect(finance.costs().reduce((n, x) => n + x.value, 0)).toBe(
+        finance.summary().revenue - finance.summary().result,
+      );
+    }
+    await harness.navigateByUrl('/overview');
+    expect(page().querySelector('a[href="/finance/compensation"]')).toBeNull();
+    for (const path of [
+      '/reports',
+      '/finance/reports?report=earnings',
+      '/reports?report=payments',
+    ]) {
+      const report = await harness.navigateByUrl(path, Reports);
+      expect(page().textContent).not.toMatch(hidden);
+      expect(page().querySelector('option[value=payments],option[value=earnings]')).toBeNull();
+      expect(page().querySelector<HTMLSelectElement>('select')!.value).toBe('');
+      expect(JSON.stringify(report.sections())).not.toMatch(hidden);
+      if (path.startsWith('/reports'))
+        expect(report.sections().map((s) => s.title)).toContain('Dentist activity');
+      expect(
+        report
+          .plots()
+          .map((p) => p.title)
+          .join(' '),
+      ).not.toMatch(hidden);
+    }
+    await store.setDoctorCommissions(true);
+    await harness.navigateByUrl('/finance/doctor-payments', DoctorAccounts);
+    expect(page().textContent).toContain('Doctor payments');
+  });
   it('edits an issued invoice, converts commission both ways and opens a claim for late insurance', async () => {
     const id = await store.issueInvoice({
       id: '',

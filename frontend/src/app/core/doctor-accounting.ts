@@ -18,8 +18,12 @@ export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange) 
   const id = row.id ?? procedureRef(p.id, change.index);
   const entries = s.earnings.filter((e) => e.procedureId === id);
   const prior = entries.find((e) => e.kind === 'Completion');
-  const invoice = invoiceForProcedure(s, p, id);
-  const rate = invoice?.doctorCommission?.percent ?? entries[0]?.rate ?? null;
+  // An older invoice can still carry terms. Salary mode never posts against them.
+  const invoice = s.doctorCommissions === false ? undefined : invoiceForProcedure(s, p, id);
+  const rate =
+    s.doctorCommissions === false
+      ? null
+      : (invoice?.doctorCommission?.percent ?? entries[0]?.rate ?? null);
   const value = change.status === 'Completed' ? change.value : 0;
   const fixed = invoice?.doctorCommission?.fixed;
   const target = fixed
@@ -27,15 +31,16 @@ export function quoteProcedure(s: ClinicData, p: Plan, change: ProcedureChange) 
       ? (fixed.shares[id] ?? 0)
       : 0
     : commission(value, rate ?? 0);
-  const amount = rate === null ? 0 : target - sumAmount(entries);
+  // Completing a whole plan can include work already finished on a fixed salary.
+  const previousStatus = procedureStatus(p, row);
+  const newCompletion = previousStatus !== 'Completed' && change.status === 'Completed';
+  const amount = rate === null || (!prior && !newCompletion) ? 0 : target - sumAmount(entries);
   const valueChange = value - entries.reduce((n, e) => n + (e.valueChange ?? e.value), 0);
-  const changed = procedureStatus(p, row) !== change.status || row.fee !== change.value;
+  const changed = previousStatus !== change.status || row.fee !== change.value;
   const post = prior
-    ? changed && (valueChange !== 0 || amount !== 0 || change.status !== procedureStatus(p, row))
-    : change.status === 'Completed' || (procedureStatus(p, row) === 'Completed' && changed);
-  const adjust = Boolean(
-    (prior && changed) || (procedureStatus(p, row) === 'Completed' && changed),
-  );
+    ? changed && (valueChange !== 0 || amount !== 0 || change.status !== previousStatus)
+    : newCompletion;
+  const adjust = Boolean((prior || previousStatus === 'Completed') && changed);
   return {
     id,
     label: row.label,
@@ -124,7 +129,7 @@ export function postProcedures(
         : PlanStatus.InProgress);
   return {
     ...s,
-    earnings: [...entries, ...s.earnings],
+    earnings: entries.length ? [...entries, ...s.earnings] : s.earnings,
     plans: s.plans.map((row) => (row.id === p.id ? { ...p, procedures, status } : row)),
   };
 }

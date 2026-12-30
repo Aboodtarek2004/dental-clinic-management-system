@@ -1,4 +1,25 @@
 export const accountArabic = {
+  'Pay structure': 'نظام الأجور',
+  'Dentist pay structure': 'نظام أجور الأطباء',
+  'Choose one option for all dentists in this clinic.': 'اختر نظامًا واحدًا لجميع أطباء العيادة.',
+  'Fixed salary': 'راتب ثابت',
+  'Hide commission fields and reports. Enter salaries manually under Expenses → Salaries.':
+    'تختفي حقول العمولة وتقاريرها. سجّل الرواتب يدويًا في المصروفات ضمن فئة «رواتب».',
+  'Set a percentage or amount per invoice. Track dentist earnings and payments in financial reports.':
+    'حدّد نسبة أو مبلغًا لكل فاتورة، وتابع مستحقات الأطباء ودفعاتهم في التقارير المالية.',
+  'Previous balance': 'الرصيد السابق',
+  'Past entries stay in your totals. Switch back to commission to view or settle them.':
+    'تبقى القيود السابقة ضمن الإجماليات. لعرض التفاصيل أو تسوية الرصيد، ارجع إلى نظام العمولات.',
+  'Pay structure saved.': 'تم حفظ نظام الأجور.',
+  'Invalid clinic pay setting.': 'إعداد أجور العيادة غير صالح.',
+  'Review treatment': 'مراجعة العلاج',
+  'Treatment saved.': 'تم حفظ العلاج.',
+  'This invoice has linked financial records.': 'توجد قيود مالية مرتبطة بهذه الفاتورة.',
+  'Other operating costs': 'تكاليف تشغيلية أخرى',
+  'Review the completed procedures before changing this plan.':
+    'راجع الإجراءات المكتملة قبل تعديل هذه الخطة.',
+  'Other balances': 'أرصدة أخرى',
+  'Operating payments': 'مدفوعات التشغيل',
   Actions: 'الإجراءات',
   Pay: 'سداد',
   'Pay expense': 'سداد المصروف',

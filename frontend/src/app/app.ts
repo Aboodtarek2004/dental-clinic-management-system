@@ -19,7 +19,7 @@ import { AppearanceService } from './core/appearance';
 import { LanguageService } from './core/i18n/language';
 import { ClinicStore } from './core/clinic-store';
 import { initials } from './core/date';
-import { activePage, financeLinks, homeFor, navigation } from './core/navigation';
+import { activePage, financeNavigation, homeFor, navigation } from './core/navigation';
 import { GlassBackdrop } from './ui/glass-backdrop';
 import { AppearancePicker } from './ui/appearance-picker';
 import { Dialog } from './ui/dialog';
@@ -57,7 +57,7 @@ export class App {
     navigation.filter((item) => item.roles.includes(this.store.role())),
   );
   readonly loading = computed(() => !!this.router.currentNavigation());
-  readonly financeLinks = financeLinks;
+  readonly financeLinks = computed(() => financeNavigation(this.store.commissions()));
   readonly activePage = activePage;
   readonly financeExpanded = linkedSignal(() => this.title() === 'Finance');
   readonly title = computed(() => {

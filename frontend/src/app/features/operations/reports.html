@@ -31,11 +31,11 @@
     <ui-icon name="filter" />
     <select
       [attr.aria-label]="i18n.label('Report type')"
-      [ngModel]="report() || ''"
+      [ngModel]="labOnly() ? 'laboratory' : selectedAccount() || ''"
       (ngModelChange)="chooseReport($event)"
     >
       <option value="">{{ i18n.label('All reports') }}</option>
-      @for (option of reportOptions; track option.key) {
+      @for (option of reportOptions(); track option.key) {
         <option [value]="option.key">{{ i18n.label(option.title) }}</option>
       }
       <option value="laboratory">{{ i18n.t('Laboratory expense report') }}</option>

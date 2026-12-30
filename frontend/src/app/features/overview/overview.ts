@@ -120,7 +120,7 @@ export class Overview {
   readonly obligations = computed((): SummaryCard[] => {
     const s = this.remote ? this.remote.value()!.obligations : financialSummary(this.store.data()),
       i = this.i18n;
-    return [
+    const cards: SummaryCard[] = [
       {
         tone: 'amber',
         icon: 'box',
@@ -149,6 +149,9 @@ export class Overview {
         path: '/finance/expenses',
       },
     ];
+    return this.store.commissions()
+      ? cards
+      : cards.filter((card) => card.path !== '/finance/compensation');
   });
   readonly quickActions = [
     { label: 'Book appointment', icon: 'calendar-plus', path: '/appointments' },

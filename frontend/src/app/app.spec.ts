@@ -19,6 +19,30 @@ describe('workspace navigation', () => {
     sessionStorage.clear();
   });
 
+  it('updates both finance menus for the clinic, independently of the employee profile', async () => {
+    const fixture = TestBed.createComponent(App);
+    const store = TestBed.inject(ClinicStore);
+    fixture.componentInstance.financeExpanded.set(true);
+    await fixture.whenStable();
+    const count = () => fixture.nativeElement.querySelectorAll('nav .finance-links a').length;
+    expect(count()).toBe(12);
+    await store.setDoctorCommissions(false);
+    await fixture.whenStable();
+    expect(count()).toBe(8);
+    expect(
+      fixture.nativeElement.querySelector(
+        'a[href="/finance/compensation"],a[href="/finance/doctor-payments"]',
+      ),
+    ).toBeNull();
+    store.switchProfile('rana');
+    expect(store.commissions()).toBe(false);
+    await expect(store.setDoctorCommissions(true)).rejects.toThrow('unavailable');
+    store.switchProfile('salma');
+    await store.setDoctorCommissions(true);
+    await fixture.whenStable();
+    expect(count()).toBe(12);
+  });
+
   it('uses the same two-tone symbols for the sidebar and mobile menu', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();

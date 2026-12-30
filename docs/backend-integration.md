@@ -13,7 +13,7 @@ Start with the browser's Network tab. [SessionApi](../frontend/src/app/core/api/
 
 | What to inspect | Expected response |
 | --- | --- |
-| `GET /api/me` | HTTP 200 with `{"profileId":"employee-1"}` and a strong, quoted `ETag` such as `"r41"`. |
+| `GET /api/me` | HTTP 200 with `{"profileId":"employee-1","doctorCommissions":true}` and a strong, quoted `ETag` such as `"r41"`. |
 | `GET /api/staff` with `If-Match: "r41"` | A JSON array containing the active employee with that exact ID and a [recognized role](../frontend/src/app/core/models.ts). Include the dentists available for assignment. |
 | The other 25 list requests with the same `If-Match` | JSON arrays, including the three `?deleted=true` lists. Return `[]` for an empty list. A 404, a wrapped object such as `{"items":[]}` or an HTML fallback prevents startup. |
 | Requests after the shell opens | [View queries](#dashboards-reports-search-and-alerts) also send `If-Match`. For example, an administrator on the dashboard needs the overview and alert responses. |
@@ -43,6 +43,7 @@ All paths in these tables are relative to `/api`. Every list GET returns a JSON 
 
 | Service | List GET paths | Write paths |
 | --- | --- | --- |
+| [Clinic pay structure](../frontend/src/app/core/api/session.api.ts) | Read `doctorCommissions` from `/me` | PUT `/settings/doctor-commissions` with `{"enabled":false}` for fixed salary or `{"enabled":true}` for commission. |
 | [Patients](../frontend/src/app/features/patients/patients.api.ts) | `/patients`, `/medical-history`, `/clinical-notes`, `/tooth-findings` | POST `/patients`, PUT or DELETE `/patients/{id}`, POST `/patients/{id}/restore` or `/patients/{id}/findings`. See [medical history writes](../frontend/README.md#medical-history-and-patient-files). |
 | [Appointments](../frontend/src/app/features/appointments/appointments.api.ts) | `/appointments`, `/waiting-list` | POST `/appointments`, PUT `/appointments/{id}`, POST `/waiting-list`. Booking a waiting entry includes `?waitingId={id}` on the appointment write. |
 | [Treatment plans](../frontend/src/app/features/plans/plans.api.ts) | `/treatment-plans` | POST `/treatment-plans`, PUT `/treatment-plans/{id}`, POST `/treatment-plans/{id}/sessions` or `/treatment-plans/{id}/procedure-postings` |
@@ -74,11 +75,17 @@ The profile, order detail, invoice detail and patient chart screens share their 
 
 ## Session and revisions
 
-The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1"}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup for forms, record details and cross-feature lookups.
+The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1","doctorCommissions":true}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup for forms, record details and cross-feature lookups.
 
 The ETag identifies the revision of the clinic data visible to that session. Treat it as opaque and bind it to the employee, clinic and visibility scope. Each record list GET and record write carries the current revision in `If-Match`. Read the requested revision or reject it with 412. Compare the revision and commit all effects of a write in one database transaction, then return a successful response with the new strong ETag. The frontend uses this tag to re-read the affected lists and displays their canonical records. Return `Cache-Control: no-store` on private responses.
 
 Use HTTP 401 for an expired session, 403 for a denied action, and 400 or 422 with a user-facing Problem Details `detail` for validation. On conflict (409 or 412), a lost response, or a failed read after a commit, the client asks for a reload before another save. Configure ASP.NET Core to issue and validate Angular's same-origin `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header alongside the HTTP-only session cookie.
+
+### Clinic pay structure
+
+The setting applies to everyone in one clinic. Only a clinic administrator can update it. The client sends the current `If-Match`, then verifies the setting and returned revision with a fresh `GET /api/me`. Omitting the boolean preserves the commission workflow for older servers.
+
+While disabled, accept invoices and staff updates without commission fields. Skip new earnings and reject rate and payout updates on the server. Keep authorized historical transactions available for balances, existing invoice locks and net cash totals. Omit commission breakdowns from reports. Salaries use the regular expenses workflow.
 
 ## Create a patient
 

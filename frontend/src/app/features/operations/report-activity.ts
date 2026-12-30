@@ -192,7 +192,16 @@ export function cashActivity(
   i: LanguageService,
 ) {
   const days = new Map(timeKeys(range, period).map((day) => [day, bucket(day, period, i)]));
-  const breakdown = [0, 0, 0, 0, 0, 0];
+  const commissions = data.doctorCommissions !== false;
+  const labels = [
+    'Patient collections',
+    'Insurer collections',
+    commissions ? 'Expense payments' : 'Operating payments',
+    'Supplier payments',
+    ...(commissions ? ['Doctor payments'] : []),
+    'Laboratory payments',
+  ];
+  const breakdown = labels.map(() => 0);
   const ledger = new Map<string, number[]>();
   const post = (p: { date: string; amount: number }, index: number) => {
     if (p.date < range.start || p.date > range.end) return;
@@ -200,7 +209,7 @@ export function cashActivity(
     const point = days.get(key);
     if (point) point.values[index < 2 ? 0 : 1] += p.amount;
     breakdown[index] += p.amount;
-    const row = ledger.get(p.date) ?? [0, 0, 0, 0, 0, 0];
+    const row = ledger.get(p.date) ?? labels.map(() => 0);
     row[index] += p.amount;
     ledger.set(p.date, row);
   };
@@ -208,8 +217,9 @@ export function cashActivity(
     for (const p of row.payments) post(p, p.payer === 'Patient' ? 0 : 1);
   for (const p of data.expensePayments) if (!p.voided) post(p, 2);
   for (const p of data.supplierPayments) post(p, 3);
-  for (const p of data.doctorPayments) post(p, 4);
-  for (const row of data.labOrders) for (const p of row.payments) post(p, 5);
+  // Historic payments still count once without a separate column in salary mode.
+  for (const p of data.doctorPayments) post(p, commissions ? 4 : 2);
+  for (const row of data.labOrders) for (const p of row.payments) post(p, labels.length - 1);
   const income = breakdown[0] + breakdown[1];
   const out = breakdown.slice(2).reduce((a, b) => a + b, 0);
   const trend: Plot = {
@@ -223,14 +233,6 @@ export function cashActivity(
     ],
     points: [...days.values()].map((p) => ({ ...p, values: p.values.map((v) => v / 1000) })),
   };
-  const labels = [
-    'Patient collections',
-    'Insurer collections',
-    'Expense payments',
-    'Supplier payments',
-    'Doctor payments',
-    'Laboratory payments',
-  ];
   const parts = labels.map((name, k) => ({ text: i.label(name), values: [breakdown[k] / 1000] }));
   const section: ReportSection = {
     title: 'Daily cash activity (JOD)',
@@ -238,7 +240,7 @@ export function cashActivity(
     rows: [...ledger]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([date, values]) => {
-        const net = values[0] + values[1] - values[2] - values[3] - values[4] - values[5];
+        const net = values.reduce((n, value, index) => n + (index < 2 ? value : -value), 0);
         return [i.date(date), ...values.map((n) => n / 1000), net / 1000];
       }),
   };

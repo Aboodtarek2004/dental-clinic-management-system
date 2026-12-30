@@ -48,7 +48,7 @@
     @if (completed().length) {
       <p class="summary">
         {{ i18n.t('Completed procedures') }} · {{ i18n.number(completed().length) }}
-        @if (preview().amount) {
+        @if (store.commissions() && preview().amount) {
           · {{ i18n.label('Earning change') }} {{ i18n.money(preview().amount) }}
           {{ i18n.t('JOD') }}
         }

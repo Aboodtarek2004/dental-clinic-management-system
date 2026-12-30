@@ -11,6 +11,9 @@ export const netInvoiceTotal = (invoice: Invoice): number =>
 export function validateInvoiceDraft(s: ClinicData, draft: Invoice, original?: Invoice): void {
   if (!s.patients.some((p) => p.id === draft.patientId))
     throw new Error('Select a registered patient.');
+  const sourceIds = draft.items.map((item) => item.id).filter(Boolean);
+  if (new Set(sourceIds).size !== sourceIds.length)
+    throw new Error('A billed procedure appears more than once.');
   validateSplit(draft, netInvoiceTotal(draft));
   verifyPolicy(s, draft, original);
   if (draft.planId && s.invoices.some((i) => i.id !== original?.id && i.planId === draft.planId))

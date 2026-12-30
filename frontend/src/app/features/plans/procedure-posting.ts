@@ -129,9 +129,11 @@ export class ProcedurePosting extends PostingDialog implements OnInit {
           (api) =>
             api.plans.postProcedures(this.plan().id, this.changes(), this.day, reason, this.next()),
         ),
-      this.preview().rows.some((q) => q.rate === null && q.value > 0)
-        ? 'Treatment saved. Commission will post when the invoice rate is set.'
-        : 'Treatment and earnings saved.',
+      !this.store.commissions()
+        ? 'Treatment saved.'
+        : this.preview().rows.some((q) => q.rate === null && q.value > 0)
+          ? 'Treatment saved. Commission will post when the invoice rate is set.'
+          : 'Treatment and earnings saved.',
     );
   }
 }

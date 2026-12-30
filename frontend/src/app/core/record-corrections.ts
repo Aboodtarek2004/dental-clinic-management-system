@@ -21,6 +21,11 @@ import { LabOrder, visibleLabOrders } from './laboratory';
 export type RecordKind = 'patients' | 'invoices' | 'labOrders';
 export type ClinicRecord = Patient | Invoice | LabOrder;
 const stale = 'This record changed. Reopen it before editing.';
+function lockedReason(s: ClinicData) {
+  return s.doctorCommissions === false
+    ? 'This invoice has linked financial records.'
+    : 'This invoice has posted doctor earnings.';
+}
 
 export function hasPostedEarnings(s: ClinicData, invoice: Invoice): boolean {
   const plan = s.plans.find((p) => p.id === invoice.planId);
@@ -57,7 +62,7 @@ export class RecordCorrections {
       if (invoice.payments.length) return 'This invoice has recorded payments.';
       if (s.claims.some((c) => c.invoiceId === invoice.id))
         return 'This invoice has an insurance claim.';
-      return hasPostedEarnings(s, invoice) ? 'This invoice has posted doctor earnings.' : '';
+      return hasPostedEarnings(s, invoice) ? lockedReason(s) : '';
     }
     if (kind === 'patients') {
       const linked = [
@@ -136,7 +141,9 @@ export class RecordCorrections {
             )
           )
             throw new Error(
-              'The treatment changed. Create an invoice to review the current earnings.',
+              s.doctorCommissions === false
+                ? stale
+                : 'The treatment changed. Create an invoice to review the current earnings.',
             );
         }
         return {
@@ -175,12 +182,16 @@ export class RecordCorrections {
       (api) => api.invoices.coverage(original.id, shares),
     );
   }
-  async editInvoice(original: Invoice, draft: Invoice, terms: InvoiceCommission, expected: string) {
+  async editInvoice(
+    original: Invoice,
+    draft: Invoice,
+    terms?: InvoiceCommission,
+    expected?: string,
+  ) {
     await this.store.mutate(
       (s) => {
         const current = this.currentInvoice(s, original);
-        if (hasPostedEarnings(s, current))
-          throw new Error('This invoice has posted doctor earnings.');
+        if (hasPostedEarnings(s, current)) throw new Error(lockedReason(s));
         if (
           (current.payments.length || s.claims.some((c) => c.invoiceId === current.id)) &&
           (current.patientId !== draft.patientId || current.planId !== draft.planId)
@@ -197,12 +208,27 @@ export class RecordCorrections {
           policyId: draft.policyId,
           coverage: draft.coverage,
           payments: linkLegacyPayments(current, s.claims),
-          doctorCommission: draft.doctorCommission,
         };
         validateCoverage(s, updated, updated.insurerShare);
+        if (s.doctorCommissions === false) {
+          if (terms) throw new Error(stale);
+          // Never transfer an unposted agreement to a different patient or set of services.
+          if (
+            current.patientId !== draft.patientId ||
+            current.planId !== draft.planId ||
+            current.discount !== draft.discount ||
+            JSON.stringify(current.items) !== JSON.stringify(draft.items)
+          )
+            delete updated.doctorCommission;
+          return {
+            ...s,
+            invoices: s.invoices.map((row) => (row.id === current.id ? updated : row)),
+          };
+        }
+        if (!terms || expected === undefined) throw new Error(stale);
         return applyInvoiceCommission(
           s,
-          updated,
+          { ...updated, doctorCommission: draft.doctorCommission },
           terms,
           this.store.today(),
           'Invoice corrected',

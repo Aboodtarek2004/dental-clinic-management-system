@@ -21,7 +21,7 @@ export class StaffApi {
     return this.client.write(
       existing ? 'PUT' : 'POST',
       existing ? itemPath(staff, employee.id) : staff,
-      { ...personPayload(employee), rate },
+      rate ? { ...personPayload(employee), rate } : personPayload(employee),
     );
   }
 }

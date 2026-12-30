@@ -13,6 +13,8 @@ const permitted: CanActivateFn = (route) => {
 };
 const clinicalLabWork: CanActivateFn = () =>
   inject(ClinicStore).clinical() || inject(Router).createUrlTree(['/laboratories']);
+const commissionAccounts: CanActivateFn = () =>
+  inject(ClinicStore).commissions() || inject(Router).createUrlTree(['/finance']);
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'overview' },
   {
@@ -156,13 +158,13 @@ export const routes: Routes = [
   },
   {
     path: 'finance/compensation',
-    canActivate: [permitted],
+    canActivate: [permitted, commissionAccounts],
     title: 'Doctor compensation',
     loadComponent: () => import('./features/finance/doctors').then((m) => m.DoctorAccounts),
   },
   {
     path: 'finance/doctor-payments',
-    canActivate: [permitted],
+    canActivate: [permitted, commissionAccounts],
     title: 'Doctor payments',
     data: { payments: true },
     loadComponent: () => import('./features/finance/doctors').then((m) => m.DoctorAccounts),

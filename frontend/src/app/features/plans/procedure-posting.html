@@ -1,6 +1,14 @@
 <ui-dialog
   [wide]="true"
-  [heading]="i18n.label(isCompleted() ? 'Review completed procedure' : 'Review treatment earnings')"
+  [heading]="
+    i18n.label(
+      isCompleted()
+        ? 'Review completed procedure'
+        : store.commissions()
+          ? 'Review treatment earnings'
+          : 'Review treatment'
+    )
+  "
   (dismissed)="!busy() && dismissed.emit()"
 >
   <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
@@ -51,41 +59,49 @@
           </select>
         </label>
       }
-      <div class="table-scroll">
-        <table class="data-table">
-          <thead>
-            <tr>
-              @for (
-                c of [
-                  'Procedure',
-                  'Finalized value (JOD)',
-                  'Commission percentage',
-                  'Previously earned',
-                  'Earning change',
-                ];
-                track c
-              ) {
-                <th>{{ i18n.label(c) }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (q of preview().rows; track q.id) {
+      @if (store.commissions() || index() === undefined) {
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
               <tr>
-                <td>
-                  {{ q.label }}<small>{{ q.id }}</small>
-                </td>
-                <td>{{ money(q.value) }}</td>
-                <td>
-                  {{ q.rate === null ? i18n.label('Awaiting invoice rate') : i18n.percent(q.rate) }}
-                </td>
-                <td>{{ money(q.prior) }}</td>
-                <td>{{ q.rate === null ? '—' : money(q.amount) }}</td>
+                @for (
+                  c of store.commissions()
+                    ? [
+                        'Procedure',
+                        'Finalized value (JOD)',
+                        'Commission percentage',
+                        'Previously earned',
+                        'Earning change',
+                      ]
+                    : ['Procedure', 'Finalized value (JOD)'];
+                  track c
+                ) {
+                  <th>{{ i18n.label(c) }}</th>
+                }
               </tr>
-            }
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              @for (q of preview().rows; track q.id) {
+                <tr>
+                  <td>
+                    {{ q.label }}<small>{{ q.id }}</small>
+                  </td>
+                  <td>{{ money(q.value) }}</td>
+                  @if (store.commissions()) {
+                    <td>
+                      {{
+                        q.rate === null ? i18n.label('Awaiting invoice rate') : i18n.percent(q.rate)
+                      }}
+                    </td>
+                    <td>{{ money(q.prior) }}</td>
+                    <td>{{ q.rate === null ? '—' : money(q.amount) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
       @if (adjustment()) {
         <label
           >{{ i18n.label('Adjustment reason')
