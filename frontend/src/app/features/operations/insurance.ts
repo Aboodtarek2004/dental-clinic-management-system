@@ -1,3 +1,7 @@
+import { PagedTable } from '../../ui/paged-table';
+import { Initials } from '../../ui/record-tools';
+import { ListFilters } from '../../ui/list-filters';
+import { datesFor, periods, type AccountPeriod } from '../finance/account-period';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -14,10 +18,34 @@ import { Icon } from '../../ui/icon';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
 import { Coverage } from './coverage';
+
+const claimTabs = [
+  { status: '', label: 'All', icon: 'layers' },
+  { status: 'pending', label: 'Pending review', icon: 'clock' },
+  { status: 'collectible', label: 'To collect', icon: 'coins' },
+  { status: 'Paid', label: 'Paid', icon: 'check-ring' },
+] as const;
+
 @Component({
   selector: 'app-insurance',
-  imports: [FormsModule, ReactiveFormsModule, RouterLink, Badge, Icon, Dialog, Coverage],
+  imports: [
+    ListFilters,
+    PagedTable,
+    Initials,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    Badge,
+    Icon,
+    Dialog,
+    Coverage,
+  ],
   templateUrl: './insurance.html',
+  styleUrls: [
+    '../../ui/financial-filters.css',
+    '../../ui/financial-summary.css',
+    './insurance.css',
+  ],
 })
 export class Insurance {
   readonly i18n = inject(LanguageService);
@@ -29,7 +57,32 @@ export class Insurance {
   private readonly feedback = inject(Feedback);
   readonly filter = signal('');
   readonly query = signal('');
-  private readonly searchTerm = computed(() => searchText(this.query()));
+  readonly provider = signal('');
+  readonly periods = periods;
+  readonly period = signal<AccountPeriod>('All dates');
+  private readonly custom = signal({ from: '', to: '' });
+  readonly range = computed(() =>
+    this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
+  );
+  readonly invalidRange = computed(() => {
+    const { from, to } = this.range();
+    return !!(from && to && from > to);
+  });
+  readonly filtered = computed(
+    () => !!(this.query() || this.filter() || this.provider() || this.period() !== 'All dates'),
+  );
+  changeDate(key: 'from' | 'to', value: string) {
+    this.custom.set({ ...this.range(), [key]: value });
+    this.period.set('Custom range');
+  }
+  clearFilters() {
+    this.filter.set('');
+    this.query.set('');
+    this.provider.set('');
+    this.period.set('All dates');
+    this.custom.set({ from: '', to: '' });
+  }
+
   readonly editing = signal(false);
   readonly selected = signal('');
   readonly error = signal('');
@@ -52,34 +105,73 @@ export class Insurance {
   readonly available = computed(() =>
     this.store.invoices().filter((i) => this.availableShares(i).length > 0),
   );
-  readonly rows = computed(() =>
-    this.store
-      .data()
-      .claims.map((c) => {
-        const i = this.invoiceMap().get(c.invoiceId)!;
-        return { c, i, received: receivedFor(i, c) };
-      })
-      .filter((r) => {
-        const f = this.filter();
-        const matches =
-          !f ||
-          (f === 'pending' ? ['Submitted', 'Under Review'].includes(r.c.status) : r.c.status === f);
-        return (
-          matches &&
-          searchText(
-            r.c.id +
-              ' ' +
-              r.c.provider +
-              ' ' +
-              r.c.member +
-              ' ' +
-              r.i.id +
-              ' ' +
-              this.store.patientName(r.i.patientId),
-          ).includes(this.searchTerm())
-        );
-      }),
+  // A single invoice can have multiple insurers. Only its own receipts apply to a claim.
+  private readonly claimRows = computed(() =>
+    this.store.data().claims.map((c) => {
+      const i = this.invoiceMap().get(c.invoiceId)!;
+      const patient = this.store.patientName(i.patientId);
+      const received = receivedFor(i, c);
+      const outstanding = Math.max(0, c.approved - received);
+      const group =
+        c.status === 'Submitted' || c.status === 'Under Review'
+          ? 'pending'
+          : outstanding > 0
+            ? 'collectible'
+            : c.status;
+      const search = searchText([c.id, c.provider, c.member, i.id, i.patientId, patient].join(' '));
+      return { c, i, patient, received, outstanding, group, search };
+    }),
   );
+  readonly providers = computed(() =>
+    [...new Set(this.claimRows().map((r) => r.c.provider))].sort((a, b) => a.localeCompare(b)),
+  );
+  private readonly matches = computed(() => {
+    const term = searchText(this.query());
+    const provider = this.provider();
+    const { from, to } = this.range();
+    return this.claimRows().filter(
+      (r) =>
+        (!provider || r.c.provider === provider) &&
+        (!from || r.i.date >= from) &&
+        (!to || r.i.date <= to) &&
+        r.search.includes(term),
+    );
+  });
+  readonly counts = computed(() => {
+    const counts = new Map<string, number>([['', this.matches().length]]);
+    const increment = (key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
+    for (const { c, group } of this.matches()) {
+      increment(c.status);
+      if (group !== c.status) increment(group);
+    }
+    return counts;
+  });
+  readonly tabs = computed(() =>
+    claimTabs.map((tab) => ({ ...tab, count: this.counts().get(tab.status) ?? 0 })),
+  );
+  readonly otherStatuses = claimStatuses.filter((s) => s !== 'Paid');
+  readonly specificStatus = computed(
+    () => this.otherStatuses.find((s) => s === this.filter()) ?? '',
+  );
+  readonly rows = computed(() => {
+    const filter = this.filter();
+    return filter
+      ? this.matches().filter((r) => r.group === filter || r.c.status === filter)
+      : this.matches();
+  });
+  readonly summary = computed(() => {
+    let requested = 0,
+      approved = 0,
+      received = 0,
+      outstanding = 0;
+    for (const row of this.rows()) {
+      requested += row.c.requested;
+      approved += row.c.approved;
+      received += row.received;
+      outstanding += row.outstanding;
+    }
+    return { requested, approved, received, outstanding };
+  });
   readonly form = inject(FormBuilder).nonNullable.group({
     invoiceId: ['', Validators.required],
     policyId: [''],
@@ -91,8 +183,12 @@ export class Insurance {
   });
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
-      this.filter.set(params.get('filter') ?? '');
-      if (params.has('filter')) this.section.set('Claims');
+      const filter = params.get('filter');
+      if (filter !== null) {
+        this.section.set('Claims');
+        this.clearFilters();
+      }
+      this.filter.set([...claimStatuses, 'pending', 'collectible'].find((s) => s === filter) ?? '');
       const invoiceId = params.get('invoice');
       if (invoiceId && this.invoiceMap().has(invoiceId)) {
         this.section.set('Claims');

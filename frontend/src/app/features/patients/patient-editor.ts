@@ -7,9 +7,11 @@ import { MedicalHistory } from './medical-history';
 import { AllergyList } from './allergy-list';
 import { Dialog } from '../../ui/dialog';
 import { Feedback } from '../../ui/feedback';
+import { nameControls, PersonNameFields } from '../../ui/person-name-fields';
+import { completeName, nameRequired } from '../../core/person-name';
 @Component({
   selector: 'patient-editor',
-  imports: [ReactiveFormsModule, Dialog, AllergyList, MedicalHistory],
+  imports: [ReactiveFormsModule, Dialog, AllergyList, MedicalHistory, PersonNameFields],
   templateUrl: './patient-editor.html',
 })
 export class PatientEditor implements OnInit {
@@ -24,7 +26,7 @@ export class PatientEditor implements OnInit {
   readonly allergies = signal<Patient['allergies']>([]);
   readonly historyDrafts = signal<HistoryDraft[]>([]);
   readonly form = inject(FormBuilder).nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
+    ...nameControls(),
     phone: ['', Validators.required],
     email: ['', Validators.email],
     birthDate: [''],
@@ -34,12 +36,12 @@ export class PatientEditor implements OnInit {
   }
   async save(): Promise<void> {
     const v = this.form.getRawValue();
-    if (
-      this.form.invalid ||
-      !v.name.trim() ||
-      !v.phone.trim() ||
-      v.birthDate > this.store.today()
-    ) {
+    if (!completeName(v)) {
+      this.form.markAllAsTouched();
+      this.error.set(nameRequired);
+      return;
+    }
+    if (this.form.invalid || !v.phone.trim() || v.birthDate > this.store.today()) {
       this.error.set('Enter the patient name, phone and valid contact details.');
       return;
     }
@@ -52,7 +54,6 @@ export class PatientEditor implements OnInit {
           medications: this.patient()?.medications ?? '',
           history: this.patient()?.history ?? '',
           allergies: this.patient()?.allergies ?? this.allergies(),
-          name: v.name.trim(),
           id: this.patient()?.id ?? '',
           registered: this.patient()?.registered ?? this.store.today(),
         },

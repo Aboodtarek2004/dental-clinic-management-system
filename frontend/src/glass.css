@@ -291,7 +291,7 @@
           0 2px 6px #0d122015;
       }
       .dash-table th,
-      .data-table th {
+      .data-table th:where(:not(.registry *)) {
         background: light-dark(#34345b09, #ffffff08);
       }
       .dash-table tbody tr:hover,

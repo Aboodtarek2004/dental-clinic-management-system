@@ -7,24 +7,31 @@
     <ui-icon name="plus" />{{ i18n.t('Add staff member') }}
   </button>
 </header>
-<section class="panel">
-  <div class="table-scroll">
-    <table class="data-table">
+<section class="panel registry">
+  <ui-record-tools
+    [heading]="i18n.t('Staff directory')"
+    [count]="rows().length"
+    [(query)]="query"
+    [searchLabel]="i18n.t('Search staff')"
+    [placeholder]="i18n.t('Name, role or email')"
+  />
+  <ui-paged-table #list [rows]="rows()" [label]="i18n.t('Staff')">
+    <table class="data-table cards" [attr.aria-label]="i18n.t('Staff')">
       <thead>
         <tr>
-          <th>{{ i18n.t('Staff member') }}</th>
-          <th>{{ i18n.t('Role') }}</th>
-          <th>{{ i18n.t('Suggested invoice rate') }}</th>
-          <th>{{ i18n.t('Working hours') }}</th>
-          <th>{{ i18n.t('Status') }}</th>
+          <th scope="col">{{ i18n.t('Staff member') }}</th>
+          <th scope="col">{{ i18n.t('Role') }}</th>
+          <th scope="col" class="center">{{ i18n.t('Suggested invoice rate') }}</th>
+          <th scope="col">{{ i18n.t('Working hours') }}</th>
+          <th scope="col" class="center">{{ i18n.t('Status') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (s of store.data().staff; track s.id) {
+        @for (s of list.visible(); track s.id) {
           <tr>
             <td>
               <div class="person">
-                <span class="avatar small">{{ initials(s.name) }}</span>
+                <ui-initials [name]="s.name" [key]="s.id" />
                 <div>
                   <button class="row-link" (click)="open(s)">{{ s.name }}</button><small
                     ><bdi>{{ s.email }}</bdi></small
@@ -32,33 +39,37 @@
                 </div>
               </div>
             </td>
-            <td>{{ i18n.label(s.role) }}</td>
-            <td>
+            <td [attr.data-label]="i18n.t('Role')">
+              <span>{{ i18n.label(s.role) }}</span>
+            </td>
+            <td class="center" [attr.data-label]="i18n.t('Suggested invoice rate')">
               @if (s.role === 'Dentist' && rateOn(store.data(), s.id, store.today()); as r) {
                 {{ i18n.percent(r.percent) }}
               } @else {
                 —
               }
             </td>
-            <td class="nowrap mono">
+            <td class="nowrap" [attr.data-label]="i18n.t('Working hours')">
               <bdi dir="ltr">{{ i18n.time(s.start) }} – {{ i18n.time(s.end) }}</bdi>
             </td>
-            <td><ui-badge [value]="s.active ? 'Active' : 'Inactive'" /></td>
+            <td class="center corner"><ui-badge [value]="s.active ? 'Active' : 'Inactive'" /></td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="empty">{{ i18n.t('No matching records.') }}</td>
           </tr>
         }
       </tbody>
     </table>
-  </div>
+  </ui-paged-table>
 </section>
 @if (editing()) {
   <ui-dialog
     [heading]="i18n.t(selected() ? 'Edit staff member' : 'Add staff member')"
     (dismissed)="editing.set(false)"
-    ><form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
+    ><form [formGroup]="form" (ngSubmit)="save()">
+      <ui-person-name-fields />
       <label
-        >{{ i18n.t('Full name')
-        }}<input dir="auto" formControlName="name" maxlength="100" required /></label
-      ><label
         >{{ i18n.t('Email') }}<input dir="ltr" type="email" formControlName="email" required
       /></label>
       <div class="form-grid">

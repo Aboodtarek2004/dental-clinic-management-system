@@ -117,7 +117,7 @@ describe('Patient medical history', () => {
   });
   it('commits new patient history together, rejects invalid input and protects linked records', async () => {
     const store = TestBed.inject(ClinicStore);
-    const patient = { ...store.patient(id)!, id: '', name: 'History test' };
+    const patient = { ...store.patient(id)!, id: '', firstName: 'History', middleName: 'Test' };
     const before = store.data();
     await expect(
       store.savePatient(patient, [draft, { type: 2, description: '  ' }]),

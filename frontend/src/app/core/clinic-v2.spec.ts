@@ -52,6 +52,46 @@ describe('Independent V2 clinic', () => {
       ...overrides,
     };
   }
+  it('loads older V2 names and retains exact compound parts after a patient edit and reload', async () => {
+    const { firstName, middleName, lastName, ...legacy } = store.patient('P-1042')!;
+    const key = 'dental-clinic-os.v2';
+    const raw = JSON.stringify({
+      version: 6,
+      anchor: store.today(),
+      changes: {
+        patients: [legacy],
+        removed: { patients: [{ ...legacy, id: 'old', name: 'Rana Ahmad' }] },
+        staff: store.data().staff.map(({ firstName, middleName, lastName, ...person }) => person),
+      },
+    });
+    localStorage.setItem(key, raw);
+    TestBed.resetTestingModule();
+    const upgraded = TestBed.inject(ClinicStore);
+    expect(upgraded.patient(legacy.id)).toMatchObject({ firstName, middleName: '', lastName });
+    expect(upgraded.data().removed?.patients?.[0]).toMatchObject({
+      firstName: 'Rana',
+      middleName: '',
+      lastName: 'Ahmad',
+    });
+    expect(upgraded.data().staff.find((s) => s.id === 'lina')).toMatchObject({
+      firstName: 'Lina',
+      middleName: '',
+      lastName: 'Saleh',
+      name: 'Dr. Lina Saleh',
+    });
+    await expect(upgraded.savePatient(upgraded.patient(legacy.id)!)).rejects.toThrow(
+      'first, middle and last',
+    );
+    expect(localStorage.getItem(key)).toBe(raw);
+    const parts = { firstName: 'عبد الرحمن', middleName: 'خالد', lastName: 'أبو سعد' };
+    await upgraded.savePatient({ ...legacy, ...parts });
+    TestBed.resetTestingModule();
+    expect(TestBed.inject(ClinicStore).patient(legacy.id)).toMatchObject({
+      ...parts,
+      name: 'عبد الرحمن خالد أبو سعد',
+      phone: legacy.phone,
+    });
+  });
   it('allows a fifth session, counts a shared visit once and keeps prices and estimates unchanged', async () => {
     const day = store.today();
     const id = await store.savePlan({
@@ -333,7 +373,7 @@ describe('Independent V2 clinic', () => {
     await store.saveAllergies(person.id, [latex, drug], person.allergies);
     await expect(store.saveAllergies(person.id, [], person.allergies)).rejects.toThrow('changed');
     store.switchProfile('dina');
-    await store.savePatient({ ...person, phone: '000' });
+    await store.savePatient({ ...person, middleName: 'Nour', phone: '000' });
     const saved = store.patient(person.id)!;
     expect(saved.allergies).toEqual([latex, drug]);
     expect(allergyAlerts(saved.allergies)).toEqual([latex]);

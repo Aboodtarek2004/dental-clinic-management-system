@@ -60,29 +60,6 @@ a.person[href]:hover {
   text-underline-offset: 3px;
   color: var(--blue);
 }
-.person .avatar {
-  width: 35px;
-  height: 35px;
-  font-size: 0.79rem;
-  color: var(--blue);
-  background: var(--blue-wash);
-}
-.person [data-tint='1'] {
-  background: var(--positive-soft);
-  color: var(--positive);
-}
-.person [data-tint='2'] {
-  background: var(--info-soft);
-  color: var(--info);
-}
-.person [data-tint='3'] {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-.person [data-tint='4'] {
-  background: var(--purple-soft);
-  color: var(--purple);
-}
 .progress {
   display: flex;
   gap: 10px;

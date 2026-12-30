@@ -1,3 +1,4 @@
+import { PagedTable } from '../../ui/paged-table';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ClinicStore } from '../../core/clinic-store';
@@ -15,7 +16,7 @@ import { Icon } from '../../ui/icon';
 
 @Component({
   selector: 'lab-order-table',
-  imports: [RouterLink, Badge, Icon, LabOrderAction],
+  imports: [RouterLink, PagedTable, Badge, Icon, LabOrderAction],
   templateUrl: './lab-order-table.html',
   styleUrl: './lab-order-table.css',
 })

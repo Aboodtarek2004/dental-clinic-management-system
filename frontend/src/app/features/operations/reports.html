@@ -162,45 +162,12 @@
   }
   <div class="sections" [class.inactive]="!showTables()">
     @for (section of sections(); track section.title) {
-      <section class="panel">
-        <div class="panel-head">
-          <h2>{{ i18n.label(section.title) }}</h2>
-        </div>
-        <div class="table-scroll">
-          <table class="data-table">
-            <thead>
-              <tr>
-                @for (c of section.columns; track c) {
-                  <th>{{ i18n.label(c) }}</th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (row of section.rows; track $index) {
-                <tr>
-                  @for (cell of row; track $index) {
-                    <td>
-                      @if ($first && section.title === 'Expenses by laboratory order') {
-                        <a class="row-link" [routerLink]="['/laboratories/orders', cell]">{{
-                          cell
-                        }}</a>
-                      } @else {
-                        {{ typeof cell === 'number' ? i18n.number(cell) : cell }}
-                      }
-                    </td>
-                  }
-                </tr>
-              } @empty {
-                <tr>
-                  <td [attr.colspan]="section.columns.length" class="empty">
-                    {{ i18n.t('No records for this period.') }}
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <report-table
+        [section]="section"
+        [totals]="
+          !remote && section.title === 'Daily cash activity (JOD)' ? flow().totals : undefined
+        "
+      />
     }
   </div>
 }

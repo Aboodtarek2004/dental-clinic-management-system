@@ -105,14 +105,6 @@ footer a ui-icon {
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.schedule .table-wrap {
-  container: schedule / inline-size;
-}
-@container schedule (max-width: 780px) {
-  .visit-actions {
-    column-gap: 6px;
-  }
-}
 .dash-table {
   width: 100%;
   border-collapse: separate;
@@ -221,20 +213,12 @@ footer {
     justify-content: flex-start;
     padding-inline: 10px;
   }
-  .visit-detail {
-    display: none;
-  }
-  .dash-table td .visit-context {
-    display: block;
-    margin-top: 3px;
-  }
   .date-picker {
     min-height: 36px;
   }
 }
 @media (max-width: 420px) {
-  .provider-col,
-  .mini-avatar {
+  .provider-col {
     display: none;
   }
   .dash-table td .mobile-provider {

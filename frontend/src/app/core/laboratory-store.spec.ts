@@ -333,7 +333,8 @@ describe('laboratory workflow', () => {
 
   it('opens an earlier workspace without laboratory collections and retains the existing records', () => {
     const anchor = clinic.today();
-    const patient = { ...clinic.data().patients[0], name: 'Existing patient' };
+    const { firstName, middleName, lastName, ...old } = clinic.data().patients[0];
+    const patient = { ...old, name: 'Existing patient' };
     localStorage.setItem(
       'dental-clinic-os.v2',
       JSON.stringify({ anchor, changes: { patients: [patient, clinic.data().patients[1]] } }),

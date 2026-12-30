@@ -17,6 +17,33 @@ import { PostingDialog, PostingActions } from './account-ui';
   selector: 'account-payment',
   imports: [ReactiveFormsModule, Dialog, PostingActions],
   templateUrl: './payment-dialog.html',
+  styles: `
+    .payment-balances {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding: 13px 16px;
+      margin: 0;
+      background: var(--blue-wash);
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+    .payment-balances div + div {
+      border-inline-start: 1px solid var(--blue-soft);
+      padding-inline-start: 16px;
+    }
+    .payment-balances dd {
+      margin: 3px 0 0;
+      color: var(--blue);
+      font-size: 1.2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+    .payment-balances .settled {
+      color: var(--positive);
+    }
+  `,
 })
 export class PaymentDialog extends PostingDialog implements OnInit {
   readonly kind = input.required<PaymentTarget['kind']>();
@@ -87,8 +114,21 @@ export class PaymentDialog extends PostingDialog implements OnInit {
     const p = this.invoices().find((i) => i.id === v.invoice);
     return p ? purchaseAccount(s, p).balance : 0;
   });
+  readonly afterPayment = computed(() => {
+    const amount = this.values().amount;
+    if (!amount || amount <= 0 || toFils(amount) / 1000 !== amount) return null;
+    return this.balance() - toFils(amount);
+  });
   ngOnInit() {
     this.form.patchValue({ owner: this.owner(), invoice: this.invoice() });
+    if (this.kind() === 'expense') this.fillBalance();
+  }
+  changeAccount() {
+    if (this.kind() === 'expense') this.fillBalance();
+    else this.form.controls.invoice.setValue('');
+  }
+  private fillBalance() {
+    this.form.controls.amount.setValue(this.balance() / 1000);
   }
   save() {
     const v = this.form.getRawValue(),
@@ -100,7 +140,7 @@ export class PaymentDialog extends PostingDialog implements OnInit {
           ? { kind: 'expense', expenseId: v.owner }
           : { kind: 'doctor', doctorId: v.owner };
     void this.submit(
-      this.form.valid && amount > 0 && amount <= this.balance(),
+      this.form.valid && amount > 0 && amount <= this.balance() && v.amount === amount / 1000,
       () =>
         this.accounts.pay(target, {
           id: this.id,

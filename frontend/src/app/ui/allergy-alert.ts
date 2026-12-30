@@ -4,18 +4,29 @@ import { allergyAlerts } from '../core/allergies';
 import { AllergySeverity, AllergyStatus } from '../core/models';
 import { ClinicStore } from '../core/clinic-store';
 import { LanguageService } from '../core/i18n/language';
+import { Icon } from './icon';
 @Component({
   selector: 'ui-allergy-alert',
-  imports: [RouterLink],
+  imports: [RouterLink, Icon],
   template: `@if (rows().length) {
     @if (compact()) {
       <a
         class="caution"
+        [class.counter]="compact() === 'count'"
         [routerLink]="['/patients', patientId()]"
         [queryParams]="{ section: 'allergies' }"
         [title]="summary()"
-        >{{ i18n.t('Allergies') }} · {{ i18n.number(rows().length) }}</a
+        [attr.aria-label]="
+          i18n.t('Allergies') + ' · ' + i18n.number(rows().length) + ' · ' + summary()
+        "
       >
+        @if (compact() === 'count') {
+          <ui-icon name="alert" />
+        } @else {
+          {{ i18n.t('Allergies') }} ·
+        }
+        {{ i18n.number(rows().length) }}
+      </a>
     } @else {
       <div class="message" role="status" [class.high]="rows()[0].severity === 3">
         <strong>{{ i18n.t('Allergies') }}</strong>
@@ -44,6 +55,22 @@ import { LanguageService } from '../core/i18n/language';
     .caution:hover {
       text-decoration: underline;
     }
+    .counter {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 24px;
+      padding: 2px 7px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--negative-soft);
+      font-variant-numeric: tabular-nums;
+    }
+    .counter:hover {
+      outline: 1px solid currentColor;
+      text-decoration: none;
+    }
     :host {
       display: block;
     }
@@ -66,7 +93,7 @@ import { LanguageService } from '../core/i18n/language';
 export class AllergyAlert {
   readonly i18n = inject(LanguageService);
   readonly store = inject(ClinicStore);
-  readonly compact = input(false);
+  readonly compact = input<boolean | 'count'>(false);
   readonly summary = computed(() =>
     this.rows()
       .map((a) => a.allergen + ' · ' + this.i18n.label(this.severity[a.severity]))

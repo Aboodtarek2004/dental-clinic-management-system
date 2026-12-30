@@ -35,14 +35,20 @@ const person: Staff = {
   id: 'server-staff',
   role: 'Clinic administrator',
   active: true,
-  name: 'Reception',
+  firstName: 'Salma',
+  middleName: 'Rami',
+  lastName: 'Ali',
+  name: 'Salma Rami Ali',
   email: '',
   start: '08:00',
   end: '17:00',
 };
 const patient: Patient = {
   id: 'p1',
-  name: 'Test',
+  firstName: 'Maya',
+  middleName: 'Nour',
+  lastName: 'Saad',
+  name: 'Maya Nour Saad',
   phone: '',
   email: '',
   birthDate: '',
@@ -98,6 +104,25 @@ describe('connected clinic workspace', () => {
     }
     return pending;
   }
+  it.each([false, true])(
+    'reads and writes staff using separate name fields (existing=%s)',
+    async (existing) => {
+      const staff = TestBed.inject(ClinicResources).staff;
+      const { name, ...fields } = person;
+      const list = staff.listStaff(etag.ETag);
+      http.expectOne('/api/staff').flush([fields]);
+      expect(await list).toEqual([person]);
+      const save = staff.save(person, existing).send(etag.ETag);
+      const request = http.expectOne({
+        method: existing ? 'PUT' : 'POST',
+        url: existing ? '/api/staff/' + person.id : '/api/staff',
+      });
+      expect(request.request.body).not.toHaveProperty('name');
+      expect(request.request.body).toMatchObject(fields);
+      request.flush(null, { headers: updated });
+      await save;
+    },
+  );
   it('requests the selected report and disables export after a failed filter change', async () => {
     await load();
     const fixture = TestBed.createComponent(Reports);
@@ -292,24 +317,32 @@ describe('connected clinic workspace', () => {
     await tick();
     const post = http.expectOne({ method: 'POST', url: patients });
     const id = post.request.body.id;
-    expect(post.request.body).toEqual({ ...patient, id });
+    const { name, ...fields } = patient;
+    expect(post.request.body).toEqual({ ...fields, id });
     expect(post.request.headers.get('If-Match')).toBe(etag.ETag);
     expect(store.patient(id)).toBeUndefined();
     post.flush(null, { status: 201, statusText: 'Created', headers: updated });
     await tick();
     const get = http.expectOne({ method: 'GET', url: patients });
     expect(get.request.headers.get('If-Match')).toBe(updated.ETag);
-    get.flush([{ ...patient, id, name: 'Canonical' }]);
+    get.flush([{ ...fields, id, firstName: 'Canonical' }]);
     expect(await pending).toBe(id);
-    expect(store.patient(id)?.name).toBe('Canonical');
+    expect(store.patient(id)?.name).toBe('Canonical Nour Saad');
   });
   it('queues a soft delete after an edit and refreshes both patient lists', async () => {
     await load();
-    const canonical = { ...patient, name: 'Renamed' };
+    const canonical = { ...patient, firstName: 'Renamed', name: 'Renamed Nour Saad' };
     const edit = store.savePatient(canonical);
     const deleted = TestBed.inject(RecordCorrections).remove('patients', canonical);
     await tick();
-    http.expectOne({ method: 'PUT', url: patients + '/p1' }).flush(null, { headers: updated });
+    const put = http.expectOne({ method: 'PUT', url: patients + '/p1' });
+    expect(put.request.body).not.toHaveProperty('name');
+    expect(put.request.body).toMatchObject({
+      firstName: 'Renamed',
+      middleName: 'Nour',
+      lastName: 'Saad',
+    });
+    put.flush(null, { headers: updated });
     await tick();
     http.expectOne(patients).flush([canonical]);
     await edit;
@@ -497,7 +530,7 @@ describe('connected clinic workspace', () => {
     'blocks further writes after conflict or uncertain commit (%s)',
     async (status) => {
       await load();
-      const pending = store.savePatient({ ...patient, name: 'Edit' });
+      const pending = store.savePatient({ ...patient, firstName: 'Edit' });
       await tick();
       http.expectOne(patients + '/p1').flush({}, { status, statusText: 'Failed' });
       await expect(pending).rejects.toThrow();
@@ -507,7 +540,7 @@ describe('connected clinic workspace', () => {
   );
   it('requires reconciliation when re-reading after an accepted edit fails', async () => {
     await load();
-    const pending = store.savePatient({ ...patient, name: 'Edit' });
+    const pending = store.savePatient({ ...patient, firstName: 'Edit' });
     await tick();
     http.expectOne(patients + '/p1').flush(null, { headers: updated });
     await tick();
@@ -517,7 +550,7 @@ describe('connected clinic workspace', () => {
   });
   it('keeps the editor usable after rejected validation', async () => {
     await load();
-    const pending = store.savePatient({ ...patient, name: 'Edit' });
+    const pending = store.savePatient({ ...patient, firstName: 'Edit' });
     await tick();
     http
       .expectOne(patients + '/p1')

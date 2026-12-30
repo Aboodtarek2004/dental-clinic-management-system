@@ -11,7 +11,8 @@ import {
   Expense,
 } from '../../core/accounts';
 import { toFils } from '../../core/finance';
-import { newId, monthStart, shiftDay, shiftMonth, startOfWeek } from '../../core/date';
+import { newId } from '../../core/date';
+import { datesFor, periods, AccountPeriod } from './account-period';
 import { validDate } from '../../core/account-store';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
@@ -126,36 +127,6 @@ export class ExpenseEditor extends PostingDialog implements OnInit {
     );
   }
 }
-const periods = [
-  'All dates',
-  'Today',
-  'Yesterday',
-  'Last 7 days',
-  'This week',
-  'This month',
-  'Last month',
-  'Custom range',
-] as const;
-type ExpensePeriod = (typeof periods)[number];
-
-function datesFor(period: ExpensePeriod, today: string) {
-  switch (period) {
-    case 'Today':
-      return { from: today, to: today };
-    case 'Yesterday':
-      return { from: shiftDay(today, -1), to: shiftDay(today, -1) };
-    case 'Last 7 days':
-      return { from: shiftDay(today, -6), to: today };
-    case 'This week':
-      return { from: startOfWeek(today), to: shiftDay(startOfWeek(today), 6) };
-    case 'This month':
-      return { from: monthStart(today), to: shiftDay(shiftMonth(today, 1), -1) };
-    case 'Last month':
-      return { from: shiftMonth(today, -1), to: shiftDay(monthStart(today), -1) };
-    default:
-      return { from: '', to: '' };
-  }
-}
 @Component({
   selector: 'app-expenses',
   imports: [
@@ -171,7 +142,7 @@ function datesFor(period: ExpensePeriod, today: string) {
     UndoPayment,
   ],
   templateUrl: './expenses.html',
-  styleUrl: './expenses.css',
+  styleUrls: ['../../ui/financial-filters.css', './expenses.css'],
 })
 export class Expenses extends AccountView {
   readonly categories = expenseCategories;
@@ -189,7 +160,8 @@ export class Expenses extends AccountView {
         payments: e.payments.filter((p) => !p.voided).sort((a, b) => b.date.localeCompare(a.date)),
       });
   }
-  readonly dialog = signal<'' | 'new' | 'pay'>('');
+  readonly adding = signal(false);
+  readonly paying = signal('');
   readonly editing = signal<Expense | undefined>(undefined);
   edit(id: string) {
     this.editing.set(this.store.data().expenses.find((e) => e.id === id));
@@ -197,7 +169,7 @@ export class Expenses extends AccountView {
   readonly dates = ['Expense date', 'Due date', 'Settlement date'] as const;
   readonly periods = periods;
   readonly basis = signal<(typeof this.dates)[number]>('Expense date');
-  readonly period = signal<ExpensePeriod>('All dates');
+  readonly period = signal<AccountPeriod>('All dates');
   readonly custom = signal({ from: '', to: '' });
   readonly range = computed(() =>
     this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
@@ -250,7 +222,9 @@ export class Expenses extends AccountView {
       .filter(
         (e) =>
           (!this.category() || this.category() === e.category) &&
-          (!this.status() || this.status() === e.status) &&
+          (this.status() === 'Outstanding'
+            ? e.balance > 0
+            : !this.status() || this.status() === e.status) &&
           (!query ||
             this.i18n.label(e.description).toLowerCase().includes(query) ||
             e.id.toLowerCase().includes(query)),
@@ -276,7 +250,7 @@ export class Expenses extends AccountView {
     return [
       { label: 'Total expenses', icon: 'wallet', amount: total, tone: 'total' },
       { label: 'Total paid', icon: 'check-ring', amount: paid, tone: 'paid' },
-      { label: 'Remaining balance', icon: 'clock', amount: total - paid, tone: 'balance' },
+      { label: 'Outstanding balance', amount: total - paid, tone: 'balance' },
     ] as const;
   });
   readonly item = computed(() => this.accountsByExpense().find((e) => e.id === this.selected()));

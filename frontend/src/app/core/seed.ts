@@ -17,6 +17,7 @@ import {
 } from './models';
 import { shiftDay } from './date';
 import { demoAccounts } from './account-seed';
+import { readPerson } from './person-name';
 
 const demoVisitTypes = [
   VisitType.Treatment,
@@ -59,7 +60,7 @@ const starts = [
 function demoStaff(id: string, name: string, role: Staff['role']): Staff {
   return {
     id,
-    name,
+    ...readPerson({ name }),
     role,
     email: id + '@clinic.example',
     active: true,
@@ -73,7 +74,7 @@ function makePatients(today: string): Patient[] {
     const last = family[(i + Math.floor(i / given.length)) % family.length];
     return {
       id: 'P-' + (1042 + i),
-      name: first + ' ' + last,
+      ...readPerson({ firstName: first, middleName: '', lastName: last }),
       phone: '+962 7 0000 ' + String(i).padStart(4, '0'),
       email: first.toLowerCase() + '.' + (1042 + i) + '@example.test',
       birthDate: 1972 + (i % 31) + '-04-12',

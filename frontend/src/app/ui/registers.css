@@ -1,0 +1,291 @@
+/* Keep column labels aligned with their cells in both reading directions. */
+.data-table th:where(:not(.amount)) {
+  text-align: start;
+}
+.data-table {
+  font-variant-numeric: tabular-nums;
+}
+.data-table tbody tr:focus-within {
+  background: var(--blue-wash);
+}
+.person .avatar:where([data-tint]) {
+  width: 35px;
+  height: 35px;
+  font-size: 0.79rem;
+  color: var(--blue);
+  background: var(--blue-wash);
+}
+.person [data-tint='1'] {
+  background: var(--positive-soft);
+  color: var(--positive);
+}
+.person [data-tint='2'] {
+  background: var(--info-soft);
+  color: var(--info);
+}
+.person [data-tint='3'] {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.person [data-tint='4'] {
+  background: var(--purple-soft);
+  color: var(--purple);
+}
+
+.record-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  padding: 3px 8px;
+  font-weight: 680;
+  line-height: 1.5;
+  font-size: 0.82rem;
+  color: var(--blue);
+  background: var(--blue-wash);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.registry {
+  container-type: inline-size;
+  min-width: 0;
+}
+.registry :is(ui-record-tools, .panel-head) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px clamp(14px, 1.6cqw, 22px);
+  gap: 12px;
+}
+.registry :is(ui-record-tools, .panel-head) h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.08rem;
+  font-weight: 690;
+}
+.registry ui-record-tools .inline {
+  min-width: 0;
+  font-size: 0.9rem;
+}
+.registry ui-record-tools :is(.searchbox, select),
+.registry .register-filters :is(.searchbox, select) {
+  border-color: var(--line);
+  border-radius: 10px;
+}
+.registry ui-record-tools .searchbox {
+  width: clamp(290px, 29cqw, 425px);
+  max-width: 100%;
+}
+.registry .table-scroll {
+  border-start-end-radius: 0;
+  border-start-start-radius: 0;
+}
+.registry .data-table {
+  font-size: 0.93rem;
+  line-height: 1.5;
+}
+.registry .data-table :is(td, th) {
+  padding: 12px clamp(10px, 1.2cqw, 18px);
+  overflow-wrap: anywhere;
+}
+.registry .data-table th {
+  border-top: 1px solid var(--soft-line);
+  font-size: 0.82rem;
+  line-height: 1.55;
+  text-wrap: balance;
+  padding-block: 11px;
+}
+.registry .data-table :is(th, td):first-child {
+  padding-inline-start: clamp(14px, 1.6cqw, 22px);
+}
+.registry .data-table :is(th, td):last-child {
+  padding-inline-end: clamp(14px, 1.6cqw, 22px);
+}
+.registry .data-table :is(td, th).center {
+  text-align: center;
+}
+.registry .data-table :is(td, th).end {
+  text-align: end;
+}
+.registry .data-table :is(td, th).amount {
+  text-align: end;
+}
+.registry td.amount {
+  white-space: nowrap;
+  font-weight: 550;
+}
+.registry .data-table .key-figure {
+  font-weight: 720;
+}
+.registry .data-table .positive {
+  color: var(--positive);
+}
+.registry .data-table .negative {
+  color: var(--negative);
+}
+.registry .data-table .subtle {
+  color: var(--muted);
+}
+.registry .data-table td.empty {
+  text-align: center;
+  padding-block: 36px;
+  color: var(--muted);
+}
+.registry .person strong {
+  font-weight: 650;
+}
+.registry :is(.person, td) small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-weight: 480;
+}
+.registry .data-table td small.unit {
+  display: inline;
+  margin: 0;
+  margin-inline-start: 0.32em;
+  font-size: 0.76rem;
+}
+.registry .stock-alert {
+  color: var(--warning);
+}
+.registry .data-table td .row-link {
+  overflow-wrap: anywhere;
+}
+.registry .data-table .id-link {
+  font-size: 0.98rem;
+  font-weight: 680;
+}
+.registry .secondary-link {
+  color: var(--muted);
+  text-decoration: none;
+}
+.registry .secondary-link:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+.registry .shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--blue-wash);
+  border: 1px solid transparent;
+  border-radius: 9px;
+  min-height: 34px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  font-weight: 630;
+  text-decoration: none;
+  color: var(--blue);
+  padding: 5px 10px;
+}
+.registry .shortcut:hover {
+  border-color: var(--blue);
+}
+@media screen {
+  .registry .data-table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+  .registry .table-scroll:has(table.cards) {
+    overflow: visible;
+  }
+  .registry .table-scroll:has(table.cards) .data-table {
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+  }
+  /* Give sticky labels an opaque backing even on a glass panel. */
+  .registry .table-scroll thead th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    box-shadow: inset 0 -1px var(--soft-line);
+    background-color: var(--canvas);
+  }
+  @container (max-width: 940px) {
+    .registry ui-record-tools .inline {
+      flex: 1 1 460px;
+    }
+    .registry ui-record-tools .searchbox {
+      flex: 2 1 230px;
+    }
+    .registry ui-record-tools select {
+      flex: 1 1 145px;
+    }
+  }
+  /* Opt-in rows retain the header for assistive technology. */
+  @container (max-width: 875px) {
+    .registry table.cards {
+      display: block;
+    }
+    .registry .cards .person {
+      max-width: 100%;
+    }
+    .registry .cards thead {
+      position: absolute;
+      clip-path: inset(50%);
+      overflow: hidden;
+      width: 1px;
+      height: 1px;
+    }
+    .registry .cards tbody {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+      padding: 12px;
+      gap: 12px;
+      border-block-start: 1px solid var(--soft-line);
+    }
+    .registry .cards tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-content: start;
+      align-items: center;
+      gap: 9px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+    }
+    .registry .cards tr:has(.empty) {
+      grid-column: 1/-1;
+      border: 0;
+    }
+    .registry .cards.data-table tbody tr td:nth-child(n) {
+      padding: 0;
+      border: 0;
+      grid-column: 1/-1;
+      white-space: normal;
+    }
+    .registry .cards.data-table tbody tr:has(.corner) td:first-child {
+      grid-column: 1;
+    }
+    .registry .cards.data-table tbody tr td.corner:nth-child(n) {
+      grid-area: 1/2;
+    }
+    .registry .cards td[data-label] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 10px;
+      text-align: end;
+    }
+    .registry .cards td[data-label]::before {
+      content: attr(data-label);
+      font-weight: 480;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  }
+}
+@media print {
+  .registry {
+    container-type: normal;
+  }
+  .registry .data-table :is(th, td) {
+    padding: 6px;
+    white-space: normal;
+  }
+}

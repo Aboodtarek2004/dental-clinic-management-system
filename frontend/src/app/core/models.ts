@@ -11,12 +11,12 @@ import {
 } from './contracts';
 import type { Laboratory, LabOrder } from './laboratory';
 import type { Accounts } from './accounts';
+import type { PersonName } from './person-name';
 
 export const roles = ['Clinic administrator', 'Dentist', 'Receptionist', 'Accountant'] as const;
 export type Role = (typeof roles)[number];
-export interface Staff {
+export interface Staff extends PersonName {
   id: string;
-  name: string;
   role: Role;
   email: string;
   active: boolean;
@@ -56,9 +56,8 @@ export interface Room {
   name: string;
   active: boolean;
 }
-export interface Patient {
+export interface Patient extends PersonName {
   id: string;
-  name: string;
   phone: string;
   email: string;
   birthDate: string;

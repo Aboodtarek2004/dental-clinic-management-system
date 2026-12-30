@@ -1,0 +1,112 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+.data-table th button {
+  display: inline-flex;
+  align-items: center;
+  text-align: end;
+  justify-content: flex-end;
+  gap: 6px;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  padding: 5px 0;
+}
+.data-table th:has(button) {
+  padding-block: 5px;
+}
+button i {
+  display: grid;
+  gap: 3px;
+  flex: none;
+}
+button i::before,
+button i::after {
+  content: '';
+  border-inline: 4px solid transparent;
+  opacity: 0.58;
+}
+button i::before {
+  border-bottom: 5px solid currentColor;
+}
+button i::after {
+  border-top: 5px solid currentColor;
+}
+[aria-sort] button,
+[aria-sort] button i::before,
+[aria-sort] button i::after,
+th button:hover {
+  color: var(--blue);
+  opacity: 1;
+}
+[aria-sort='ascending'] button i::after,
+[aria-sort='descending'] button i::before {
+  opacity: 0.2;
+}
+@media screen {
+  .registry .data-table td {
+    font-size: 0.9rem;
+    padding-block: 10px;
+  }
+  .data-table tbody td:first-child {
+    font-weight: 590;
+  }
+  .active-column {
+    background: color-mix(in srgb, var(--blue) 5%, transparent);
+  }
+  .data-table tfoot :is(th, td) {
+    position: sticky;
+    inset-block-end: 0;
+    background: color-mix(in srgb, var(--blue) 7%, var(--surface));
+    box-shadow: inset 0 1px var(--line);
+    font-weight: 720;
+    color: var(--ink);
+    z-index: 1;
+  }
+  @container (max-width: 875px) {
+    .data-table :is(td, th) {
+      min-width: 105px;
+    }
+    .data-table :is(td, th):first-child:not([colspan]) {
+      position: sticky;
+      inset-inline-start: 0;
+      max-width: 36cqw;
+      border-inline-end: 1px solid var(--line);
+    }
+    .data-table tbody td:first-child {
+      background: var(--surface);
+    }
+    .registry .data-table thead th:first-child,
+    .registry .data-table tfoot th {
+      z-index: 2;
+    }
+  }
+}
+@media print {
+  .registry .data-table {
+    font-size: 8pt;
+    overflow-wrap: anywhere;
+    table-layout: fixed;
+  }
+  .registry .data-table :is(td, th) {
+    font-size: inherit;
+    padding: 4px;
+    white-space: normal;
+  }
+  .data-table th button {
+    display: inline;
+    padding: 0;
+    color: inherit;
+  }
+  button i {
+    display: none;
+  }
+  tr {
+    break-inside: avoid;
+  }
+  tfoot {
+    display: table-row-group;
+  }
+}

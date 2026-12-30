@@ -1,10 +1,13 @@
+import { PagedTable } from '../../ui/paged-table';
+import { RecordTools, Initials } from '../../ui/record-tools';
+import { searchableName, searchText } from '../../core/i18n/search';
 import { isRunning } from '../../core/visit-timing';
 import { AppointmentStatus, Role, roles, Staff } from '../../core/models';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
-import { initials, minutesAt, newId } from '../../core/date';
+import { minutesAt, newId } from '../../core/date';
 import { setRate } from '../../core/account-store';
 import { rateOn } from '../../core/accounts';
 import { occupiesSlot } from '../../core/scheduling';
@@ -13,9 +16,21 @@ import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
 import { TimeInput } from '../../ui/time-input';
+import { nameControls, PersonNameFields } from '../../ui/person-name-fields';
+import { completeName, nameRequired, savePerson } from '../../core/person-name';
 @Component({
   selector: 'app-staff',
-  imports: [ReactiveFormsModule, Badge, Dialog, Icon, TimeInput],
+  imports: [
+    RecordTools,
+    PagedTable,
+    Initials,
+    ReactiveFormsModule,
+    Badge,
+    Dialog,
+    Icon,
+    TimeInput,
+    PersonNameFields,
+  ],
   templateUrl: './staff.html',
 })
 export class StaffPage {
@@ -33,12 +48,23 @@ export class StaffPage {
       .rates.filter((r) => r.doctorId === this.selected())
       .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
   }
-  readonly initials = initials;
+  readonly query = signal('');
+  readonly rows = computed(() => {
+    const term = searchText(this.query());
+    const people = this.store.data().staff;
+    return term
+      ? people.filter((s) =>
+          searchText(
+            [searchableName(s), s.email, s.role, this.i18n.label(s.role)].join(' '),
+          ).includes(term),
+        )
+      : people;
+  });
   readonly editing = signal(false);
   readonly selected = signal('');
   readonly error = signal('');
   readonly form = inject(FormBuilder).nonNullable.group({
-    name: ['', Validators.required],
+    ...nameControls(),
     email: ['', [Validators.required, Validators.email]],
     role: ['Dentist' as Role, Validators.required],
     active: [true],
@@ -63,7 +89,12 @@ export class StaffPage {
   }
   async save(): Promise<void> {
     const v = this.form.getRawValue();
-    if (this.form.invalid || !v.name.trim() || v.start >= v.end) {
+    if (!completeName(v)) {
+      this.form.markAllAsTouched();
+      this.error.set(nameRequired);
+      return;
+    }
+    if (this.form.invalid || v.start >= v.end) {
       this.error.set('Enter a name, valid email and working hours ending after the start.');
       return;
     }
@@ -107,7 +138,8 @@ export class StaffPage {
               'Reschedule this dentist’s affected appointments before changing availability.',
             );
           const { percent, effectiveFrom, ...profile } = v;
-          const person = { ...profile, id, name: v.name.trim(), email: v.email.trim() };
+          const previous = s.staff.find((p) => p.id === id);
+          const person = savePerson({ ...profile, id, email: v.email.trim() }, previous?.name);
           const updated = {
             ...s,
             staff: this.selected()

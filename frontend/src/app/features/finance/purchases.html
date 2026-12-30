@@ -8,80 +8,82 @@
   </button>
 </header>
 <account-nav area="Inventory" />
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      [attr.aria-label]="i18n.label('Search invoices')"
-      [placeholder]="i18n.label('Invoice number or supplier')"
-      [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-    />
-  </div>
-  <select
-    [attr.aria-label]="i18n.label('Payment status')"
-    [ngModel]="status()"
-    (ngModelChange)="status.set($event)"
+<section class="panel registry">
+  <ui-record-tools
+    [heading]="i18n.t('Purchase invoices')"
+    [count]="rows().length"
+    [(query)]="query"
+    [searchLabel]="i18n.label('Search invoices')"
+    [placeholder]="i18n.label('Invoice number or supplier')"
   >
-    <option value="">{{ i18n.label('All payment statuses') }}</option>
-    @for (v of ['Unpaid', 'Partially paid', 'Paid']; track v) {
-      <option [value]="v">{{ i18n.label(v) }}</option>
-    }
-  </select>
-  <select
-    [attr.aria-label]="i18n.label('Receipt status')"
-    [ngModel]="receipt()"
-    (ngModelChange)="receipt.set($event)"
-  >
-    <option value="">{{ i18n.label('All receipt statuses') }}</option>
-    @for (v of ['Not received', 'Partially received', 'Received']; track v) {
-      <option [value]="v">{{ i18n.label(v) }}</option>
-    }
-  </select>
-</div>
-<section class="panel">
-  <div class="table-scroll">
-    <table class="data-table">
+    <select [attr.aria-label]="i18n.label('Payment status')" [(ngModel)]="status">
+      <option value="">{{ i18n.label('All payment statuses') }}</option>
+      @for (v of ['Unpaid', 'Partially paid', 'Paid']; track v) {
+        <option [value]="v">{{ i18n.label(v) }}</option>
+      }
+    </select>
+    <select [attr.aria-label]="i18n.label('Receipt status')" [(ngModel)]="receipt">
+      <option value="">{{ i18n.label('All receipt statuses') }}</option>
+      @for (v of ['Not received', 'Partially received', 'Received']; track v) {
+        <option [value]="v">{{ i18n.label(receiptLabel(v)) }}</option>
+      }
+    </select>
+  </ui-record-tools>
+  <ui-paged-table #list [rows]="rows()" [label]="i18n.t('Purchase invoices')">
+    <table class="data-table cards" [attr.aria-label]="i18n.t('Purchase invoices')">
       <thead>
         <tr>
-          @for (
-            c of [
-              'Invoice',
-              'Supplier',
-              'Date',
-              'Invoice total',
-              'Paid amount',
-              'Outstanding balance',
-              'Payment status',
-              'Receipt status',
-            ];
-            track c
-          ) {
-            <th>{{ i18n.label(c) }}</th>
-          }
+          <th scope="col">{{ i18n.label('Invoice') }}</th>
+          <th scope="col">{{ i18n.label('Supplier') }}</th>
+          <th scope="col" class="amount">{{ i18n.label('Invoice total') }}</th>
+          <th scope="col" class="amount">{{ i18n.label('Paid amount') }}</th>
+          <th scope="col" class="amount">{{ i18n.label('Outstanding balance') }}</th>
+          <th scope="col" class="center">{{ i18n.label('Payment status') }}</th>
+          <th scope="col" class="center">{{ i18n.label('Receipt status') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (p of rows(); track p.id) {
+        @for (p of list.visible(); track p.id) {
           <tr>
             <td>
-              <button class="row-link" (click)="selected.set(p.id)">{{ p.number }}</button>
+              <button class="row-link id-link" (click)="selected.set(p.id)">
+                <bdi>{{ p.number }}</bdi>
+              </button>
+              <small
+                ><time [attr.datetime]="p.date">{{ i18n.date(p.date) }}</time></small
+              >
             </td>
-            <td>{{ supplier(p.supplierId) }}</td>
-            <td>{{ i18n.date(p.date) }}</td>
-            <td>{{ money(p.total) }}</td>
-            <td>{{ money(p.paid) }}</td>
-            <td>{{ money(p.balance) }}</td>
-            <td><ui-badge [value]="p.status" /></td>
-            <td><ui-badge [value]="p.receiptStatus" /></td>
+            <td [attr.data-label]="i18n.label('Supplier')">
+              <bdi>{{ supplier(p.supplierId) }}</bdi>
+            </td>
+            <td class="amount" [attr.data-label]="i18n.label('Invoice total')">
+              <span>{{ money(p.total) }}</span>
+            </td>
+            <td class="amount" [attr.data-label]="i18n.label('Paid amount')">
+              <span>{{ money(p.paid) }}</span>
+            </td>
+            <td
+              class="amount key-figure"
+              [class.positive]="!p.balance"
+              [attr.data-label]="i18n.label('Outstanding balance')"
+            >
+              <span>{{ money(p.balance) }}</span>
+            </td>
+            <td class="center" [attr.data-label]="i18n.label('Payment status')">
+              <ui-badge [value]="p.status" />
+            </td>
+            <td class="center" [attr.data-label]="i18n.label('Receipt status')">
+              <ui-badge [value]="receiptLabel(p.receiptStatus)" />
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="8" class="empty">{{ i18n.label('No invoices match this view.') }}</td>
+            <td colspan="7" class="empty">{{ i18n.label('No invoices match this view.') }}</td>
           </tr>
         }
       </tbody>
     </table>
-  </div>
+  </ui-paged-table>
 </section>
 @if (item(); as p) {
   @if (!dialog()) {
@@ -89,17 +91,17 @@
       ><div class="stack">
         <p>{{ supplier(p.supplierId) }} · {{ i18n.date(p.date) }}</p>
         <div class="pill-row">
-          <ui-badge [value]="p.status" /><ui-badge [value]="p.receiptStatus" />
+          <ui-badge [value]="p.status" /><ui-badge [value]="receiptLabel(p.receiptStatus)" />
         </div>
         <div class="table-scroll">
           <table class="data-table">
             <thead>
               <tr>
                 @for (
-                  c of ['Material', 'Quantity', 'Unit cost', 'Line total', 'Received'];
+                  c of ['Material', 'Quantity', 'Unit cost', 'Line total', 'Received quantity'];
                   track c
                 ) {
-                  <th>{{ i18n.label(c) }}</th>
+                  <th scope="col" [class.amount]="!$first">{{ i18n.label(c) }}</th>
                 }
               </tr>
             </thead>
@@ -107,18 +109,21 @@
               @for (l of p.lines; track l.materialId) {
                 <tr>
                   <td>{{ material(l.materialId) }}</td>
-                  <td>{{ i18n.number(l.quantity) }}</td>
-                  <td>{{ money(l.unitCost) }}</td>
-                  <td>{{ money(lineTotal(l)) }}</td>
-                  <td>{{ i18n.number(received(store.data(), p.id, l.materialId)) }}</td>
+                  <td class="amount">{{ i18n.number(l.quantity) }}</td>
+                  <td class="amount">{{ money(l.unitCost) }}</td>
+                  <td class="amount">{{ money(lineTotal(l)) }}</td>
+                  <td class="amount">
+                    {{ i18n.number(received(store.data(), p.id, l.materialId)) }}
+                  </td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
         <div class="ledger-line">
-          <span>{{ i18n.label('Outstanding balance') }}</span
-          ><strong>{{ money(p.balance) }}</strong>
+          <span>{{ i18n.label('Outstanding balance') }}</span><strong>{{
+            money(p.balance)
+          }}</strong>
         </div>
         <h3>{{ i18n.label('Goods receipts') }}</h3>
         <ul class="note-list">

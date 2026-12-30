@@ -10,6 +10,7 @@ import { expenseAccount, purchaseAccount } from '../../core/accounts';
 import { LaboratoryStore } from '../../core/laboratory-store';
 import { FinanceOverview } from './finance-overview';
 import { Expenses } from './expenses';
+import { DoctorAccounts } from './doctors';
 import { shiftDay } from '../../core/date';
 import { AccountStore } from '../../core/account-store';
 import { Reports } from '../operations/reports';
@@ -99,6 +100,68 @@ describe('finance pages', () => {
     await click('Deleted records (1)');
     await click('Restore');
     expect(invoice().insurerShare).toBe(125000);
+  });
+  it('pages doctor earnings without changing totals and resets the page when filtering', async () => {
+    const sample = createSampleClinic('2026-12-29');
+    await store.mutate(() => sample);
+    const screen = await harness.navigateByUrl('/finance/compensation', DoctorAccounts);
+    const register = page().querySelector('ui-paged-table')!;
+    const summary = () => page().querySelector('.summary')!.textContent;
+    const first = summary();
+    const all = screen.earnings();
+    const total = all.reduce((sum, e) => sum + e.amount, 0);
+    expect(screen.metrics().earned).toBe(total);
+    expect(register.querySelectorAll('tbody tr')).toHaveLength(12);
+    expect(register.querySelector('tbody a')?.getAttribute('href')).toBe(
+      '/billing/' + all[0].invoiceId,
+    );
+    const last = Math.ceil(all.length / 12);
+    register.querySelector<HTMLButtonElement>('[aria-label="Go to page ' + last + '"]')!.click();
+    harness.detectChanges();
+    expect(register.querySelectorAll('tbody tr')).toHaveLength(all.length - 12 * (last - 1));
+    expect(summary()).toBe(first);
+    expect(register.querySelector<HTMLButtonElement>('[aria-label="Next"]')!.disabled).toBe(true);
+    screen.selected.set(all[0].doctorId);
+    harness.detectChanges();
+    expect(register.querySelector('[aria-current="page"]')?.textContent.trim()).toBe('1');
+    expect(screen.earnings().every((e) => e.doctorId === all[0].doctorId)).toBe(true);
+    expect(screen.metrics().earned).toBe(
+      all.filter((e) => e.doctorId === all[0].doctorId).reduce((sum, e) => sum + e.amount, 0),
+    );
+  });
+  it('keeps the full closing balance while limiting doctor payments and earnings to the period', async () => {
+    const day = '2026-12-29';
+    const sample = createSampleClinic(day);
+    await store.mutate(() => sample);
+    const screen = await harness.navigateByUrl('/finance/doctor-payments', DoctorAccounts);
+    const payment = sample.doctorPayments.at(-1)!;
+    screen.selected.set(payment.doctorId);
+    screen.changeDate('from', payment.date);
+    screen.changeDate('to', payment.date);
+    harness.detectChanges();
+    const sum = (rows: { doctorId: string; date: string; amount: number }[], cumulative = false) =>
+      rows
+        .filter(
+          (r) =>
+            r.doctorId === payment.doctorId &&
+            (cumulative ? r.date <= payment.date : r.date === payment.date),
+        )
+        .reduce((n, row) => n + row.amount, 0);
+    expect(screen.metrics()).toEqual({
+      earned: sum(sample.earnings),
+      paid: sum(sample.doctorPayments),
+      balance: sum(sample.earnings, true) - sum(sample.doctorPayments, true),
+    });
+    expect(page().querySelectorAll('ui-paged-table')).toHaveLength(1);
+    expect(page().querySelector('.rate')).toBeNull();
+    screen.changeDate('from', shiftDay(payment.date, 1));
+    harness.detectChanges();
+    expect(page().querySelector('[role="alert"]')).toBeTruthy();
+    expect(page().querySelector('table')).toBeNull();
+    await click('Clear filters');
+    expect(screen.period()).toBe('All dates');
+    expect(screen.payments()).toHaveLength(sample.doctorPayments.length);
+    expect(page().querySelector('.rate')).toBeTruthy();
   });
   it('opens every new route and switches the overview to Arabic', async () => {
     const pages: Record<string, string> = {
@@ -241,6 +304,105 @@ describe('finance pages', () => {
     expect(page().querySelector('payment-history s')?.textContent).toContain('150');
     expect(page().querySelector('ui-dialog')?.textContent).toContain('Unpaid');
     expect(page().querySelector('ui-dialog')?.textContent).toContain('Record expense payment');
+  });
+  it('pays directly from the register, previews the remainder, and restores the action on reversal', async () => {
+    const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    const e = store.data().expenses[0];
+    const preview = () =>
+      [...page().querySelectorAll('.payment-balances bdi')].map((b) => b.textContent);
+    const amount = () => page().querySelector<HTMLInputElement>('[formControlName="amount"]')!;
+    await click('Pay');
+    expect(page().querySelector<HTMLSelectElement>('[formControlName="owner"]')?.value).toBe(e.id);
+    expect(amount().value).toBe('150');
+    expect(preview()).toEqual(['150', '0']);
+    set('amount', '150.001');
+    expect(amount().validity.rangeOverflow).toBe(true);
+    expect(page().querySelector('[role="alert"]')?.textContent).toContain('exceeds');
+    set('amount', '49.625');
+    expect(preview()).toEqual(['150', '100.375']);
+    await click('Review');
+    expect(store.data().expensePayments).toHaveLength(0);
+    await click('Confirm payment');
+    expect(page().querySelector('ui-dialog')).toBeNull();
+    expect(screen.rows()[0]).toMatchObject({ balance: 100375, status: 'Partially paid' });
+    await click('Pay');
+    expect(amount().value).toBe('100.375');
+    expect(preview()).toEqual(['100.375', '0']);
+    await click('Cancel');
+    expect(page().querySelector('ui-dialog')).toBeNull();
+    expect(store.data().expensePayments).toHaveLength(1);
+    await click('Pay');
+    await click('Review');
+    await click('Confirm payment');
+    expect(screen.rows()[0]).toMatchObject({ balance: 0, status: 'Paid' });
+    expect(page().querySelector('.pay')).toBeNull();
+    await click('Undo payment');
+    page().querySelectorAll<HTMLInputElement>('undo-payment input[type="radio"]')[0].click();
+    harness.detectChanges();
+    await click('Confirm reversal');
+    await click('Pay');
+    expect(amount().value).toBe('100.375');
+  });
+  it('filters outstanding expenses across partial and unpaid rows and keeps the other filters', async () => {
+    const accounts = TestBed.inject(AccountStore);
+    const e = store.data().expenses[0];
+    const payment = { date: store.today(), method: 'Cash' as const, reference: '', notes: '' };
+    await accounts.expense({ ...e, id: 'partial', amount: 20000 });
+    await accounts.expense({ ...e, id: 'settled' }, undefined, {
+      ...payment,
+      id: 'closed',
+      amount: e.amount,
+    });
+    await accounts.pay(
+      { kind: 'expense', expenseId: 'partial' },
+      {
+        ...payment,
+        id: 'deposit',
+        amount: 12500,
+      },
+    );
+    const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    screen.category.set(e.category);
+    harness.detectChanges();
+    expect(page().querySelectorAll('.pay')).toHaveLength(2);
+    await click('Show outstanding');
+    expect(screen.rows().map((r) => r.id)).toEqual(['partial', e.id]);
+    expect(screen.summary()[2]).toMatchObject({ label: 'Outstanding balance', amount: 157500 });
+    await click('Pay');
+    const amount = () =>
+      page().querySelector<HTMLInputElement>('[formControlName="amount"]')!.value;
+    expect(amount()).toBe('7.5');
+    set('owner', e.id);
+    expect(amount()).toBe('150');
+    set('owner', 'partial');
+    expect(amount()).toBe('7.5');
+    await click('Review');
+    await click('Confirm payment');
+    expect(screen.rows().map((r) => r.id)).toEqual([e.id]);
+    expect(screen.summary()[2].amount).toBe(e.amount);
+    await click('All statuses');
+    expect(screen.rows()).toHaveLength(3);
+    expect(screen.category()).toBe(e.category);
+  });
+  it('shows the expense action and both balances in Arabic', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    try {
+      await harness.navigateByUrl('/finance/expenses');
+      expect(page().querySelector('.summary')?.textContent).toContain('الرصيد المستحق');
+      await click('عرض المستحق');
+      await click('سداد');
+      set('amount', '20');
+      expect(page().querySelector('.payment-balances')?.textContent).toContain(
+        'المتبقي بعد السداد',
+      );
+      expect(page().querySelector('.payment-balances dd:last-of-type bdi')?.textContent).toBe(
+        '150',
+      );
+      expect(page().querySelector('.payment-balances div + div bdi')?.textContent).toBe('130');
+    } finally {
+      await i18n.setLanguage('en');
+    }
   });
   it('posts a partial expense payment through review and updates its open detail view', async () => {
     await harness.navigateByUrl('/finance/expenses');
@@ -492,10 +654,15 @@ describe('finance pages', () => {
   it('edits a doctor rate from Staff without repricing previous completions', async () => {
     await harness.navigateByUrl('/staff');
     await click('Dr. Lina Saleh');
+    expect(page().querySelector<HTMLInputElement>('[formControlName="firstName"]')?.value).toBe(
+      'Lina',
+    );
+    set('middleName', 'Omar');
     set('percent', '35');
     set('effectiveFrom', store.today());
     await click('Save staff member');
     await click('Confirm rate');
+    expect(store.staffName('lina')).toBe('Dr. Lina Omar Saleh');
     expect(store.data().rates[0]).toMatchObject({ doctorId: 'lina', percent: 35 });
     expect(
       store
@@ -523,7 +690,12 @@ describe('finance pages', () => {
     search.value = 'Renamed patient';
     search.dispatchEvent(new Event('input'));
     expect(billing.rows()).toHaveLength(0);
-    await store.savePatient({ ...store.patient(first.invoice.patientId)!, name: search.value });
+    await store.savePatient({
+      ...store.patient(first.invoice.patientId)!,
+      firstName: 'Renamed',
+      middleName: 'patient',
+      lastName: 'Test',
+    });
     await harness.fixture.whenStable();
     expect(page().querySelector('tbody')!.textContent).toContain('Renamed patient');
   });

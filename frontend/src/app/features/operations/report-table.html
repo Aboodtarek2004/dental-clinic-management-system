@@ -1,0 +1,97 @@
+@let sheet = section();
+@let title = i18n.label(sheet.title);
+<section class="panel registry">
+  <div class="panel-head">
+    <div class="inline">
+      <h2>{{ title }}</h2>
+      <bdi class="record-count no-print">{{ i18n.number(sheet.rows.length) }}</bdi>
+    </div>
+  </div>
+  <div class="table-scroll" #viewport>
+    <table class="data-table" [attr.aria-label]="title">
+      <thead>
+        <tr>
+          @for (column of sheet.columns; track $index) {
+            @let sort = order();
+            @let direction = sort && sort.index === $index ? sort.direction : null;
+            <th scope="col" [class.amount]="numeric()[$index]" [attr.aria-sort]="direction">
+              @if (numeric()[$index] && sheet.rows.length > 1) {
+                @let action =
+                  i18n.t(
+                    direction === 'ascending'
+                      ? 'Restore original order'
+                      : direction === 'descending'
+                        ? 'Sort ascending'
+                        : 'Sort descending'
+                  );
+                <button
+                  type="button"
+                  [title]="action"
+                  [attr.aria-label]="i18n.label(column) + ' · ' + action"
+                  (click)="toggle($index, viewport)"
+                >
+                  <span>{{ i18n.label(column) }}</span><i aria-hidden="true"></i>
+                </button>
+              } @else {
+                {{ i18n.label(column) }}
+              }
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+          <tr>
+            @for (cell of row; track $index) {
+              @let net = sheet.columns[$index] === 'Net cash flow';
+              <td
+                [class.amount]="numeric()[$index]"
+                [class.subtle]="cell === 0"
+                [class.key-figure]="net"
+                [class.active-column]="order()?.index === $index"
+              >
+                @if ($first && sheet.title === 'Expenses by laboratory order') {
+                  <a class="row-link" [routerLink]="['/laboratories/orders', cell]">{{ cell }}</a>
+                } @else if (typeof cell === 'number') {
+                  <bdi
+                    dir="ltr"
+                    [class.negative]="net && cell < 0"
+                    [class.positive]="net && cell > 0"
+                    >{{ i18n.number(cell) }}</bdi
+                  >
+                } @else {
+                  <bdi>{{ cell }}</bdi>
+                }
+              </td>
+            }
+          </tr>
+        } @empty {
+          <tr>
+            <td [attr.colspan]="sheet.columns.length" class="empty">
+              {{ i18n.t('No records for this period.') }}
+            </td>
+          </tr>
+        }
+      </tbody>
+      @if (totals(); as sums) {
+        @if (sheet.rows.length > 1) {
+          <tfoot>
+            <tr>
+              <th scope="row">{{ i18n.t('Total') }}</th>
+              @for (amount of sums; track $index) {
+                <td class="amount">
+                  <bdi
+                    dir="ltr"
+                    [class.negative]="$last && amount < 0"
+                    [class.positive]="$last && amount > 0"
+                    >{{ i18n.money(amount) }}</bdi
+                  >
+                </td>
+              }
+            </tr>
+          </tfoot>
+        }
+      }
+    </table>
+  </div>
+</section>

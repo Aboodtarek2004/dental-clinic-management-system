@@ -244,6 +244,7 @@ export function cashActivity(
   };
   return {
     section,
+    totals: [...breakdown, income - out],
     income,
     out,
     net: income - out,

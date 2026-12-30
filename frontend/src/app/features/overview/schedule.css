@@ -1,0 +1,112 @@
+.schedule .table-wrap {
+  container: schedule / inline-size;
+  overflow: visible;
+}
+.schedule .dash-table :is(td, th) {
+  vertical-align: middle;
+  text-align: center;
+  padding-inline: clamp(3px, 0.65cqw, 8px);
+  overflow-wrap: anywhere;
+}
+.schedule .dash-table th {
+  white-space: nowrap;
+  padding-block: 8px;
+}
+.schedule .dash-table td {
+  height: 52px;
+}
+.schedule .dash-table .patient {
+  text-align: start;
+}
+.schedule .person-link {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 6px;
+}
+.schedule .person-link bdi {
+  min-width: 0;
+}
+.schedule .room {
+  color: var(--muted);
+}
+.schedule .visit-state ui-badge {
+  display: flex;
+  justify-content: center;
+}
+.schedule
+  :is(
+    .allergies:has(ui-allergy-alert:empty),
+    .session:has(ui-visit-control:empty + ui-reminder-button:empty)
+  )::before {
+  content: '—';
+  color: var(--muted);
+}
+.schedule .visit-actions {
+  display: inline-grid;
+  grid-auto-flow: column;
+  align-items: center;
+  vertical-align: middle;
+  gap: 5px;
+}
+/* Reserve the reminder slot for every check-in only when a reminder is available. */
+.schedule
+  table:has(ui-reminder-button:not(:empty))
+  .visit-actions:has(ui-visit-control:not(:empty)) {
+  grid-template-columns: auto 34px;
+}
+.schedule tr:focus-within td,
+.schedule tbody tr:hover td {
+  background: var(--blue-wash);
+}
+@container schedule (max-width: 680px) {
+  .schedule .mini-avatar {
+    display: none;
+  }
+}
+@container schedule (max-width: 630px) {
+  .visit-detail {
+    display: none;
+  }
+  .schedule .dash-table td .visit-context {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+  }
+}
+@container schedule (max-width: 505px) {
+  .schedule table,
+  .schedule tbody {
+    display: block;
+  }
+  .schedule thead {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+  }
+  .schedule tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    border-bottom: 1px solid var(--soft-line);
+    padding-block: 10px;
+    gap: 9px;
+  }
+  .schedule .dash-table tr td {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .schedule .empty-row {
+    grid-column: 1/-1;
+  }
+  .schedule .visit-state {
+    grid-area: 2/1;
+  }
+  .schedule .dash-table .session {
+    grid-area: 2/2/3/-1;
+    text-align: end;
+  }
+}

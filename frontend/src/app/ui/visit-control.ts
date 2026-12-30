@@ -147,6 +147,22 @@ import type { SessionSource } from '../core/session-outcome';
     .clock:hover {
       background: color-mix(in srgb, var(--positive) 12%, var(--positive-soft));
     }
+    @container schedule (min-width: 0px) {
+      :host {
+        width: 7.35rem;
+      }
+      .clock {
+        width: 100%;
+        padding-inline: 6px;
+        gap: 5px;
+        font-size: 0.79rem;
+      }
+      .undo {
+        margin-top: 2px;
+        padding: 2px;
+        font-size: 0.75rem;
+      }
+    }
     .btn.end {
       background: #115f58;
       color: white;

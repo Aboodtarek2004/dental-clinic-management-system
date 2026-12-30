@@ -19,53 +19,60 @@
   </div>
 </header>
 <account-nav [area]="finance ? 'Finance' : 'Inventory'" />
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      [placeholder]="i18n.label('Search suppliers')"
-      [attr.aria-label]="i18n.label('Search suppliers')"
-      [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-    />
-  </div>
-</div>
-<section class="panel">
+<section class="panel registry">
+  <ui-record-tools
+    [heading]="i18n.label(paymentsOnly ? 'Payment history' : 'Supplier accounts')"
+    [count]="paymentsOnly ? payments().length : rows().length"
+    [(query)]="query"
+    [searchLabel]="i18n.label('Search suppliers')"
+  />
   @if (paymentsOnly) {
     <payment-history [rows]="payments()" />
   } @else {
-    <div class="table-scroll">
-      <table class="data-table">
+    <ui-paged-table #list [rows]="rows()" [label]="i18n.label('Suppliers')">
+      <table class="data-table cards" [attr.aria-label]="i18n.label('Suppliers')">
         <thead>
           <tr>
-            @for (
-              c of [
-                'Supplier',
-                'Contact person',
-                'Phone',
-                'Total invoiced',
-                'Total paid',
-                'Outstanding balance',
-              ];
-              track c
-            ) {
-              <th>{{ i18n.label(c) }}</th>
-            }
+            <th scope="col">{{ i18n.label('Supplier') }}</th>
+            <th scope="col">{{ i18n.label('Contact person') }}</th>
+            <th scope="col">{{ i18n.label('Phone') }}</th>
+            <th scope="col" class="amount">{{ i18n.label('Total invoiced') }}</th>
+            <th scope="col" class="amount">{{ i18n.label('Total paid') }}</th>
+            <th scope="col" class="amount">{{ i18n.label('Outstanding balance') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (s of rows(); track s.id) {
+          @for (s of list.visible(); track s.id) {
             <tr>
               <td>
-                <button class="row-link" (click)="selected.set(s.id)">{{ s.name }}</button
-                ><small>{{ s.email }}</small>
+                <button class="row-link id-link" (click)="selected.set(s.id)">
+                  <bdi>{{ s.name }}</bdi>
+                </button>
+                @if (s.email) {
+                  <small
+                    ><bdi>{{ s.email }}</bdi></small
+                  >
+                }
               </td>
-              <td>{{ s.contact }}</td>
-              <td>
-                <bdi>{{ s.phone }}</bdi>
+              <td [attr.data-label]="i18n.label('Contact person')">
+                <bdi>{{ s.contact }}</bdi>
               </td>
-              <td>{{ money(s.total) }}</td>
-              <td>{{ money(s.paid) }}</td>
-              <td>{{ money(s.balance) }}</td>
+              <td [attr.data-label]="i18n.t('Phone')">
+                <bdi dir="ltr">{{ s.phone }}</bdi>
+              </td>
+              <td class="amount" [attr.data-label]="i18n.label('Total invoiced')">
+                <span>{{ money(s.total) }}</span>
+              </td>
+              <td class="amount" [attr.data-label]="i18n.label('Total paid')">
+                <span>{{ money(s.paid) }}</span>
+              </td>
+              <td
+                class="amount key-figure"
+                [class.positive]="!s.balance"
+                [attr.data-label]="i18n.label('Outstanding balance')"
+              >
+                <span>{{ money(s.balance) }}</span>
+              </td>
             </tr>
           } @empty {
             <tr>
@@ -74,7 +81,7 @@
           }
         </tbody>
       </table>
-    </div>
+    </ui-paged-table>
   }
 </section>
 @if (item(); as s) {

@@ -109,9 +109,12 @@
       </button>
     }
   </section>
-  <section class="panel">
+  <section class="panel registry">
     <div class="panel-head">
-      <h2>{{ i18n.t('Order register') }}</h2>
+      <h2>
+        {{ i18n.t('Order register')
+        }}<bdi class="record-count" aria-live="polite">{{ i18n.number(list().length) }}</bdi>
+      </h2>
       @if (store.finance()) {
         <a class="icon-link" routerLink="/finance/reports" [queryParams]="{ report: 'laboratory' }"
           ><ui-icon name="chart" />{{ i18n.t('Laboratory expense report') }}</a
@@ -121,6 +124,7 @@
     <div class="filters register-filters">
       <div class="searchbox">
         <ui-icon name="search" /><input
+          type="search"
           [attr.aria-label]="i18n.t('Search laboratory orders')"
           [placeholder]="i18n.t('Order, patient or laboratory')"
           [ngModel]="query()"

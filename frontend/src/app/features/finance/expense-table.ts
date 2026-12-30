@@ -21,6 +21,7 @@ export class ExpenseTable {
   readonly rows = input.required<readonly ExpenseRow[]>();
   readonly byPayment = input(false);
   readonly details = output<string>();
+  readonly pay = output<string>();
   readonly edit = output<string>();
   readonly undo = output<string>();
   readonly categoryIcon: Record<Expense['category'], string> = {
@@ -35,6 +36,6 @@ export class ExpenseTable {
   readonly columns = [
     { key: 'total', label: 'Amount' },
     { key: 'paid', label: 'Total paid' },
-    { key: 'balance', label: 'Remaining balance' },
+    { key: 'balance', label: 'Outstanding balance' },
   ] as const;
 }

@@ -1,0 +1,39 @@
+.summary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.summary > div {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.summary .settled {
+  color: var(--positive);
+}
+.summary .rate {
+  color: var(--positive);
+}
+.summary .rate::before {
+  background: conic-gradient(var(--positive) calc(var(--fraction) * 1turn), var(--soft-line) 0);
+}
+.person {
+  font-weight: 570;
+}
+.ratio {
+  color: var(--blue);
+  padding: 3px 8px;
+  background: var(--blue-wash);
+  border-radius: 7px;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.registry small .row-link {
+  font-size: inherit;
+}
+@container (max-width: 960px) {
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summary > div:last-child {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+}

@@ -1,95 +1,130 @@
-<section class="panel">
-  <div class="panel-head">
-    <h2>{{ i18n.t(view() === 'Policies' ? 'Patient policies' : 'Provider directory') }}</h2>
-    <button class="btn" (click)="view() === 'Policies' ? openPolicy() : openProvider()">
-      <ui-icon name="plus" />{{ i18n.t(view() === 'Policies' ? 'Add policy' : 'Add provider') }}
+@let isPolicy = view() === 'Policies';
+@let title = i18n.t(isPolicy ? 'Patient policies' : 'Provider directory');
+<section class="panel registry">
+  <ui-record-tools
+    [heading]="title"
+    [count]="isPolicy ? policies().length : providers().length"
+    [searchLabel]="patientId() ? '' : i18n.t(isPolicy ? 'Search policies' : 'Search providers')"
+    [placeholder]="isPolicy ? i18n.t('Membership, patient or provider') : ''"
+    [query]="isPolicy ? policyQuery() : providerQuery()"
+    (queryChange)="isPolicy ? policyQuery.set($event) : providerQuery.set($event)"
+  >
+    <button class="btn" (click)="isPolicy ? openPolicy() : openProvider()">
+      <ui-icon name="plus" />{{ i18n.t(isPolicy ? 'Add policy' : 'Add provider') }}
     </button>
-  </div>
-  <div class="table-scroll">
-    @if (view() === 'Policies') {
-      <table class="data-table">
+  </ui-record-tools>
+  @if (isPolicy) {
+    <ui-paged-table #list [rows]="policies()" [label]="title">
+      <table class="data-table cards" [attr.aria-label]="title">
         <thead>
           <tr>
-            <th>{{ i18n.t('Membership') }}</th>
+            <th scope="col">{{ i18n.t('Membership') }}</th>
             @if (!patientId()) {
-              <th>{{ i18n.t('Patient') }}</th>
+              <th scope="col">{{ i18n.t('Patient') }}</th>
             }
-            <th>{{ i18n.t('Status') }}</th>
-            <th>{{ i18n.t('Provider') }}</th>
-            <th>{{ i18n.t('Coverage dates') }}</th>
-            <th class="amount">{{ i18n.t('Coverage / limit') }}</th>
+            <th scope="col">{{ i18n.t('Provider') }}</th>
+            <th scope="col">{{ i18n.t('Coverage dates') }}</th>
+            <th scope="col" class="center">{{ i18n.t('Status') }}</th>
+            <th scope="col" class="amount">{{ i18n.t('Coverage / limit') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (p of policies(); track p.id) {
+          @for (p of list.visible(); track p.id) {
             <tr>
               <td>
-                <button class="row-link" (click)="openPolicy(p)">{{ p.member }}</button>
+                <button class="row-link id-link" (click)="openPolicy(p)">
+                  <bdi>{{ p.member }}</bdi>
+                </button>
               </td>
               @if (!patientId()) {
-                <td>{{ store.patientName(p.patientId) }}</td>
+                <td [attr.data-label]="i18n.t('Patient')">
+                  <strong
+                    ><bdi>{{ store.patientName(p.patientId) }}</bdi></strong
+                  >
+                </td>
               }
-              <td>
+              <td [attr.data-label]="i18n.t('Provider')">
+                <bdi>{{ providerMap().get(p.providerId) }}</bdi>
+              </td>
+              <td [attr.data-label]="i18n.t('Coverage dates')">
+                <span
+                  ><time [attr.datetime]="p.start">{{ i18n.date(p.start) }}</time> –
+                  <time [attr.datetime]="p.end">{{ i18n.date(p.end) }}</time></span
+                >
+              </td>
+              <td class="corner center">
+                @let status =
+                  p.end < store.today()
+                    ? 'Expired'
+                    : p.start > store.today()
+                      ? 'Upcoming'
+                      : 'Active';
                 <span
                   class="badge"
                   [attr.data-tone]="
-                    p.end < store.today() ? 'rose' : p.start > store.today() ? 'amber' : 'blue'
+                    status === 'Expired' ? 'rose' : status === 'Upcoming' ? 'amber' : 'mint'
                   "
-                  >{{
-                    i18n.label(
-                      p.end < store.today()
-                        ? 'Expired'
-                        : p.start > store.today()
-                          ? 'Upcoming'
-                          : 'Active'
-                    )
-                  }}</span
+                  ><i aria-hidden="true"></i>{{ i18n.label(status) }}</span
                 >
               </td>
-              <td>{{ providerMap().get(p.providerId) }}</td>
-              <td>{{ i18n.date(p.start) }} – {{ i18n.date(p.end) }}</td>
-              <td class="amount">
-                {{ i18n.percent(p.percent) }} · {{ i18n.money(p.limit) }} {{ i18n.t('JOD') }}
+              <td class="amount" [attr.data-label]="i18n.t('Coverage / limit')">
+                <span
+                  ><strong>{{ i18n.percent(p.percent) }}</strong> ·
+                  <bdi>{{ i18n.money(p.limit) }}</bdi>
+                  <small class="unit">{{ i18n.t('JOD') }}</small></span
+                >
               </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="5" class="empty">{{ i18n.t('No patient policies yet.') }}</td>
+              <td [attr.colspan]="patientId() ? 5 : 6" class="empty">
+                {{
+                  i18n.t(
+                    !patientId() && policyQuery()
+                      ? 'No matching records.'
+                      : 'No patient policies yet.'
+                  )
+                }}
+              </td>
             </tr>
           }
         </tbody>
       </table>
-    } @else {
-      <table class="data-table">
+    </ui-paged-table>
+  } @else {
+    <ui-paged-table #list [rows]="providers()" [label]="title">
+      <table class="data-table cards" [attr.aria-label]="title">
         <thead>
           <tr>
-            <th>{{ i18n.t('Provider') }}</th>
-            <th>{{ i18n.t('Email') }}</th>
-            <th>{{ i18n.t('Phone') }}</th>
+            <th scope="col">{{ i18n.label('Provider') }}</th>
+            <th scope="col">{{ i18n.label('Email') }}</th>
+            <th scope="col">{{ i18n.label('Phone') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (p of store.data().providers; track p.id) {
+          @for (p of list.visible(); track p.id) {
             <tr>
               <td>
-                <button class="row-link" (click)="openProvider(p)">{{ p.name }}</button>
+                <button class="row-link id-link" (click)="openProvider(p)">{{ p.name }}</button>
               </td>
-              <td>
+              <td [attr.data-label]="i18n.t('Email')">
                 <bdi>{{ p.email || '—' }}</bdi>
               </td>
-              <td>
+              <td [attr.data-label]="i18n.t('Phone')">
                 <bdi dir="ltr">{{ p.phone || '—' }}</bdi>
               </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="3" class="empty">{{ i18n.t('No providers registered.') }}</td>
+              <td colspan="3" class="empty">
+                {{ i18n.t(providerQuery() ? 'No matching records.' : 'No providers registered.') }}
+              </td>
             </tr>
           }
         </tbody>
       </table>
-    }
-  </div>
+    </ui-paged-table>
+  }
 </section>
 @if (editing()) {
   <ui-dialog

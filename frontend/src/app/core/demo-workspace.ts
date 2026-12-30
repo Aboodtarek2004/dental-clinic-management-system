@@ -5,6 +5,7 @@ import { dateKey } from './date';
 import type { ClinicData } from './models';
 import { createDemo } from './seed';
 import { linkPreviousSessions } from './plan-sessions';
+import { readPerson } from './person-name';
 
 const original = { key: 'dental-clinic-os.v2', create: createDemo };
 interface Snapshot {
@@ -45,6 +46,11 @@ function readSnapshot(raw: string | null): Snapshot {
     if (value.changes.plans) value.changes.plans = linked.plans;
     if (value.changes.appointments) value.changes.appointments = linked.appointments;
   }
+  const { changes } = value;
+  if (changes.patients) changes.patients = changes.patients.map(readPerson);
+  if (changes.removed?.patients)
+    changes.removed.patients = changes.removed.patients.map(readPerson);
+  if (changes.staff) changes.staff = changes.staff.map(readPerson);
   return value;
 }
 

@@ -96,7 +96,9 @@ describe('clinic workflows', () => {
     const id = await clinic.savePatient({
       ...clinic.data().patients[0],
       id: '',
-      name: 'Test Patient',
+      firstName: 'Test',
+      middleName: 'New',
+      lastName: 'Patient',
     });
     const plan = await clinic.savePlan({
       id: '',

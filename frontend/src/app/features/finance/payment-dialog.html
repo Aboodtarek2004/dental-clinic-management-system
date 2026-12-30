@@ -6,7 +6,7 @@
           i18n.label(
             kind() === 'supplier' ? 'Supplier' : kind() === 'doctor' ? 'Dentist' : 'Expense'
           )
-        }}<select formControlName="owner" (change)="form.controls.invoice.setValue('')" required>
+        }}<select formControlName="owner" (change)="changeAccount()" required>
           <option value="">{{ i18n.label('Select an account') }}</option>
           @if (kind() === 'supplier') {
             @for (s of suppliers(); track s.id) {
@@ -36,12 +36,34 @@
           </select></label
         >
       }
-      <div class="ledger-line">
-        <strong>{{ i18n.label('Outstanding balance') }}</strong><bdi>{{ money(balance()) }}</bdi>
-      </div>
+      @if (kind() === 'expense') {
+        @let after = afterPayment();
+        <dl class="payment-balances">
+          <div>
+            <dt>{{ i18n.t('Outstanding balance') }}</dt>
+            <dd>
+              <bdi dir="ltr">{{ i18n.money(balance()) }}</bdi> {{ i18n.t('JOD') }}
+            </dd>
+          </div>
+          <div aria-live="polite">
+            <dt>{{ i18n.t('Balance after payment') }}</dt>
+            <dd [class.settled]="after === 0">
+              @if (after !== null && after >= 0) {
+                <bdi dir="ltr">{{ i18n.money(after) }}</bdi> {{ i18n.t('JOD') }}
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+        </dl>
+      } @else {
+        <div class="ledger-line">
+          <strong>{{ i18n.t('Outstanding balance') }}</strong><bdi>{{ money(balance()) }}</bdi>
+        </div>
+      }
       <div class="form-grid">
         <label
-          >{{ i18n.label('Amount (JOD)')
+          >{{ i18n.t(kind() === 'expense' ? 'Payment amount (JOD)' : 'Amount (JOD)')
           }}<input
             type="number"
             min=".001"
@@ -49,7 +71,13 @@
             [max]="balance() / 1000"
             formControlName="amount"
             required
-        /></label>
+          />
+          @if (kind() === 'expense' && (afterPayment() ?? 0) < 0) {
+            <span class="message error" role="alert">{{
+              i18n.t('Payment exceeds the outstanding balance.')
+            }}</span>
+          }
+        </label>
         <label
           >{{ i18n.label(kind() === 'expense' ? 'Settlement date' : 'Payment date')
           }}<input

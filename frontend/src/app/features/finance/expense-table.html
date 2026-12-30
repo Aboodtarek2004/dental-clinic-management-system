@@ -11,7 +11,7 @@
           <th scope="col" class="numeric">{{ i18n.t(col.label) }}</th>
         }
         <th scope="col">{{ i18n.t('Status') }}</th>
-        <th scope="col" class="edit no-print">{{ i18n.t('Edit') }}</th>
+        <th scope="col" class="controls no-print">{{ i18n.t('Actions') }}</th>
       </tr>
     </thead>
     <tbody>
@@ -87,15 +87,32 @@
               </button>
             }
           </td>
-          <td class="edit no-print">
-            <button
-              class="btn"
-              type="button"
-              (click)="edit.emit(e.id)"
-              [attr.aria-label]="i18n.t('Edit expense') + ' · ' + i18n.label(e.description)"
-            >
-              <ui-icon name="edit" />{{ i18n.t('Edit') }}
-            </button>
+          <td class="controls no-print">
+            <div class="buttons">
+              @if (e.balance > 0) {
+                <button
+                  class="btn pay"
+                  type="button"
+                  aria-haspopup="dialog"
+                  (click)="pay.emit(e.id)"
+                  [attr.aria-label]="
+                    i18n.t('Pay expense') + ' · ' + i18n.label(e.description) + ' · ' + e.displayRef
+                  "
+                >
+                  <ui-icon name="card" />{{ i18n.t('Pay') }}
+                </button>
+              }
+              <button
+                class="btn edit"
+                type="button"
+                aria-haspopup="dialog"
+                (click)="edit.emit(e.id)"
+                [title]="i18n.t('Edit expense')"
+                [attr.aria-label]="i18n.t('Edit expense') + ' · ' + i18n.label(e.description)"
+              >
+                <ui-icon name="edit" /><span>{{ i18n.t('Edit') }}</span>
+              </button>
+            </div>
           </td>
         </tr>
       }

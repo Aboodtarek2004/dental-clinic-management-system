@@ -1,61 +1,138 @@
 <header class="page-heading">
-  <div>
-    <p class="eyebrow">{{ i18n.t('Clinic supplies') }}</p>
-    <h1>{{ i18n.label(movesPage ? 'Stock movements' : 'Inventory') }}</h1>
+  <h1>{{ i18n.t(movesPage ? 'Stock movements' : 'Inventory') }}</h1>
+  <div class="inline tools">
+    @if (!movesPage) {
+      @if (filtered()) {
+        <button type="button" class="row-link clear no-print" (click)="clearFilters()">
+          <ui-icon name="close" />{{ i18n.t('Clear filters') }}
+        </button>
+      }
+      <div class="pickers" role="group" [attr.aria-label]="i18n.t('Stock filter')">
+        <label>
+          <ui-icon name="layers" art="duotone" />
+          <select [attr.aria-label]="i18n.t('Category')" [(ngModel)]="category">
+            <option value="">{{ i18n.t('All categories') }}</option>
+            @for (name of categories(); track name) {
+              <option [value]="name" dir="auto">{{ name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <ui-icon name="users" art="duotone" />
+          <select [attr.aria-label]="i18n.t('Supplier')" [(ngModel)]="supplier">
+            <option value="">{{ i18n.t('All suppliers') }}</option>
+            @for (name of suppliers(); track name) {
+              <option [value]="name" dir="auto">{{ name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    }
+    <button class="btn primary large" (click)="add()">
+      <ui-icon name="plus" />{{ i18n.t('Add material') }}
+    </button>
   </div>
-  <button class="btn primary large" (click)="add()">
-    <ui-icon name="plus" />{{ i18n.t('Add material') }}
-  </button>
 </header>
 <account-nav area="Inventory" />
-<div class="filters">
-  <div class="searchbox">
-    <ui-icon name="search" /><input
-      [attr.aria-label]="i18n.t('Search inventory')"
+@if (!movesPage) {
+  @let totals = summary();
+  <dl class="panel summary" [attr.aria-label]="i18n.t('Inventory summary')" aria-live="polite">
+    <div>
+      <dt><ui-icon name="coins" art="duotone" />{{ i18n.t('Total stock value') }}</dt>
+      <dd>
+        <bdi dir="ltr">{{ i18n.money(totals.value) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt><ui-icon name="box" art="duotone" />{{ i18n.t('Need reordering') }}</dt>
+      <dd [class.reorder]="totals.low > 0">
+        <bdi>{{ i18n.number(totals.low) }}</bdi>
+        @if (totals.total) {
+          <small>{{ i18n.t('of {total}', { total: i18n.number(totals.total) }) }}</small>
+        }
+      </dd>
+      @if (totals.total) {
+        @let fraction = totals.low / totals.total;
+        @let percent = i18n.percent(fraction * 100);
+        <dd
+          class="rate"
+          [style.--fraction]="fraction"
+          [title]="i18n.t('Share of materials at or below reorder level')"
+          [attr.aria-label]="i18n.t('Share of materials at or below reorder level') + ' ' + percent"
+        >
+          <bdi dir="ltr">{{ percent }}</bdi>
+        </dd>
+      }
+    </div>
+    <div>
+      <dt><ui-icon name="clock" art="duotone" />{{ i18n.t('Expiring within 30 days') }}</dt>
+      <dd [class.warn]="totals.soon > 0">
+        <bdi>{{ i18n.number(totals.soon) }}</bdi>
+      </dd>
+    </div>
+    <div>
+      <dt><ui-icon name="x-ring" art="duotone" />{{ i18n.t('Expired materials') }}</dt>
+      <dd [class.expired]="totals.expired > 0">
+        <bdi>{{ i18n.number(totals.expired) }}</bdi>
+      </dd>
+    </div>
+  </dl>
+}
+<section class="panel registry">
+  @if (movesPage) {
+    <ui-record-tools
+      [heading]="i18n.t('Movement log')"
+      [count]="movements().length"
+      [(query)]="query"
+      [searchLabel]="i18n.t('Search inventory')"
       [placeholder]="i18n.t('Material, supplier or batch')"
-      [ngModel]="query()"
-      (ngModelChange)="query.set($event)"
-    />
-  </div>
-  <select
-    [attr.aria-label]="i18n.t('Stock filter')"
-    [ngModel]="filter()"
-    (ngModelChange)="filter.set($event)"
-  >
-    <option value="">{{ i18n.t('All materials') }}</option>
-    <option value="low">{{ i18n.t('Low stock') }}</option>
-    <option value="expiry">{{ i18n.t('Expiring or expired') }}</option>
-  </select>
-</div>
-@if (movesPage) {
-  <section class="panel">
-    <div class="table-scroll">
-      <table class="data-table">
+    >
+      <select [attr.aria-label]="i18n.t('Stock filter')" [(ngModel)]="filter">
+        <option value="">{{ i18n.t('All materials') }}</option>
+        <option value="low">{{ i18n.t('Low stock') }}</option>
+        <option value="expiry">{{ i18n.t('Expiring or expired') }}</option>
+      </select>
+    </ui-record-tools>
+    <ui-paged-table #list [rows]="movements()" [label]="i18n.label('Stock movements')">
+      <table class="data-table cards" [attr.aria-label]="i18n.label('Stock movements')">
         <thead>
           <tr>
-            @for (
-              c of ['Date', 'Material', 'Movement', 'Quantity', 'Reason', 'Reference number'];
-              track c
-            ) {
-              <th>{{ i18n.label(c) }}</th>
-            }
+            <th scope="col">{{ i18n.label('Material') }}</th>
+            <th scope="col">{{ i18n.label('Date') }}</th>
+            <th scope="col">{{ i18n.label('Movement') }}</th>
+            <th scope="col" class="amount">{{ i18n.label('Quantity') }}</th>
+            <th scope="col">{{ i18n.label('Reason') }}</th>
+            <th scope="col" class="end">{{ i18n.label('Reference number') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (m of movements(); track m.id) {
+          @for (m of list.visible(); track m.id) {
             <tr>
-              <td>{{ i18n.date(m.date) }}</td>
               <td>
-                <button class="row-link" (click)="open(m.itemId)">{{ m.material }}</button>
+                <button class="row-link id-link" (click)="open(m.itemId)">{{ m.material }}</button>
               </td>
-              <td>
-                {{
+              <td [attr.data-label]="i18n.t('Date')">
+                <time [attr.datetime]="m.date">{{ i18n.date(m.date) }}</time>
+              </td>
+              <td [attr.data-label]="i18n.label('Movement')">
+                <span>{{
                   i18n.label(m.receiptId ? 'Goods receipt' : m.delta < 0 ? 'Stock out' : 'Stock in')
-                }}
+                }}</span>
               </td>
-              <td>{{ i18n.number(m.delta) }} {{ m.unit }}</td>
-              <td>{{ i18n.label(m.note) }}</td>
-              <td>
+              <td
+                class="amount key-figure"
+                [class.positive]="m.delta > 0"
+                [attr.data-label]="i18n.label('Quantity')"
+              >
+                <bdi
+                  ><bdi dir="ltr">{{ m.delta > 0 ? '+' : '' }}{{ i18n.number(m.delta) }}</bdi
+                  >&nbsp;{{ m.unit }}</bdi
+                >
+              </td>
+              <td class="subtle" [attr.data-label]="i18n.label('Reason')">
+                <bdi>{{ i18n.label(m.note) || '—' }}</bdi>
+              </td>
+              <td class="end subtle" [attr.data-label]="i18n.label('Reference number')">
                 <bdi>{{ (m.receiptId || m.id).slice(0, 8) }}</bdi>
               </td>
             </tr>
@@ -66,57 +143,101 @@
           }
         </tbody>
       </table>
-    </div>
-  </section>
-} @else {
-  <section class="panel">
-    <div class="table-scroll">
-      <table class="data-table">
+    </ui-paged-table>
+  } @else {
+    <ui-list-filters
+      [tabs]="tabs()"
+      [(status)]="filter"
+      [(query)]="query"
+      [statusLabel]="i18n.t('Stock filter')"
+      [searchLabel]="i18n.t('Search inventory')"
+      [placeholder]="i18n.t('Material, supplier or batch')"
+    />
+    <ui-paged-table #list [rows]="rows()" [label]="i18n.t('Inventory')">
+      <table class="data-table cards materials" [attr.aria-label]="i18n.t('Material list')">
         <thead>
           <tr>
-            <th>{{ i18n.t('Material') }}</th>
-            <th>{{ i18n.t('Supplier') }}</th>
-            <th>{{ i18n.t('On hand') }}</th>
-            <th>{{ i18n.t('Unit cost (JOD)') }}</th>
-            <th>{{ i18n.label('Stock value (JOD)') }}</th>
-            <th>{{ i18n.t('Reorder level') }}</th>
-            <th>{{ i18n.t('Expiry') }}</th>
-            <th>{{ i18n.t('Status') }}</th>
+            <th scope="col">{{ i18n.label('Material') }}</th>
+            <th scope="col">{{ i18n.t('Category') }}</th>
+            <th scope="col" class="center" [title]="i18n.t('Batch')">{{ i18n.t('Batch no.') }}</th>
+            <th scope="col">{{ i18n.t('Supplier') }}</th>
+            <th scope="col" class="center" [title]="i18n.t('On hand')">{{ i18n.t('Quantity') }}</th>
+            <th scope="col" class="center" [title]="i18n.t('Reorder level')">
+              {{ i18n.t('Reorder at') }}
+            </th>
+            <th scope="col" class="center">{{ i18n.t('Unit cost (JOD)') }}</th>
+            <th scope="col" class="center">{{ i18n.t('Stock value (JOD)') }}</th>
+            <th scope="col" class="center">{{ i18n.t('Expiry') }}</th>
+            <th scope="col" class="center">{{ i18n.label('Status') }}</th>
           </tr>
         </thead>
         <tbody>
-          @for (i of rows(); track i.id) {
+          @for (i of list.visible(); track i.id) {
             <tr>
               <td>
-                <button class="row-link" (click)="open(i.id)">{{ i.name }}</button><small
-                  >{{ i.category }} · {{ i.batch }}</small
+                <button class="row-link id-link" (click)="open(i.id)">
+                  <bdi>{{ i.name }}</bdi>
+                </button>
+              </td>
+              <td class="subtle" [attr.data-label]="i18n.t('Category')">
+                <bdi>{{ i.category }}</bdi>
+              </td>
+              <td class="center" [attr.data-label]="i18n.t('Batch')">
+                <bdi class="batch">{{ i.batch }}</bdi>
+              </td>
+              <td [attr.data-label]="i18n.t('Supplier')">
+                <bdi>{{ i.supplier }}</bdi>
+              </td>
+              <td class="center" [attr.data-label]="i18n.t('On hand')">
+                <bdi class="quantity"
+                  ><strong [class.stock-alert]="i.onHand <= i.minimum">{{
+                    i18n.number(i.onHand)
+                  }}</strong
+                  ><span>{{ i.unit }}</span></bdi
                 >
               </td>
-              <td>{{ i.supplier }}</td>
-              <td>{{ i18n.number(i.onHand) }} {{ i.unit }}</td>
-              <td>{{ i18n.money(i.unitCost) }}</td>
-              <td>{{ i18n.money(stockValue(i)) }}</td>
-              <td>{{ i18n.number(i.minimum) }}</td>
-              <td class="nowrap">{{ i18n.date(i.expiry) }}</td>
-              <td>
-                <div class="pill-row">
-                  <ui-badge [value]="i.onHand <= i.minimum ? 'Low stock' : 'In stock'" />
-                  @if (expiry(i); as s) {
-                    <ui-badge [value]="s" />
-                  }
-                </div>
+              <td class="center" [attr.data-label]="i18n.t('Reorder level')">
+                <bdi>{{ i18n.number(i.minimum) }}</bdi>
+              </td>
+              <td class="center" [attr.data-label]="i18n.t('Unit cost (JOD)')">
+                <bdi dir="ltr">{{ i18n.money(i.unitCost) }}</bdi>
+              </td>
+              <td class="center key-figure" [attr.data-label]="i18n.t('Stock value (JOD)')">
+                <bdi dir="ltr">{{ i18n.money(stockValue(i)) }}</bdi>
+              </td>
+              <td class="center" [attr.data-label]="i18n.t('Expiry')">
+                @if (i.expiry) {
+                  @let status = expiry(i);
+                  <time
+                    [attr.datetime]="i.expiry"
+                    [class.warn]="status === 'Expiring soon'"
+                    [class.expired]="status === 'Expired'"
+                    [attr.title]="status ? i18n.t(status) : null"
+                  >
+                    @if (status) {
+                      <ui-icon [name]="status === 'Expired' ? 'alert' : 'clock'" />
+                      <span class="expiry-label">{{ i18n.t(status) }}</span>
+                    }
+                    {{ i18n.date(i.expiry) }}
+                  </time>
+                } @else {
+                  <span>—</span>
+                }
+              </td>
+              <td class="center corner">
+                <ui-badge [value]="i.onHand <= i.minimum ? 'Low stock' : 'In stock'" />
               </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="8" class="empty">{{ i18n.t('No materials match this view.') }}</td>
+              <td colspan="10" class="empty">{{ i18n.t('No materials match this view.') }}</td>
             </tr>
           }
         </tbody>
       </table>
-    </div>
-  </section>
-}
+    </ui-paged-table>
+  }
+</section>
 @if (editing()) {
   <ui-dialog [heading]="i18n.t('Add material')" (dismissed)="editing.set(false)"
     ><form ngNativeValidate [formGroup]="form" (ngSubmit)="saveItem()">

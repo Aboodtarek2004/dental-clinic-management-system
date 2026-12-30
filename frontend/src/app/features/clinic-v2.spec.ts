@@ -8,6 +8,7 @@ import { ClinicStore } from '../core/clinic-store';
 import { ClinicFiles } from '../core/attachments';
 import { LanguageService } from '../core/i18n/language';
 import { createSampleClinic } from '../core/sample-clinic';
+import { shiftDay } from '../core/date';
 import { Dialog } from '../ui/dialog';
 
 describe('V2 patient, booking and laboratory screens', () => {
@@ -35,6 +36,11 @@ describe('V2 patient, booking and laboratory screens', () => {
     el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
     app.detectChanges();
   }
+  function setName(editor: Element, firstName: string, middleName: string, lastName: string) {
+    for (const [key, value] of Object.entries({ firstName, middleName, lastName })) {
+      field(editor.querySelector<HTMLInputElement>('[formControlName="' + key + '"]')!, value);
+    }
+  }
   beforeEach(async () => {
     localStorage.clear();
     sessionStorage.clear();
@@ -49,6 +55,290 @@ describe('V2 patient, booking and laboratory screens', () => {
     vi.restoreAllMocks();
     document.documentElement.lang = 'en';
     document.documentElement.dir = 'ltr';
+  });
+  it('requires all three names in Arabic and keeps compound names in the original fields', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await go('/patients/P-1042');
+    await click('تعديل بيانات المريض');
+    const editor = page().querySelector('patient-editor')!;
+    const nameFields = () => [
+      ...page().querySelectorAll<HTMLInputElement>('ui-person-name-fields input'),
+    ];
+    expect(nameFields().map((input) => input.value)).toEqual(['Maya', '', 'Haddad']);
+    expect(nameFields().every((input) => input.required)).toBe(true);
+    for (const label of ['الاسم الأول', 'الاسم الأوسط', 'الاسم الأخير']) {
+      expect(editor.textContent).toContain(label);
+    }
+    setName(editor, 'عبد الرحمن', '   ', 'آل سعد');
+    await click('حفظ التغييرات', editor);
+    expect(editor.querySelector('[role="alert"]')?.textContent).toContain(
+      'أدخل الاسم الأول والأوسط والأخير',
+    );
+    expect(store.patientName('P-1042')).toBe('Maya Haddad');
+    setName(editor, '  عبد   الرحمن  ', 'أحمد', 'آل سعد');
+    await click('حفظ التغييرات', editor);
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('patient-editor')).toBeNull();
+    });
+    expect(store.patientName('P-1042')).toBe('عبد الرحمن أحمد آل سعد');
+    await click('تعديل بيانات المريض');
+    expect(nameFields().map((input) => input.value)).toEqual(['عبد الرحمن', 'أحمد', 'آل سعد']);
+    await go('/patients');
+    const search = page().querySelector<HTMLInputElement>('ui-record-tools input')!;
+    field(search, 'عبد الرحمن آل سعد');
+    await settle();
+    expect(page().querySelector('tbody')?.textContent).toContain('عبد الرحمن أحمد آل سعد');
+  });
+  it('rejects a blank staff name part and finds a saved employee by first and last name', async () => {
+    await go('/staff');
+    await click('Add staff member');
+    const form = page().querySelector('ui-dialog form')!;
+    field(form.querySelector<HTMLInputElement>('[formControlName="email"]')!, 'staff@example.test');
+    field(form.querySelector<HTMLSelectElement>('[formControlName="role"]')!, 'Receptionist');
+    const count = store.data().staff.length;
+    for (const parts of [
+      ['', 'Nour', 'Hassan'],
+      ['Reem', ' ', 'Hassan'],
+      ['Reem', 'Nour', ''],
+    ]) {
+      setName(form, parts[0], parts[1], parts[2]);
+      await click('Save staff member', form);
+      expect(form.querySelector('[role="alert"]')?.textContent).toContain('first, middle and last');
+      expect(store.data().staff).toHaveLength(count);
+    }
+    setName(form, 'Reem', 'Nour', 'Hassan');
+    await click('Save staff member', form);
+    await vi.waitFor(() => {
+      app.detectChanges();
+      expect(page().querySelector('ui-dialog')).toBeNull();
+    });
+    expect(store.data().staff.at(-1)).toMatchObject({
+      firstName: 'Reem',
+      middleName: 'Nour',
+      lastName: 'Hassan',
+      name: 'Reem Nour Hassan',
+    });
+    field(page().querySelector<HTMLInputElement>('[aria-label="Search staff"]')!, 'Reem Hassan');
+    await settle();
+    expect(page().querySelector('tbody')?.textContent).toContain('Reem Nour Hassan');
+  });
+  it('books from a filtered directory row with the correct patient already selected', async () => {
+    await go('/patients');
+    field(page().querySelector<HTMLInputElement>('[aria-label="Search patients"]')!, 'P-١٠٤٢');
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    const link = page().querySelector<HTMLAnchorElement>('a.shortcut')!;
+    await go(link.getAttribute('href')!);
+    expect(page().querySelector('appointment-editor')?.textContent).toContain(
+      store.patientName('P-1042'),
+    );
+  });
+  it('keeps the claims summary on the entire filtered set and preserves the pending dashboard link', async () => {
+    const sample = createSampleClinic(store.today());
+    await store.mutate(() => sample);
+    await go('/insurance?filter=pending');
+    const tabs = () => [...page().querySelectorAll<HTMLButtonElement>('ui-list-filters button')];
+    const summary = () =>
+      [...page().querySelectorAll('.summary dd:not(.rate) > bdi')].map((el) => el.textContent);
+    const i18n = TestBed.inject(LanguageService);
+    expect(tabs()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(summary()).toEqual([
+      i18n.money(store.pendingClaims().reduce((n, c) => n + c.requested, 0)),
+      '0',
+      '0',
+      '0',
+    ]);
+    expect(page().querySelector('.rate')).toBeNull();
+    tabs()[0].click();
+    await settle();
+    const requested = sample.claims.reduce((n, c) => n + c.requested, 0);
+    const approved = sample.claims.reduce((n, c) => n + c.approved, 0);
+    const received = sample.invoices
+      .flatMap((i) => i.payments)
+      .filter((p) => p.payer === 'Insurer')
+      .reduce((n, p) => n + p.amount, 0);
+    const expected = [requested, approved, received, approved - received].map((n) => i18n.money(n));
+    expect(summary()).toEqual(expected);
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(12);
+    const last = Math.ceil(sample.claims.length / 12);
+    page()
+      .querySelector<HTMLButtonElement>('[aria-label="Go to page ' + last + '"]')!
+      .click();
+    await settle();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(
+      sample.claims.length - 12 * (last - 1),
+    );
+    expect(summary()).toEqual(expected);
+    tabs()[2].click();
+    await settle();
+    expect(page().querySelector('[aria-current="page"]')?.textContent.trim()).toBe('1');
+    expect(summary()[3]).toBe(expected[3]);
+    expect(page().querySelectorAll('tbody td.due')).toHaveLength(12);
+    field(page().querySelector<HTMLSelectElement>('.more-states')!, 'Rejected');
+    await settle();
+    const rejected = sample.claims.filter((c) => c.status === 'Rejected').length;
+    expect(page().querySelector('.more-states option:checked')?.textContent).toContain(
+      '(' + rejected + ')',
+    );
+    expect(summary().slice(1)).toEqual(['0', '0', '0']);
+    expect(page().querySelector('tbody .badge')?.textContent).toContain('Rejected');
+    tabs()[3].click();
+    await settle();
+    expect(page().querySelector<HTMLSelectElement>('.more-states')!.value).toBe('');
+    expect(page().querySelector('.rate')?.textContent).toContain('100%');
+    expect(summary()[3]).toBe('0');
+  });
+  it('separates partial receipts and approved balances for two insurers on the same invoice', async () => {
+    const sample = createSampleClinic(store.today());
+    await store.mutate(() => sample);
+    const id = 'INV-0248';
+    const [a, b] = sample.claims.filter((c) => c.invoiceId === id);
+    await store.saveClaim({ ...b, status: 'Partially Approved', approved: 10000 });
+    await store.recordPayment(id, {
+      method: 'Cash',
+      payer: 'Insurer',
+      amount: 7500,
+      date: store.today(),
+      claimId: a.id,
+    });
+    await go('/insurance');
+    const summary = () =>
+      [...page().querySelectorAll('.summary dd:not(.rate) > bdi')].map((el) => el.textContent);
+    field(page().querySelector<HTMLInputElement>('[aria-label="Search claims"]')!, 'inv-٠٢٤٨');
+    await settle();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(summary()).toEqual(['50', '30', '7.5', '22.5']);
+    expect(page().querySelector('.rate')?.textContent).toContain('25%');
+    const company = page().querySelector<HTMLSelectElement>('.pickers select')!;
+    field(company, a.provider);
+    await settle();
+    expect(summary()).toEqual(['20', '20', '7.5', '12.5']);
+    expect(page().querySelector('tbody td.due')?.textContent).toBe('12.5');
+    expect(page().querySelector('tbody a[href="/billing/INV-0248"]')).toBeTruthy();
+    field(company, b.provider);
+    await settle();
+    expect(summary()).toEqual(['30', '10', '0', '10']);
+    expect(page().querySelector('tbody')?.textContent).toContain(b.id);
+    expect(page().querySelector('.rate')?.textContent).toContain('0%');
+  });
+  it('uses invoice dates for claims and handles invalid, empty and cleared ranges', async () => {
+    const day = '2026-12-29';
+    await store.mutate(() => createSampleClinic(day));
+    await go('/insurance');
+    field(page().querySelector<HTMLSelectElement>('[aria-label="Invoice date"]')!, 'Custom range');
+    await settle();
+    const [start, end] = page().querySelectorAll<HTMLInputElement>('.range input');
+    function date(input: HTMLInputElement, value: string) {
+      input.value = value;
+      input.dispatchEvent(new Event('change'));
+      app.detectChanges();
+    }
+    date(start, day);
+    date(end, day);
+    expect(page().querySelector('tbody')?.textContent).toContain('INV-0248');
+    expect(page().querySelector('tbody')?.textContent).not.toContain('INV-0610');
+    date(start, '2026-12-30');
+    expect(page().querySelector('[role="alert"]')).toBeTruthy();
+    expect(page().querySelector('table')).toBeNull();
+    date(end, '2026-12-30');
+    expect(page().querySelector('.empty')).toBeTruthy();
+    expect(page().querySelector('.rate')).toBeNull();
+    await click('Clear filters');
+    expect(page().querySelector('.range')).toBeNull();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(12);
+  });
+  it('keeps policy and provider searches independent', async () => {
+    await store.mutate(() => createSampleClinic(store.today()));
+    await go('/insurance');
+    await click('Policies');
+    const search = () => page().querySelector<HTMLInputElement>('ui-record-tools input')!;
+    field(search(), 'POL-٦٤٠٢');
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(page().querySelector('tbody')?.textContent).toContain('POL-6402');
+    await click('Providers');
+    expect(search().value).toBe('');
+    field(search(), 'Cedar');
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(page().querySelector('tbody')?.textContent).toContain('Cedar Assurance');
+    await click('Policies');
+    expect(search().value).toBe('POL-٦٤٠٢');
+  });
+  it('keeps the inventory summary over all matching pages and updates it across stock filters', async () => {
+    const base = store.data().inventory[0];
+    const inventory = Array.from({ length: 13 }, (_, index) => ({
+      ...base,
+      id: 'MAT-' + index,
+      batch: 'Batch-' + index,
+      category: index === 0 ? 'Other' : 'PPE',
+      supplier: index < 11 ? 'North' : 'South',
+      minimum: 1,
+      onHand: index === 0 ? 0 : index === 12 ? 1 : 2,
+      unitCost: 1000,
+      valueFils: index === 12 ? 1001 : undefined,
+      expiry: shiftDay(store.today(), index < 2 ? -1 : index === 12 ? 30 : 31),
+    }));
+    await store.mutate((data) => ({ ...data, inventory }));
+    await go('/inventory');
+    const summary = () =>
+      [...page().querySelectorAll('.summary dd:not(.rate) > bdi')].map((el) => el.textContent);
+    const rows = () => page().querySelectorAll<HTMLTableRowElement>('.materials tbody tr');
+    const tabs = () => page().querySelectorAll<HTMLButtonElement>('ui-list-filters button');
+    expect(summary()).toEqual(['23.001', '2', '1', '1']);
+    expect(rows()).toHaveLength(12);
+    page().querySelector<HTMLButtonElement>('[aria-label="Next"]')!.click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+    expect(summary()).toEqual(['23.001', '2', '1', '1']);
+    tabs()[3].click();
+    await settle();
+    expect(rows()).toHaveLength(2);
+    expect(summary()).toEqual(['3.001', '1', '1', '1']);
+    expect(page().querySelector<HTMLTimeElement>('time.expired')?.title).toBe('Expired');
+    expect(page().querySelector<HTMLTimeElement>('time.warn')?.title).toBe('Expiring soon');
+    field(page().querySelector<HTMLSelectElement>('[aria-label="Supplier"]')!, 'South');
+    await settle();
+    expect(summary()).toEqual(['1.001', '1', '1', '0']);
+    field(page().querySelector<HTMLSelectElement>('[aria-label="Category"]')!, 'Other');
+    await settle();
+    expect(summary()).toEqual(['0', '0', '0', '0']);
+    expect(page().querySelector('.summary .rate')).toBeNull();
+    expect(page().querySelector('.empty')?.getAttribute('colspan')).toBe('10');
+    await click('Clear filters');
+    expect(summary()).toEqual(['23.001', '2', '1', '1']);
+  });
+  it('aligns material fields and keeps Arabic stock links and batch searches usable', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    await go('/inventory?filter=low');
+    const tabs = () => page().querySelectorAll<HTMLButtonElement>('ui-list-filters button');
+    expect(tabs()[2].getAttribute('aria-pressed')).toBe('true');
+    expect(page().querySelector('.summary .rate')?.textContent).toBe(i18n.percent(100));
+    tabs()[0].click();
+    await settle();
+    field(page().querySelector<HTMLInputElement>('ui-list-filters input')!, 'B-٦١٤');
+    await settle();
+    expect(page().querySelectorAll('.materials tbody tr')).toHaveLength(1);
+    const row = page().querySelector<HTMLTableRowElement>('.materials tbody tr')!;
+    expect(row.cells.length).toBe(10);
+    expect(row.cells[2].textContent).toContain('B-614');
+    expect(row.cells[4].textContent).toContain('10');
+    expect(row.cells[5].textContent?.trim()).toBe('4');
+    expect(row.cells[8].querySelector('time')?.title).toBe('قريب من انتهاء الصلاحية');
+    expect(page().querySelector('.summary dd > bdi')?.textContent).toBe('80');
+    await click('Etching gel', row);
+    expect(page().querySelector('ui-dialog')).toBeTruthy();
+  });
+  it('translates received goods separately from the received amount in Arabic', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    await store.mutate(() => createSampleClinic(store.today()));
+    await go('/inventory/purchases');
+    field(page().querySelectorAll<HTMLSelectElement>('ui-record-tools select')[1], 'Received');
+    await settle();
+    const receipts = [...page().querySelectorAll('tbody tr td:last-child')];
+    expect(receipts.length).toBeGreaterThan(0);
+    for (const cell of receipts) expect(cell.textContent).toContain('تم الاستلام');
+    expect(i18n.t('Received')).toBe('المبلغ المقبوض');
   });
   it('prepares an editable Arabic WhatsApp reminder and opens only the reviewed message', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -144,7 +434,7 @@ describe('V2 patient, booking and laboratory screens', () => {
     await go('/patients?new=1');
     const editor = page().querySelector('patient-editor')!;
     expect(editor.querySelector('[formControlName="dentistId"]')).toBeNull();
-    field(editor.querySelector<HTMLInputElement>('[formControlName="name"]')!, 'Test V2');
+    setName(editor, 'Test', 'Patient', 'V2');
     field(editor.querySelector<HTMLInputElement>('[formControlName="phone"]')!, '0700000000');
     await click('Add allergy', editor);
     const details = editor.querySelector('patient-allergies ui-dialog')!;
@@ -155,7 +445,12 @@ describe('V2 patient, booking and laboratory screens', () => {
     await click('Save allergy', details);
     await click('Register patient', editor);
     const p = store.data().patients[0];
-    expect(p.name).toBe('Test V2');
+    expect(p).toMatchObject({
+      firstName: 'Test',
+      middleName: 'Patient',
+      lastName: 'V2',
+      name: 'Test Patient V2',
+    });
     expect(p.allergies[0]).toMatchObject({ type: 3, status: 1, severity: 3, allergen: 'Latex' });
     await vi.waitFor(() => {
       app.detectChanges();
@@ -174,7 +469,7 @@ describe('V2 patient, booking and laboratory screens', () => {
   it('registers several history types and records quick notes in the same history', async () => {
     await go('/patients?new=1');
     const editor = page().querySelector('patient-editor')!;
-    field(editor.querySelector<HTMLInputElement>('[formControlName="name"]')!, 'History test');
+    setName(editor, 'History', 'test', 'patient');
     field(editor.querySelector<HTMLInputElement>('[formControlName="phone"]')!, '0770000000');
     for (const [type, description] of [
       [1, 'Example disease'],
@@ -868,6 +1163,32 @@ describe('V2 patient, booking and laboratory screens', () => {
     expect(plan().procedures[1].completedSessionId).toBeUndefined();
     expect(page().querySelector('.plan-sessions')?.textContent).toContain('باقي التلبيسة');
   });
+  it('keeps the dashboard columns aligned across statuses, reminders and clinical permissions', async () => {
+    await store.mutate(() => createSampleClinic(store.today()));
+    store.now.set(new Date(store.today() + 'T09:30').getTime());
+    await go('/overview');
+    const rows = () => [...page().querySelectorAll<HTMLTableRowElement>('.schedule tbody tr')];
+    expect(rows()).toHaveLength(5);
+    for (const row of rows()) {
+      expect(row.cells.length).toBe(8);
+      expect(row.cells[1].querySelector('.person-link')).toBeTruthy();
+      expect(row.cells[2].querySelector('ui-allergy-alert')).toBeTruthy();
+      expect(row.cells[4].textContent).toContain('Room');
+      expect(row.cells[6].querySelector('ui-badge')).toBeTruthy();
+      expect(row.cells[7].querySelector('ui-visit-control .clock')).toBeTruthy();
+    }
+    expect(rows()[0].cells[7].querySelector('.remind')).toBeNull();
+    expect(rows()[1].cells[7].querySelector('.remind')).toBeTruthy();
+    const alert = page().querySelector<HTMLAnchorElement>('.schedule .counter')!;
+    expect(alert.href).toContain('section=allergies');
+    expect(alert.title).toBeTruthy();
+    store.switchProfile('dina');
+    await settle();
+    expect(page().querySelector('.schedule ui-allergy-alert')).toBeNull();
+    expect(page().querySelectorAll('.schedule th')).toHaveLength(7);
+    expect(rows()[0].cells.length).toBe(7);
+    expect(rows()[0].cells[6].querySelector('.clock')).toBeTruthy();
+  });
   it('shows whole minutes in the Arabic dashboard for short and half-minute visits', async () => {
     await TestBed.inject(LanguageService).setLanguage('ar');
     const stamp = (time: string) => new Date(store.today() + 'T' + time).toISOString();
@@ -886,6 +1207,8 @@ describe('V2 patient, booking and laboratory screens', () => {
     await go('/overview');
     const visits = page().querySelectorAll('ui-visit-time');
     expect(visits.length).toBeGreaterThanOrEqual(2);
+    expect(visits[0].closest('td')?.classList.contains('session')).toBe(true);
+    expect(visits[0].querySelector('.range')?.getAttribute('dir')).toBe('ltr');
     expect([...visits[0].querySelectorAll('.stamp bdi')].map((el) => el.textContent)).toEqual([
       '02:44 PM',
       '02:44 PM',

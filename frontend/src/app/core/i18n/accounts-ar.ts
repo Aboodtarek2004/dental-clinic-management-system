@@ -1,4 +1,11 @@
 export const accountArabic = {
+  Actions: 'الإجراءات',
+  Pay: 'سداد',
+  'Pay expense': 'سداد المصروف',
+  'With outstanding balance': 'عليها رصيد مستحق',
+  'Show outstanding': 'عرض المستحق',
+  'Balance after payment': 'المتبقي بعد السداد',
+  'Payment exceeds the outstanding balance.': 'مبلغ الدفعة أكبر من الرصيد المستحق.',
   'Undo payment': 'تراجع عن السداد',
   'Confirm reversal': 'تأكيد التراجع',
   'Payment reversed.': 'تم التراجع عن السداد.',

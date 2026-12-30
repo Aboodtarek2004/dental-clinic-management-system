@@ -40,7 +40,7 @@ import { SummaryCards, SummaryCard } from './summary-cards';
     SummaryCards,
   ],
   templateUrl: './overview.html',
-  styleUrl: './overview.css',
+  styleUrls: ['./overview.css', './schedule.css'],
 })
 export class Overview {
   readonly visitNames = visitNames;

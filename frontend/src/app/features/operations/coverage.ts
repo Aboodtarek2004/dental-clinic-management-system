@@ -1,5 +1,8 @@
+import { PagedTable } from '../../ui/paged-table';
+import { RecordTools } from '../../ui/record-tools';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { searchText } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { nextId } from '../../core/date';
@@ -11,16 +14,41 @@ import { PatientPicker } from '../../ui/patient-picker';
 import { Feedback } from '../../ui/feedback';
 @Component({
   selector: 'insurance-coverage',
-  imports: [ReactiveFormsModule, Dialog, Icon, PatientPicker],
+  imports: [RecordTools, PagedTable, ReactiveFormsModule, Dialog, Icon, PatientPicker],
   templateUrl: './coverage.html',
 })
 export class Coverage {
   readonly i18n = inject(LanguageService);
   private saving = false;
   readonly patientId = input('');
-  readonly policies = computed(() =>
-    this.store.data().policies.filter((p) => !this.patientId() || this.patientId() === p.patientId),
-  );
+  readonly policyQuery = signal('');
+  readonly providerQuery = signal('');
+  readonly policies = computed(() => {
+    const id = this.patientId();
+    const term = searchText(this.policyQuery());
+    return this.store
+      .data()
+      .policies.filter((p) =>
+        id
+          ? id === p.patientId
+          : !term ||
+            searchText(
+              [
+                p.member,
+                this.providerMap().get(p.providerId),
+                this.store.patientName(p.patientId),
+              ].join(' '),
+            ).includes(term),
+      );
+  });
+  readonly providers = computed(() => {
+    const term = searchText(this.providerQuery());
+    return this.store
+      .data()
+      .providers.filter(
+        (p) => !term || searchText([p.name, p.email, p.phone].join(' ')).includes(term),
+      );
+  });
   readonly view = input.required<'Policies' | 'Providers'>();
   readonly store = inject(ClinicStore);
   private readonly feedback = inject(Feedback);

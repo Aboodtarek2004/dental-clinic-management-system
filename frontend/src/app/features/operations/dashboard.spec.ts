@@ -270,7 +270,8 @@ describe('dashboard figures', () => {
       expect(page.querySelector('activity-map')?.textContent).toContain('PM');
       expect(page.textContent).not.toMatch(/[٠-٩]|NaN|Infinity/);
       screen.period.set('Year');
-      screen.move(1);
+      // On December 30 and 31 the demo already has visits scheduled in the next year.
+      screen.move(2);
       harness.detectChanges();
       expect(page.querySelector('.no-results')).toBeTruthy();
       expect(screen.prior()).toEqual([]);

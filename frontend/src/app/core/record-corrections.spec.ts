@@ -91,12 +91,12 @@ describe('correction of clinic records', () => {
     await corrections.restore('invoices', id);
     expect(invoice(id)).toEqual(original);
     const seed = store.data().patients[0];
-    const patientId = await store.savePatient({ ...seed, id: '', name: 'Duplicate' });
+    const patientId = await store.savePatient({ ...seed, id: '', middleName: 'Duplicate' });
     await corrections.remove('patients', store.patient(patientId)!);
     expect(store.patient(patientId)).toBeUndefined();
     await expect(store.savePatient({ ...seed, id: patientId })).rejects.toThrow();
     await corrections.restore('patients', patientId);
-    expect(store.patient(patientId)?.name).toBe('Duplicate');
+    expect(store.patient(patientId)?.name).toBe('Maya Duplicate Haddad');
     await expect(corrections.remove('patients', store.patient('P-1042')!)).rejects.toThrow(
       'linked',
     );

@@ -185,6 +185,7 @@ describe('AM/PM clock', () => {
     const fixture = TestBed.createComponent(StaffPage);
     const member = store.data().staff.find((s) => s.id === 'dina')!;
     fixture.componentInstance.open(member);
+    fixture.componentInstance.form.controls.middleName.setValue('Sami');
     await fixture.whenStable();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.querySelector('input[type=time]')).toBeNull();

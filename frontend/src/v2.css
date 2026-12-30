@@ -3,6 +3,7 @@
 @import './glass.css';
 @import './glass-charts.css';
 @import './icon-colors.css';
+@import './app/ui/registers.css';
 .visit-actions {
   display: flex;
   align-items: center;
@@ -78,6 +79,16 @@ body .badge[data-tone='mint'] {
 }
 body .badge[data-tone='mint'] i {
   background: #139377;
+}
+/* Shared tabs and badges use the inventory palette only on this screen. */
+app-inventory [data-mark='box'] {
+  --icon-tone: var(--blue);
+}
+app-inventory [data-mark='clock'] {
+  --icon-tone: var(--expiry-ink);
+}
+app-inventory .materials .badge[data-tone='amber'] i {
+  background: currentColor;
 }
 body .data-table tbody tr:hover {
   background: var(--canvas);

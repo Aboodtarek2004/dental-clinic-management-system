@@ -281,9 +281,4 @@ plot-card:nth-child(2) {
   plot-card {
     margin-bottom: 15px;
   }
-  .data-table {
-    font-size: 8pt;
-    overflow-wrap: anywhere;
-    table-layout: fixed;
-  }
 }

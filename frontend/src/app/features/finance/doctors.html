@@ -1,55 +1,102 @@
 <header class="page-heading">
-  <div>
-    <p class="eyebrow">{{ i18n.label('Finance') }}</p>
-    <h1>{{ i18n.label(paymentsOnly ? 'Doctor payments' : 'Doctor compensation') }}</h1>
+  <h1>{{ i18n.label(paymentsOnly ? 'Doctor payments' : 'Doctor compensation') }}</h1>
+  <div class="inline tools">
+    <div class="pickers">
+      <label>
+        <ui-icon name="staff" art="duotone" />
+        <select [attr.aria-label]="i18n.t('Dentist')" [(ngModel)]="selected">
+          <option value="">{{ i18n.label('All dentists') }}</option>
+          @for (d of doctors(); track d.id) {
+            <option [value]="d.id">{{ d.name }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <ui-icon name="calendar" art="duotone" />
+        <select [attr.aria-label]="i18n.t('Date range')" [(ngModel)]="period">
+          @for (name of periods; track name) {
+            <option [value]="name">{{ i18n.t(name) }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <button class="btn primary large" (click)="paying.set(true)" [disabled]="!canPay()">
+      <ui-icon name="plus" />{{ i18n.label('Record doctor payment') }}
+    </button>
   </div>
-  <button class="btn primary large" (click)="paying.set(true)" [disabled]="!canPay()">
-    {{ i18n.label('Record doctor payment') }}
-  </button>
 </header>
 <account-nav />
-<div class="filters">
-  <label class="field"
-    >{{ i18n.label('Dentist')
-    }}<select [ngModel]="selected()" (ngModelChange)="selected.set($event)">
-      <option value="">{{ i18n.label('All dentists') }}</option>
-      @for (d of doctors(); track d.id) {
-        <option [value]="d.id">{{ d.name }}</option>
-      }
-    </select></label
-  ><label class="field"
-    >{{ i18n.label('From date')
-    }}<input type="date" [ngModel]="start()" (ngModelChange)="start.set($event)" /></label
-  ><label class="field"
-    >{{ i18n.label('Through date')
-    }}<input type="date" [ngModel]="end()" (ngModelChange)="end.set($event)"
-  /></label>
-  @if (start() || end() || selected()) {
-    <button class="btn" (click)="start.set(''); end.set(''); selected.set('')">
-      {{ i18n.label('Clear filters') }}
+@if (period() !== 'All dates' || selected()) {
+  <div class="inline range">
+    @if (period() !== 'All dates') {
+      <label
+        >{{ i18n.label('From date') }}
+        <input type="date" [value]="start()" (change)="changeDate('from', $event.target.value)" />
+      </label>
+      <label
+        >{{ i18n.label('Through date') }}
+        <input type="date" [value]="end()" (change)="changeDate('to', $event.target.value)" />
+      </label>
+    }
+    <button type="button" class="row-link" (click)="clearFilters()">
+      <ui-icon name="close" />{{ i18n.t('Clear filters') }}
     </button>
-  }
-</div>
+  </div>
+}
 @if (invalidRange()) {
   <p class="message error" role="alert">{{ i18n.label('End date must follow the start date.') }}</p>
 } @else {
-  <section class="account-metrics">
-    @for (m of metrics(); track m.name) {
-      <div class="metric">
-        <span class="metric-label">{{ i18n.label(m.name) }}</span>
-        <div class="metric-value">
-          {{ i18n.money(m.value) }} <small>{{ i18n.t('JOD') }}</small>
-        </div>
-      </div>
-    }
-  </section>
+  @let totals = metrics();
+  <dl class="panel summary" [attr.aria-label]="i18n.t('Doctor account summary')" aria-live="polite">
+    <div>
+      <dt>
+        <ui-icon name="coins" art="duotone" />{{
+          i18n.t(hasRange() ? 'Earnings in period' : 'Total earnings')
+        }}
+      </dt>
+      <dd>
+        <bdi dir="ltr">{{ i18n.money(totals.earned) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+      </dd>
+    </div>
+    <div>
+      <dt>
+        <ui-icon name="check-ring" art="duotone" />{{
+          i18n.t(hasRange() ? 'Payments in period' : 'Total paid')
+        }}
+      </dt>
+      <dd>
+        <bdi dir="ltr">{{ i18n.money(totals.paid) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+      </dd>
+      @if (!hasRange() && totals.earned > 0 && totals.paid >= 0 && totals.paid <= totals.earned) {
+        @let rate = totals.paid / totals.earned;
+        <dd class="rate" [style.--fraction]="rate" [title]="i18n.t('Share of earnings paid')">
+          <bdi dir="ltr">{{ i18n.percent(rate * 100) }}</bdi>
+        </dd>
+      }
+    </div>
+    <div>
+      <dt>
+        <ui-icon name="clock" art="duotone" />{{
+          hasRange()
+            ? i18n.t('Balance through {date}', { date: i18n.date(end() || store.today()) })
+            : i18n.t('Remaining balance')
+        }}
+      </dt>
+      <dd [class.settled]="totals.balance === 0">
+        <bdi dir="ltr">{{ i18n.money(totals.balance) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+      </dd>
+    </div>
+  </dl>
   @if (!paymentsOnly) {
-    <section class="panel">
+    <section class="panel registry">
       <div class="panel-head">
-        <h2>{{ i18n.label('Treatment earnings') }}</h2>
+        <h2>
+          {{ i18n.label('Treatment earnings') }}
+          <bdi class="record-count">{{ i18n.number(earnings().length) }}</bdi>
+        </h2>
       </div>
-      <div class="table-scroll">
-        <table class="data-table">
+      <ui-paged-table #ledger [rows]="earnings()" [label]="i18n.label('Treatment earnings')">
+        <table class="data-table cards" [attr.aria-label]="i18n.label('Treatment earnings')">
           <thead>
             <tr>
               @for (
@@ -64,27 +111,68 @@
                 ];
                 track c
               ) {
-                <th>{{ i18n.label(c) }}</th>
+                <th scope="col" [class.amount]="$index >= 4">{{ i18n.label(c) }}</th>
               }
             </tr>
           </thead>
           <tbody>
-            @for (e of earnings(); track e.id) {
+            @for (e of ledger.visible(); track e.id) {
               <tr>
                 <td>
-                  {{ i18n.label(e.label) }}<small>{{ e.procedureId }}</small>
-                  @if (e.invoiceId) {
-                    <small>{{ i18n.t('Invoice') }} {{ e.invoiceId }}</small>
-                  }
+                  <strong
+                    ><bdi>{{ i18n.label(e.label) }}</bdi></strong
+                  >
+                  <small>
+                    @if (e.invoiceId) {
+                      <a
+                        class="row-link"
+                        [routerLink]="['/billing', e.invoiceId]"
+                        [title]="e.procedureId"
+                        ><bdi dir="ltr">{{ e.invoiceId }}</bdi></a
+                      >
+                    }
+                    @if (!e.invoiceId || e.procedureId !== e.invoiceId + '-DIRECT') {
+                      @if (e.invoiceId) {
+                        ·
+                      }
+                      <bdi>{{ e.procedureId }}</bdi>
+                    }
+                  </small>
                 </td>
-                <td>{{ store.staffName(e.doctorId) }}</td>
-                <td>{{ i18n.date(e.date) }}</td>
-                <td>
-                  {{ i18n.label(e.kind) }}<small>{{ i18n.label(e.reason) }}</small>
+                <td [attr.data-label]="i18n.label('Dentist')">
+                  @let doctor = store.staffName(e.doctorId);
+                  <span class="person"
+                    ><ui-initials [name]="doctor" [key]="e.doctorId" /><bdi>{{ doctor }}</bdi></span
+                  >
                 </td>
-                <td>{{ money(e.value) }}</td>
-                <td>{{ i18n.percent(e.rate) }}</td>
-                <td>{{ money(e.amount) }}</td>
+                <td [attr.data-label]="i18n.t('Date')">
+                  <time [attr.datetime]="e.date">{{ i18n.date(e.date) }}</time>
+                </td>
+                <td [attr.data-label]="i18n.label('Entry type')">
+                  <span
+                    ><span
+                      class="badge"
+                      [attr.data-tone]="e.kind === 'Completion' ? 'mint' : 'violet'"
+                      ><i aria-hidden="true"></i>{{ i18n.label(e.kind) }}</span
+                    >
+                    @if (e.reason) {
+                      <small>{{ i18n.label(e.reason) }}</small>
+                    }
+                  </span>
+                </td>
+                <td class="amount" [attr.data-label]="i18n.label('Finalized value (JOD)')">
+                  <bdi dir="ltr">{{ i18n.money(e.value) }}</bdi>
+                </td>
+                <td class="amount" [attr.data-label]="i18n.label('Commission percentage')">
+                  <bdi class="ratio" dir="ltr">{{ i18n.percent(e.rate) }}</bdi>
+                </td>
+                <td
+                  class="amount key-figure"
+                  [class.negative]="e.amount < 0"
+                  [attr.data-label]="i18n.label('Earning (JOD)')"
+                >
+                  <bdi dir="ltr">{{ i18n.money(e.amount) }}</bdi>
+                </td>
               </tr>
             } @empty {
               <tr>
@@ -93,12 +181,15 @@
             }
           </tbody>
         </table>
-      </div>
+      </ui-paged-table>
     </section>
   }
-  <section class="panel account-block">
+  <section class="panel registry account-block">
     <div class="panel-head">
-      <h2>{{ i18n.label('Payment history') }}</h2>
+      <h2>
+        {{ i18n.label('Payment history') }}
+        <bdi class="record-count">{{ i18n.number(payments().length) }}</bdi>
+      </h2>
     </div>
     <payment-history [rows]="payments()" />
   </section>

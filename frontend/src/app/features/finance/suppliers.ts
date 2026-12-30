@@ -1,5 +1,8 @@
+import { PagedTable } from '../../ui/paged-table';
+import { RecordTools } from '../../ui/record-tools';
+import { searchText } from '../../core/i18n/search';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Supplier, purchaseAccount, supplierAccount } from '../../core/accounts';
 import { newId } from '../../core/date';
@@ -70,7 +73,8 @@ export class SupplierEditor extends PostingDialog implements OnInit {
 @Component({
   selector: 'app-suppliers',
   imports: [
-    FormsModule,
+    RecordTools,
+    PagedTable,
     Dialog,
     RouterLink,
     AccountNav,
@@ -94,9 +98,9 @@ export class Suppliers extends AccountView {
       .data()
       .suppliers.map((s) => ({ ...s, ...supplierAccount(this.store.data(), s.id) }))
       .filter((s) =>
-        (s.name + ' ' + s.contact + ' ' + s.phone)
-          .toLowerCase()
-          .includes(this.query().trim().toLowerCase()),
+        searchText([s.name, s.contact, s.phone, s.email].join(' ')).includes(
+          searchText(this.query()),
+        ),
       ),
   );
   readonly invoices = computed(() =>
@@ -116,10 +120,7 @@ export class Suppliers extends AccountView {
           ' · ' +
           (this.store.data().purchases.find((i) => i.id === p.purchaseId)?.number ?? p.purchaseId),
       }))
-      .filter(
-        (p) =>
-          !this.paymentsOnly || p.account.toLowerCase().includes(this.query().trim().toLowerCase()),
-      )
+      .filter((p) => !this.paymentsOnly || searchText(p.account).includes(searchText(this.query())))
       .sort((a, b) => b.date.localeCompare(a.date)),
   );
   readonly canPay = computed(() =>

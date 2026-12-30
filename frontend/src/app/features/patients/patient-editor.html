@@ -2,10 +2,7 @@
   [heading]="i18n.t(patient() ? 'Edit patient' : 'Register patient')"
   (dismissed)="dismissed.emit()"
   ><form [formGroup]="form" (ngSubmit)="save()">
-    <label
-      >{{ i18n.t('Full name')
-      }}<input dir="auto" formControlName="name" required maxlength="100" autocomplete="off"
-    /></label>
+    <ui-person-name-fields />
     <div class="form-grid">
       <label
         >{{ i18n.t('Phone')

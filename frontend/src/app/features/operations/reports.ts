@@ -2,7 +2,8 @@ import { QueryStatus } from '../../ui/query-status';
 import { reportQuery } from './reports.api';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ReportTable } from './report-table';
+import { ActivatedRoute, Router } from '@angular/router';
 import {
   accountReport,
   accountReportOptions,
@@ -31,7 +32,7 @@ import { downloadReportWorkbook, type ReportMetric, type ReportScope } from './r
 
 @Component({
   selector: 'app-reports',
-  imports: [QueryStatus, FormsModule, Icon, RouterLink, AccountNav, PlotCard, ActivityMap],
+  imports: [QueryStatus, FormsModule, Icon, ReportTable, AccountNav, PlotCard, ActivityMap],
   styleUrl: './reports.css',
   templateUrl: './reports.html',
 })

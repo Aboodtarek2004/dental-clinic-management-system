@@ -14,6 +14,10 @@ export class Badge {
     if (
       [
         'With dentist',
+        'In stock',
+        'Received in full',
+        'Active',
+        'Paid',
         'Completed',
         'Ready for delivery',
         'Fitted / completed',

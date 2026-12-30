@@ -1,35 +1,39 @@
 <header class="page-heading">
   <h1>{{ i18n.t('Expenses') }}</h1>
   <div class="inline tools">
-    <div class="date-controls">
-      <ui-icon name="calendar" />
-      <select
-        [(ngModel)]="basis"
-        [attr.aria-label]="i18n.t('Filter by date')"
-        [title]="i18n.t('Filter by date')"
-      >
-        @for (name of dates; track name) {
-          <option [value]="name">{{ i18n.t(name) }}</option>
-        }
-      </select>
-      <select
-        [(ngModel)]="period"
-        [attr.aria-label]="i18n.t('Date range')"
-        [title]="i18n.t('Date range')"
-      >
-        @for (name of periods; track name) {
-          <option [value]="name">{{ i18n.t(name) }}</option>
-        }
-      </select>
+    <div class="date-controls pickers">
+      <label>
+        <ui-icon name="calendar" />
+        <select
+          [(ngModel)]="basis"
+          [attr.aria-label]="i18n.t('Filter by date')"
+          [title]="i18n.t('Filter by date')"
+        >
+          @for (name of dates; track name) {
+            <option [value]="name">{{ i18n.t(name) }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        <select
+          [(ngModel)]="period"
+          [attr.aria-label]="i18n.t('Date range')"
+          [title]="i18n.t('Date range')"
+        >
+          @for (name of periods; track name) {
+            <option [value]="name">{{ i18n.t(name) }}</option>
+          }
+        </select>
+      </label>
     </div>
-    <button class="btn primary large" (click)="dialog.set('new')">
+    <button class="btn primary large" (click)="adding.set(true)">
       <ui-icon name="plus" />{{ i18n.t('Add expense') }}
     </button>
   </div>
 </header>
 <account-nav />
 @if (period() !== 'All dates') {
-  <div class="custom-range inline">
+  <div class="range inline">
     <label
       >{{ i18n.t('From') }}
       <input
@@ -68,11 +72,27 @@
           }
         </strong>
       </div>
-      <span class="emblem"><ui-icon [name]="metric.icon" /></span>
+      @if (metric.tone === 'balance') {
+        @let active = status() === 'Outstanding';
+        <button
+          type="button"
+          class="balance-filter no-print"
+          aria-controls="expense-list"
+          [attr.aria-pressed]="active"
+          [attr.aria-label]="i18n.t(active ? 'All payment statuses' : 'Show outstanding')"
+          [title]="i18n.t(active ? 'All payment statuses' : 'Show outstanding')"
+          (click)="status.set(active ? '' : 'Outstanding')"
+        >
+          <ui-icon [name]="active ? 'close' : 'filter'" />
+          <span>{{ i18n.t(active ? 'All statuses' : 'Show outstanding') }}</span>
+        </button>
+      } @else {
+        <span class="emblem"><ui-icon [name]="metric.icon" /></span>
+      }
     </div>
   }
 </section>
-<section class="panel expense-list" aria-labelledby="expense-register">
+<section id="expense-list" class="panel expense-list" aria-labelledby="expense-register">
   <div class="register-head">
     <h2 id="expense-register">
       {{ i18n.t('Expense register') }}<bdi>{{ i18n.number(rows().length) }}</bdi>
@@ -95,6 +115,7 @@
       </select>
       <select [attr.aria-label]="i18n.t('Payment status')" [(ngModel)]="status">
         <option value="">{{ i18n.t('All payment statuses') }}</option>
+        <option value="Outstanding">{{ i18n.t('With outstanding balance') }}</option>
         @for (c of ['Unpaid', 'Partially paid', 'Paid']; track c) {
           <option [value]="c">{{ i18n.label(c) }}</option>
         }
@@ -117,6 +138,7 @@
       [rows]="rows()"
       [byPayment]="byPayment()"
       (details)="selected.set($event)"
+      (pay)="paying.set($event)"
       (edit)="edit($event)"
       (undo)="undo($event)"
     />
@@ -128,7 +150,7 @@
   }
 </section>
 @if (item(); as e) {
-  @if (!dialog() && !editing() && !review()) {
+  @if (!paying() && !editing() && !review()) {
     <ui-dialog [heading]="i18n.label(e.description)" [wide]="true" (dismissed)="selected.set('')"
       ><div class="stack">
         <div class="inline">
@@ -155,7 +177,7 @@
             <dd>{{ money(e.paid) }}</dd>
           </div>
           <div>
-            <dt>{{ i18n.label('Remaining balance') }}</dt>
+            <dt>{{ i18n.t('Outstanding balance') }}</dt>
             <dd>{{ money(e.balance) }}</dd>
           </div>
         </dl>
@@ -171,8 +193,8 @@
             <ui-icon name="edit" />{{ i18n.t('Edit expense') }}
           </button>
           @if (e.balance > 0) {
-            <button class="btn primary" (click)="dialog.set('pay')">
-              {{ i18n.label('Record expense payment') }}
+            <button class="btn primary" (click)="paying.set(e.id)">
+              <ui-icon name="card" />{{ i18n.label('Record expense payment') }}
             </button>
           }
         </div>
@@ -183,12 +205,12 @@
 @if (review(); as snapshot) {
   <undo-payment [review]="snapshot" (dismissed)="review.set(null)" />
 }
-@if (dialog() === 'new') {
-  <expense-editor (dismissed)="dialog.set('')" />
+@if (adding()) {
+  <expense-editor (dismissed)="adding.set(false)" />
 }
 @if (editing(); as original) {
   <expense-editor [original]="original" (dismissed)="editing.set(undefined)" />
 }
-@if (dialog() === 'pay') {
-  <account-payment kind="expense" [owner]="selected()" (dismissed)="dialog.set('')" />
+@if (paying(); as id) {
+  <account-payment kind="expense" [owner]="id" (dismissed)="paying.set('')" />
 }

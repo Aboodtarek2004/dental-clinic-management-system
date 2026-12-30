@@ -2,10 +2,11 @@ import { conditions, medicalHistoryTypes, toothSurfaces } from '../../core/contr
 import { validAllergyCodes } from '../../core/allergies';
 import { firstValueFrom } from 'rxjs';
 import type { Patient, ClinicalNote, Finding, MedicalHistoryEntry } from '../../core/models';
+import { personPayload, readPerson } from '../../core/person-name';
 import type { PatientFile } from '../../core/attachments';
 import { inject, Injectable } from '@angular/core';
 import { ApiClient, itemPath } from '../../core/api/api-client';
-function validPatientCodes(p: Patient) {
+function validPatientCodes(p: Pick<Patient, 'allergies'>) {
   return Array.isArray(p?.allergies) && p.allergies.every(validAllergyCodes);
 }
 const patients = '/patients';
@@ -40,11 +41,15 @@ function validHistory(row: MedicalHistoryEntry) {
 @Injectable({ providedIn: 'root' })
 export class PatientsApi {
   private readonly client = inject(ApiClient);
+  private async list(path: string, etag: string) {
+    const rows = await this.client.list<Omit<Patient, 'name'>>(path, etag, validPatientCodes);
+    return rows.map(readPerson);
+  }
   listPatients(etag: string) {
-    return this.client.list<Patient>(patients, etag, validPatientCodes);
+    return this.list(patients, etag);
   }
   listDeleted(etag: string) {
-    return this.client.list<Patient>(patients + '?deleted=true', etag, validPatientCodes);
+    return this.list(patients + '?deleted=true', etag);
   }
   remove(id: string) {
     return this.client.write('DELETE', itemPath(patients, id));
@@ -78,14 +83,15 @@ export class PatientsApi {
       : this.client.write('POST', path, historyBody(row));
   }
   create(patient: Patient, history: MedicalHistoryEntry[] = []) {
+    const fields = personPayload(patient);
     return this.client.write(
       'POST',
       patients,
-      history.length ? { ...patient, medicalHistory: history.map(historyBody) } : patient,
+      history.length ? { ...fields, medicalHistory: history.map(historyBody) } : fields,
     );
   }
   update(patient: Patient) {
-    return this.client.write('PUT', itemPath(patients, patient.id), patient);
+    return this.client.write('PUT', itemPath(patients, patient.id), personPayload(patient));
   }
   addFinding(row: Finding) {
     return this.client.write('POST', itemPath(patients, row.patientId) + '/findings', row);

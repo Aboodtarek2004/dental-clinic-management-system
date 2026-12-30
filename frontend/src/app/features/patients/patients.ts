@@ -1,16 +1,15 @@
+import { RecordTools, Initials } from '../../ui/record-tools';
 import { Component, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { patientMatcher } from '../../core/i18n/search';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore } from '../../core/clinic-store';
-import { initials } from '../../core/date';
 import { Icon } from '../../ui/icon';
 import { PatientEditor } from './patient-editor';
 import { DeletedRecords } from '../../ui/deleted-records';
 @Component({
   selector: 'app-patients',
-  imports: [FormsModule, RouterLink, Icon, PatientEditor, DeletedRecords],
+  imports: [RecordTools, Initials, RouterLink, Icon, PatientEditor, DeletedRecords],
   templateUrl: './patients.html',
 })
 export class Patients {
@@ -29,7 +28,6 @@ export class Patients {
   });
   readonly current = signal(1);
   readonly adding = signal(this.store.intake() && this.route.snapshot.queryParamMap.has('new'));
-  readonly initials = initials;
   readonly size = 12;
   readonly filtered = computed(() => {
     const matches = patientMatcher(this.query());
@@ -43,6 +41,11 @@ export class Patients {
   search(value: string): void {
     this.query.set(value);
     this.current.set(1);
+  }
+  changePage(value: number, panel: HTMLElement): void {
+    this.current.set(value);
+    panel.focus({ preventScroll: true });
+    panel.scrollIntoView?.({ block: 'start' });
   }
   saved(id: string): void {
     this.adding.set(false);

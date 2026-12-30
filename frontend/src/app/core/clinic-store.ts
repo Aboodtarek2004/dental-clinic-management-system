@@ -38,6 +38,7 @@ import { LanguageService } from './i18n/language';
 import { visibleLabOrders } from './laboratory';
 import { isFdiTooth } from './dentition';
 import { procedureRef } from './accounts';
+import { savePerson } from './person-name';
 
 @Injectable({ providedIn: 'root' })
 export class ClinicStore {
@@ -242,7 +243,7 @@ export class ClinicStore {
       throw apiError(error);
     }
   }
-  async savePatient(patient: Patient, history: HistoryDraft[] = []): Promise<string> {
+  async savePatient(patient: Omit<Patient, 'name'>, history: HistoryDraft[] = []): Promise<string> {
     let id = patient.id;
     await this.mutate(
       (s) => {
@@ -253,7 +254,7 @@ export class ClinicStore {
         if (history.length && (prior || !this.clinical()))
           throw new Error('This action is unavailable in your workspace.');
         const saved = {
-          ...patient,
+          ...savePerson(patient, prior?.name),
           id,
           allergies: prior?.allergies ?? (this.clinical() ? patient.allergies : []),
         };

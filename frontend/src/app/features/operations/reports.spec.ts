@@ -4,6 +4,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { ClinicStore } from '../../core/clinic-store';
+import { createSampleClinic } from '../../core/sample-clinic';
 import { LanguageService } from '../../core/i18n/language';
 import { Reports } from './reports';
 
@@ -84,6 +85,41 @@ describe('report summaries and Excel exports', () => {
       [...page.querySelectorAll('.panel h2')].map((heading) => heading.textContent.trim()),
     );
     expect(filename).toBe('clinic-report-' + store.today() + '-to-' + store.today() + '.xlsx');
+  });
+
+  it('sorts displayed net amounts without changing period totals or the workbook order', async () => {
+    const day = '2026-12-29';
+    await store.mutate(() => createSampleClinic(day));
+    const report = await harness.navigateByUrl('/reports', Reports);
+    report.date.set(day);
+    report.tables.set(true);
+    harness.detectChanges();
+    const table = harness.routeNativeElement!.querySelector('report-table table')!;
+    const viewport = table.closest<HTMLElement>('.table-scroll')!;
+    const header = table.querySelector('thead th:last-child')!;
+    const amounts = () =>
+      [...table.querySelectorAll('tbody td:last-child')].map((td) => td.textContent.trim());
+    const original = report.sections()[0].rows.map((row) => [...row]);
+    const net = original.map((row) => Number(row.at(-1)));
+    expect(net.length).toBeGreaterThan(1);
+    const ascending = [...net].sort((a, b) => a - b);
+    function sortAndCheck(direction: string | null, values: number[]) {
+      viewport.scrollTop = 200;
+      header.querySelector('button')!.click();
+      harness.detectChanges();
+      expect(viewport.scrollTop).toBe(0);
+      expect(header.getAttribute('aria-sort')).toBe(direction);
+      expect(amounts()).toEqual(values.map((n) => report.i18n.number(n)));
+      expect(table.querySelector('tfoot td:last-child')?.textContent.trim()).toBe(
+        report.i18n.money(report.flow().net),
+      );
+    }
+    sortAndCheck('descending', [...ascending].reverse());
+    expect(report.sections()[0].rows).toEqual(original);
+    await report.export();
+    expect(writeWorkbook.mock.lastCall![0][1].data.slice(1)).toEqual(original);
+    sortAndCheck('ascending', ascending);
+    sortAndCheck(null, net);
   });
 
   it('exports just the selected account on either route and ignores an unrelated laboratory filter', async () => {

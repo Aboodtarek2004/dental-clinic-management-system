@@ -46,69 +46,89 @@
           >{{ i18n.t('View calendar') }}<ui-icon name="chevron-right"
         /></a>
       </header>
+      @let showAllergies = store.clinical();
       <div class="table-wrap">
-        <table class="dash-table">
+        <table class="dash-table" aria-labelledby="visits-heading">
           <thead>
             <tr>
               <th scope="col">{{ i18n.t('Time') }}</th>
-              <th scope="col">{{ i18n.t('Patient') }}</th>
+              <th scope="col" class="patient">{{ i18n.t('Patient') }}</th>
+              @if (showAllergies) {
+                <th scope="col">{{ i18n.t('Allergies') }}</th>
+              }
               <th scope="col" class="visit-detail">{{ i18n.t('Visit type') }}</th>
+              <th scope="col" class="visit-detail">{{ i18n.t('Room') }}</th>
               <th scope="col" class="visit-detail">{{ i18n.t('Dentist') }}</th>
               <th scope="col">{{ i18n.t('Status') }}</th>
+              <th scope="col">{{ i18n.t('Session') }}</th>
             </tr>
           </thead>
           <tbody>
             @for (v of visibleVisits(); track v.id) {
+              @let patient = store.patientName(v.patientId);
+              @let type = i18n.label(visitNames[v.type]);
+              @let room = store.roomName(v.roomId);
+              @let dentist = store.staffName(v.dentistId);
               <tr>
-                <td>
+                <td class="scheduled">
                   <a
                     class="visit-time"
                     routerLink="/appointments"
                     [queryParams]="{ visit: v.id, date: v.date }"
                     [attr.aria-label]="
                       i18n.t('Open appointment for {patient} at {time}', {
-                        patient: store.patientName(v.patientId),
+                        patient,
                         time: i18n.time(v.start),
                       })
                     "
-                    ><bdi dir="ltr">{{ i18n.time(v.start) }}</bdi></a
                   >
+                    <bdi dir="ltr">{{ i18n.time(v.start) }}</bdi>
+                  </a>
                 </td>
-                <td>
-                  <a class="person-link" [routerLink]="['/patients', v.patientId]"
-                    ><span class="mini-avatar" aria-hidden="true">{{
-                      initials(store.patientName(v.patientId))
-                    }}</span
-                    ><bdi>{{ store.patientName(v.patientId) }}</bdi></a
-                  >
-                  <ui-allergy-alert [compact]="true" [patientId]="v.patientId" />
+                <td class="patient">
+                  <a class="person-link" [routerLink]="['/patients', v.patientId]">
+                    <span class="mini-avatar" aria-hidden="true">{{ initials(patient) }}</span>
+                    <bdi>{{ patient }}</bdi>
+                  </a>
                   <small class="visit-context"
-                    >{{ i18n.label(visitNames[v.type]) }} ·
-                    <bdi>{{ store.staffName(v.dentistId) }}</bdi> ·
-                    {{ store.roomName(v.roomId) }}</small
+                    >{{ type }} · <bdi>{{ room }}</bdi> · <bdi>{{ dentist }}</bdi></small
                   >
                 </td>
-                <td class="visit-detail">
-                  {{ i18n.label(visitNames[v.type]) }}<small>{{ store.roomName(v.roomId) }}</small>
+                @if (showAllergies) {
+                  <td class="allergies">
+                    <ui-allergy-alert compact="count" [patientId]="v.patientId" />
+                  </td>
+                }
+                <td class="visit-detail">{{ type }}</td>
+                <td class="visit-detail room">
+                  <bdi>{{ room }}</bdi>
                 </td>
                 <td class="visit-detail">
-                  <bdi>{{ store.staffName(v.dentistId) }}</bdi>
+                  <bdi>{{ dentist }}</bdi>
                 </td>
-                <td>
-                  <div class="visit-actions">
-                    @if (v.actualStart) {
-                      <ui-visit-time [visit]="v" />
-                    } @else {
-                      <ui-badge [value]="appointmentLabel(v)" />
-                    }
-                    <ui-visit-control [visit]="v" />
-                    <ui-reminder-button [visit]="v" />
-                  </div>
+                <td class="visit-state">
+                  @if (v.actualStart && !v.actualEnd) {
+                    <ui-visit-time [visit]="v" />
+                  } @else {
+                    <ui-badge [value]="appointmentLabel(v)" />
+                  }
+                </td>
+                <td class="session">
+                  @if (v.actualStart && v.actualEnd) {
+                    <ui-visit-time [visit]="v" [compact]="true" />
+                  } @else {
+                    <div class="visit-actions">
+                      <ui-visit-control [visit]="v" />
+                      <ui-reminder-button [visit]="v" />
+                    </div>
+                  }
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="5" class="empty-row">{{ i18n.t('No appointments on this day.') }}</td>
+                <td [attr.colspan]="showAllergies ? 8 : 7" class="empty-row">
+                  {{ i18n.t('No appointments on this day.') }}
+                </td>
               </tr>
             }
           </tbody>

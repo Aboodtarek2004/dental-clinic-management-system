@@ -19,7 +19,8 @@ table {
 .data-table :first-child:is(th, td) {
   padding-inline-start: 20px;
 }
-.data-table .edit {
+.data-table .controls {
+  width: 1%;
   padding-inline-end: 20px;
   text-align: center;
 }
@@ -101,7 +102,7 @@ td[data-sum='paid'] {
   color: var(--positive);
 }
 td[data-sum='balance'] {
-  color: var(--warning);
+  color: var(--purple);
 }
 td.zero {
   color: var(--muted);
@@ -132,17 +133,41 @@ td.zero {
   font-size: 0.81rem;
   font-weight: 600;
 }
-.edit .btn {
-  font-size: 0.84rem;
-  min-height: 34px;
-  padding: 6px 9px;
+.buttons {
+  display: flex;
+  justify-content: flex-end;
   gap: 6px;
-  color: var(--blue);
-  border-color: var(--line);
 }
-.edit .btn:hover {
-  border-color: var(--blue);
+.buttons .btn {
+  font-size: 0.84rem;
+  min-height: 36px;
+  padding: 6px 8px;
+  gap: 6px;
+  color: var(--muted);
+}
+.buttons .pay {
+  color: var(--blue);
   background: var(--blue-wash);
+  border-color: var(--blue-soft);
+  padding-inline: 12px;
+}
+.pay ui-icon {
+  --icon-tone: currentColor;
+}
+.buttons .pay:hover {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+}
+@container (1040px < width < 1280px) {
+  .edit span {
+    display: none;
+  }
+  .data-table :is(th, td) {
+    padding-inline: 7px;
+  }
+  .settled small {
+    white-space: normal;
+  }
 }
 @container (max-width: 1040px) {
   table,
@@ -200,11 +225,13 @@ td.zero {
     grid-column: 2;
     text-align: end;
   }
-  td.edit {
+  .data-table td.controls {
     grid-column: 1/-1;
+    width: auto;
   }
-  .edit button {
-    width: 100%;
+  .buttons .btn {
+    flex: 1;
+    min-height: 40px;
     margin-top: 5px;
   }
   tr .identity {

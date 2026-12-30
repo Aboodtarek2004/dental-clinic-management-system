@@ -7,7 +7,31 @@ import { timestampDate } from '../core/date';
 @Component({
   selector: 'ui-visit-time',
   template: `@if (visit(); as v) {
-    @if (showSchedule() || v.actualStart) {
+    @if (
+      compact() &&
+      !showSchedule() &&
+      v.actualStart &&
+      v.actualEnd &&
+      day(v.actualStart) === day(v.actualEnd)
+    ) {
+      @let start = i18n.time(timeOf(v.actualStart));
+      @let end = i18n.time(timeOf(v.actualEnd));
+      <span class="stamp range" dir="ltr">
+        <time
+          [attr.datetime]="v.actualStart"
+          [title]="i18n.t('Entry')"
+          [attr.aria-label]="i18n.t('Entry') + ' ' + start"
+          ><bdi>{{ start }}</bdi></time
+        >
+        <span aria-hidden="true">–</span>
+        <time
+          [attr.datetime]="v.actualEnd"
+          [title]="i18n.t('Exit')"
+          [attr.aria-label]="i18n.t('Exit') + ' ' + end"
+          ><bdi>{{ end }}</bdi></time
+        >
+      </span>
+    } @else if (showSchedule() || v.actualStart) {
       <span class="stamp" [class.schedule]="showSchedule()">
         @if (showSchedule()) {
           <span
@@ -76,6 +100,20 @@ import { timestampDate } from '../core/date';
     .live {
       color: var(--positive);
     }
+    .range {
+      flex-wrap: nowrap;
+      gap: 4px;
+    }
+    @container schedule (min-width: 0px) {
+      .stamp {
+        justify-content: center;
+        font-size: 0.75rem;
+      }
+      .duration {
+        font-size: 0.77rem;
+        white-space: normal;
+      }
+    }
   `,
 })
 export class VisitTime {
@@ -83,6 +121,7 @@ export class VisitTime {
   readonly i18n = inject(LanguageService);
   readonly visit = input.required<Appointment>();
   readonly showSchedule = input(false);
+  readonly compact = input(false);
   readonly timeOf = timeOf;
   readonly day = timestampDate;
   private readonly now = signal(Date.now());

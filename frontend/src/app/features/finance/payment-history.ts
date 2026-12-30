@@ -1,11 +1,13 @@
 import { Component, input } from '@angular/core';
 import { CashPayment, ExpensePayment } from '../../core/accounts';
+import { PagedTable } from '../../ui/paged-table';
 import { AccountView } from './account-ui';
 
 @Component({
   selector: 'payment-history',
-  template: `<div class="table-scroll">
-    <table class="data-table">
+  imports: [PagedTable],
+  template: `<ui-paged-table #list [rows]="rows()" [label]="i18n.label('Payment history')">
+    <table class="data-table cards" [attr.aria-label]="i18n.label('Payment history')">
       <thead>
         <tr>
           @for (
@@ -20,32 +22,42 @@ import { AccountView } from './account-ui';
             ];
             track c
           ) {
-            <th>{{ i18n.label(c) }}</th>
+            <th scope="col" [class.amount]="$last">{{ i18n.label(c) }}</th>
           }
         </tr>
       </thead>
       <tbody>
-        @for (p of rows(); track p.id) {
+        @for (p of list.visible(); track p.id) {
           <tr>
             <td>
-              <bdi>{{ ref(p.id) }}</bdi>
+              <bdi dir="ltr">{{ ref(p.id) }}</bdi>
             </td>
-            <td>{{ p.account }}</td>
-            <td>{{ i18n.date(p.date) }}</td>
-            <td>{{ i18n.label(p.method) }}</td>
-            <td>{{ p.reference || '—' }}</td>
-            <td>
-              {{ p.notes || '—' }}
-              @if (p.voided; as voided) {
-                <small class="voided"
-                  >{{ i18n.t('Voided payment') }} · {{ i18n.date(voided.date) }}</small
-                >
-                @if (voided.reason) {
-                  <small>{{ voided.reason }}</small>
+            <td [attr.data-label]="i18n.label('Account')">
+              <strong
+                ><bdi>{{ p.account }}</bdi></strong
+              >
+            </td>
+            <td [attr.data-label]="i18n.t('Date')">
+              <time [attr.datetime]="p.date">{{ i18n.date(p.date) }}</time>
+            </td>
+            <td [attr.data-label]="i18n.label('Payment method')">{{ i18n.label(p.method) }}</td>
+            <td class="subtle" [attr.data-label]="i18n.label('Reference number')">
+              <bdi>{{ p.reference || '—' }}</bdi>
+            </td>
+            <td [attr.data-label]="i18n.label('Notes')">
+              <div>
+                <bdi>{{ p.notes || '—' }}</bdi>
+                @if (p.voided; as voided) {
+                  <small class="voided"
+                    >{{ i18n.t('Voided payment') }} · {{ i18n.date(voided.date) }}</small
+                  >
+                  @if (voided.reason) {
+                    <small>{{ voided.reason }}</small>
+                  }
                 }
-              }
+              </div>
             </td>
-            <td class="amount">
+            <td class="amount key-figure corner">
               @if (p.voided) {
                 <s>{{ money(p.amount) }}</s>
               } @else {
@@ -60,7 +72,7 @@ import { AccountView } from './account-ui';
         }
       </tbody>
     </table>
-  </div>`,
+  </ui-paged-table>`,
 })
 export class PaymentHistory extends AccountView {
   readonly rows =

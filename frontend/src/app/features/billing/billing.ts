@@ -21,7 +21,7 @@ type InvoiceStatus = (typeof invoiceStates)[number]['status'];
   selector: 'app-billing',
   imports: [RouterLink, ListFilters, Icon, InvoiceEditor, DeletedRecords],
   templateUrl: './billing.html',
-  styleUrls: ['../../ui/record-table.css', './billing.css'],
+  styleUrls: ['../../ui/record-table.css', '../../ui/financial-summary.css', './billing.css'],
 })
 export class Billing {
   readonly i18n = inject(LanguageService);

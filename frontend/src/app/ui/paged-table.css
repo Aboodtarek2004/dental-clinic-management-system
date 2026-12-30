@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  min-width: 0;
+  border-radius: inherit;
+}
+.table-scroll {
+  scroll-margin-block-start: 4.5rem;
+}
+.table-scroll:focus-visible {
+  outline-offset: -2px;
+}
+.pager {
+  padding: 12px 20px;
+  font-variant-numeric: tabular-nums;
+  border-color: var(--soft-line);
+  font-size: 0.85rem;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+button {
+  display: grid;
+  place-items: center;
+  min-width: 33px;
+  height: 33px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-weight: 620;
+  border-radius: 9px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+button:hover:not(:disabled) {
+  color: var(--blue);
+  background: var(--blue-wash);
+}
+button[aria-current='page'] {
+  color: white;
+  background: var(--focus-fill);
+}
+button:disabled {
+  opacity: 0.38;
+}
+@container (max-width: 530px) {
+  .pager {
+    justify-content: center;
+    padding-inline: 8px;
+  }
+  .buttons {
+    gap: 1px;
+  }
+  button {
+    min-width: 28px;
+    padding: 0 3px;
+  }
+}

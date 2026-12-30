@@ -1,3 +1,6 @@
+import { PagedTable } from '../../ui/paged-table';
+import { ListFilters } from '../../ui/list-filters';
+import { RecordTools } from '../../ui/record-tools';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AccountNav } from '../finance/account-ui';
@@ -15,10 +18,34 @@ import { Badge } from '../../ui/badge';
 import { Dialog } from '../../ui/dialog';
 import { Icon } from '../../ui/icon';
 import { Feedback } from '../../ui/feedback';
+
+const stockTabs = [
+  { status: '', label: 'All', icon: 'layers' },
+  { status: 'available', label: 'In stock', icon: 'check-ring' },
+  { status: 'low', label: 'Low stock', icon: 'box' },
+  { status: 'expiry', label: 'Expiry alerts', icon: 'clock' },
+] as const;
+
 @Component({
   selector: 'app-inventory',
-  imports: [FormsModule, ReactiveFormsModule, Badge, Dialog, Icon, AccountNav, RouterLink],
+  imports: [
+    RecordTools,
+    ListFilters,
+    PagedTable,
+    FormsModule,
+    ReactiveFormsModule,
+    Badge,
+    Dialog,
+    Icon,
+    AccountNav,
+    RouterLink,
+  ],
   templateUrl: './inventory.html',
+  styleUrls: [
+    '../../ui/financial-filters.css',
+    '../../ui/financial-summary.css',
+    './inventory.css',
+  ],
 })
 export class Inventory {
   readonly i18n = inject(LanguageService);
@@ -30,6 +57,13 @@ export class Inventory {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   readonly filter = signal('');
+  readonly category = signal('');
+  readonly supplier = signal('');
+  readonly categories = computed(() => this.options('category'));
+  readonly suppliers = computed(() => this.options('supplier'));
+  readonly filtered = computed(
+    () => !!(this.filter() || this.searchTerm() || this.supplier() || this.category()),
+  );
   readonly selected = signal('');
   readonly editing = signal(false);
   readonly detailTab = signal('Details');
@@ -60,22 +94,47 @@ export class Inventory {
   readonly quantity = signal<number | null>(1);
   readonly note = signal('');
   readonly item = computed(() => this.store.data().inventory.find((i) => i.id === this.selected()));
-  readonly rows = computed(() =>
-    this.store
+  private readonly expiryLimit = computed(() => shiftDay(this.store.today(), 30));
+  private readonly matches = computed(() => {
+    const term = this.searchTerm();
+    const category = this.category();
+    const supplier = this.supplier();
+    return this.store
       .data()
       .inventory.filter(
         (i) =>
-          searchText(
-            [i.name, i.supplier, i.batch, ...(i.lots ?? []).map((l) => l.batch)].join(' '),
-          ).includes(this.searchTerm()) &&
-          (!this.filter() ||
-            (this.filter() === 'low' && i.onHand <= i.minimum) ||
-            (this.filter() === 'expiry' &&
-              i.onHand > 0 &&
-              i.expiry &&
-              i.expiry <= shiftDay(this.store.today(), 30))),
-      ),
+          (!category || i.category === category) &&
+          (!supplier || i.supplier === supplier) &&
+          (!term ||
+            searchText(
+              [i.name, i.supplier, i.batch, ...(i.lots ?? []).map((l) => l.batch)].join(' '),
+            ).includes(term)),
+      );
+  });
+  readonly tabs = computed(() =>
+    stockTabs.map((tab) => ({
+      ...tab,
+      count: this.matches().filter((i) => this.matchesStatus(i, tab.status)).length,
+    })),
   );
+  readonly rows = computed(() =>
+    this.matches().filter((i) => this.matchesStatus(i, this.filter())),
+  );
+  readonly summary = computed(() => {
+    const rows = this.rows();
+    let value = 0,
+      low = 0,
+      soon = 0,
+      expired = 0;
+    for (const item of rows) {
+      value += stockValue(item);
+      if (item.onHand <= item.minimum) low++;
+      const expiry = this.expiry(item);
+      if (expiry === 'Expired') expired++;
+      if (expiry === 'Expiring soon') soon++;
+    }
+    return { value, low, soon, expired, total: rows.length };
+  });
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', Validators.required],
     category: ['Consumables', Validators.required],
@@ -106,11 +165,39 @@ export class Inventory {
       });
     }
   }
-  expiry(item: StockItem): string {
+  private options(key: 'supplier' | 'category') {
+    return [
+      ...new Set(
+        this.store
+          .data()
+          .inventory.map((i) => i[key])
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b));
+  }
+  private matchesStatus(item: StockItem, status: string) {
+    switch (status) {
+      case 'low':
+        return item.onHand <= item.minimum;
+      case 'available':
+        return item.onHand > item.minimum;
+      case 'expiry':
+        return !!this.expiry(item);
+      default:
+        return true;
+    }
+  }
+  clearFilters() {
+    this.filter.set('');
+    this.query.set('');
+    this.category.set('');
+    this.supplier.set('');
+  }
+  expiry(item: StockItem) {
     if (!item.onHand || !item.expiry) return '';
     return item.expiry < this.store.today()
       ? 'Expired'
-      : item.expiry <= shiftDay(this.store.today(), 30)
+      : item.expiry <= this.expiryLimit()
         ? 'Expiring soon'
         : '';
   }

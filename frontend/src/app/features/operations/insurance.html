@@ -1,11 +1,41 @@
 <header class="page-heading">
-  <div>
-    <h1>{{ i18n.t('Insurance') }}</h1>
-  </div>
+  <h1>{{ i18n.t('Insurance') }}</h1>
   @if (section() === 'Claims') {
-    <button class="btn primary large" (click)="open()">
-      <ui-icon name="plus" />{{ i18n.t('New claim') }}
-    </button>
+    <div class="inline tools">
+      @if (filtered()) {
+        <button type="button" class="row-link clear no-print" (click)="clearFilters()">
+          <ui-icon name="close" />{{ i18n.t('Clear filters') }}
+        </button>
+      }
+      <div class="pickers" role="group" [attr.aria-label]="i18n.t('Claim filters')">
+        <label>
+          <ui-icon name="shield" art="duotone" />
+          <select [attr.aria-label]="i18n.t('Provider')" [(ngModel)]="provider">
+            <option value="">{{ i18n.t('All insurers') }}</option>
+            @for (name of providers(); track name) {
+              <option [value]="name" dir="auto">{{ name }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          <ui-icon name="calendar" art="duotone" />
+          <select
+            [attr.aria-label]="i18n.t('Invoice date')"
+            [title]="i18n.t('Invoice date')"
+            [(ngModel)]="period"
+          >
+            @for (name of periods; track name) {
+              <option [value]="name">
+                {{ i18n.t(name === 'All dates' ? 'All invoice dates' : name) }}
+              </option>
+            }
+          </select>
+        </label>
+      </div>
+      <button class="btn primary large" (click)="open()">
+        <ui-icon name="plus" />{{ i18n.t('New claim') }}
+      </button>
+    </div>
   }
 </header>
 <div class="tabs" [attr.aria-label]="i18n.t('Insurance sections')">
@@ -19,67 +49,188 @@
   }
 </div>
 @if (section() === 'Claims') {
-  <div class="filters">
-    <div class="searchbox">
-      <ui-icon name="search" /><input
-        [attr.aria-label]="i18n.t('Search claims')"
+  @if (period() !== 'All dates') {
+    <div class="inline range">
+      <strong>{{ i18n.t('Invoice date') }}</strong>
+      <label
+        >{{ i18n.t('From date') }}
+        <input
+          type="date"
+          [value]="range().from"
+          (change)="changeDate('from', $event.target.value)"
+        />
+      </label>
+      <label
+        >{{ i18n.t('Through date') }}
+        <input type="date" [value]="range().to" (change)="changeDate('to', $event.target.value)" />
+      </label>
+    </div>
+  }
+  @if (invalidRange()) {
+    <p class="message error" role="alert">{{ i18n.t('End date must follow the start date.') }}</p>
+  } @else {
+    @let totals = summary();
+    <dl class="panel summary" [attr.aria-label]="i18n.t('Claims summary')" aria-live="polite">
+      <div>
+        <dt><ui-icon name="card" art="duotone" />{{ i18n.t('Total requested') }}</dt>
+        <dd>
+          <bdi dir="ltr">{{ i18n.money(totals.requested) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt><ui-icon name="check-ring" art="duotone" />{{ i18n.t('Approved for payment') }}</dt>
+        <dd>
+          <bdi dir="ltr">{{ i18n.money(totals.approved) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+        </dd>
+      </div>
+      <div>
+        <dt><ui-icon name="coins" art="duotone" />{{ i18n.t('Total collected') }}</dt>
+        <dd [class.collected]="totals.received > 0">
+          <bdi dir="ltr">{{ i18n.money(totals.received) }}</bdi><small>{{ i18n.t('JOD') }}</small>
+        </dd>
+        @if (totals.approved > 0) {
+          @let rate = totals.received / totals.approved;
+          @let percent = i18n.percent(rate * 100);
+          <dd
+            class="rate"
+            [style.--fraction]="rate"
+            [title]="i18n.t('Collected from approved claims')"
+            [attr.aria-label]="i18n.t('Collected from approved claims') + ' ' + percent"
+          >
+            <span>{{ i18n.t('Collection rate') }}</span><bdi dir="ltr">{{ percent }}</bdi>
+          </dd>
+        }
+      </div>
+      <div [title]="i18n.t('Approved amount still to collect')">
+        <dt><ui-icon name="clock" art="duotone" />{{ i18n.t('Left to collect') }}</dt>
+        <dd [class.due]="totals.outstanding > 0">
+          <bdi dir="ltr">{{ i18n.money(totals.outstanding) }}</bdi><small>{{
+            i18n.t('JOD')
+          }}</small>
+        </dd>
+      </div>
+    </dl>
+    <section class="panel registry" [attr.aria-label]="i18n.t('Claim register')">
+      <ui-list-filters
+        [tabs]="tabs()"
+        [(status)]="filter"
+        [(query)]="query"
+        [statusLabel]="i18n.t('Claim status')"
+        [searchLabel]="i18n.t('Search claims')"
         [placeholder]="i18n.t('Claim, patient or provider')"
-        [ngModel]="query()"
-        (ngModelChange)="query.set($event)"
-      />
-    </div>
-    <select
-      [attr.aria-label]="i18n.t('Claim status')"
-      [ngModel]="filter()"
-      (ngModelChange)="filter.set($event)"
-    >
-      <option value="">{{ i18n.t('All statuses') }}</option>
-      <option value="pending">{{ i18n.t('Pending review') }}</option>
-      @for (s of statuses; track s) {
-        <option [value]="s">{{ i18n.label(s) }}</option>
-      }
-    </select>
-  </div>
-  <section class="panel">
-    <div class="table-scroll">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>{{ i18n.t('Claim / invoice') }}</th>
-            <th>{{ i18n.t('Patient / provider') }}</th>
-            <th>{{ i18n.t('Status') }}</th>
-            <th class="amount">{{ i18n.t('Requested') }}</th>
-            <th class="amount">{{ i18n.t('Approved amount') }}</th>
-            <th class="amount">{{ i18n.t('Received') }}</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of rows(); track r.c.id) {
-            <tr>
-              <td>
-                <button class="row-link" (click)="open(r.c)">{{ r.c.id }}</button><small
-                  ><a [routerLink]="['/billing', r.i.id]">{{ r.i.id }}</a></small
-                >
-              </td>
-              <td>
-                <strong>{{ store.patientName(r.i.patientId) }}</strong><small
-                  >{{ r.c.provider }} · {{ r.c.member }}</small
-                >
-              </td>
-              <td><ui-badge [value]="r.c.status" /></td>
-              <td class="amount nowrap">{{ i18n.money(r.c.requested) }} {{ i18n.t('JOD') }}</td>
-              <td class="amount nowrap">{{ i18n.money(r.c.approved) }} {{ i18n.t('JOD') }}</td>
-              <td class="amount nowrap">{{ i18n.money(r.received) }} {{ i18n.t('JOD') }}</td>
-            </tr>
-          } @empty {
-            <tr>
-              <td colspan="6" class="empty">{{ i18n.t('No claims match this view.') }}</td>
-            </tr>
+      >
+        <select
+          class="more-states"
+          [class.chosen]="specificStatus()"
+          [attr.aria-label]="i18n.t('Claim status')"
+          [ngModel]="specificStatus()"
+          (ngModelChange)="filter.set($event)"
+        >
+          <option value="" disabled>{{ i18n.t('Other statuses') }}</option>
+          @for (s of otherStatuses; track s) {
+            <option [value]="s">
+              {{ i18n.label(s) }} ({{ i18n.number(counts().get(s) ?? 0) }})
+            </option>
           }
-        </tbody>
-      </table>
-    </div>
-  </section>
+        </select>
+      </ui-list-filters>
+      <ui-paged-table #list [rows]="rows()" [label]="i18n.label('Claims')">
+        <table class="data-table cards" [attr.aria-label]="i18n.label('Claims')">
+          <thead>
+            <tr>
+              <th scope="col">{{ i18n.label('Claim / invoice') }}</th>
+              <th scope="col">{{ i18n.label('Patient / provider') }}</th>
+              <th scope="col" class="center">{{ i18n.label('Status') }}</th>
+              <th scope="col" class="amount">{{ i18n.t('Requested (JOD)') }}</th>
+              <th scope="col" class="amount">{{ i18n.t('Approved (JOD)') }}</th>
+              <th scope="col" class="amount">{{ i18n.t('Received (JOD)') }}</th>
+              <th scope="col" class="amount" [title]="i18n.t('Approved amount still to collect')">
+                {{ i18n.t('To collect (JOD)') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of list.visible(); track r.c.id) {
+              <tr>
+                <td>
+                  <button class="row-link id-link" (click)="open(r.c)">
+                    <bdi dir="ltr">{{ r.c.id }}</bdi>
+                  </button>
+                  <small
+                    ><a
+                      class="secondary-link"
+                      [routerLink]="['/billing', r.i.id]"
+                      [title]="i18n.t('Invoice date') + ' · ' + i18n.date(r.i.date)"
+                    >
+                      <bdi dir="ltr">{{ r.i.id }}</bdi></a
+                    ></small
+                  >
+                </td>
+                <td>
+                  <a
+                    class="person"
+                    [routerLink]="
+                      store.canOpenPatient(r.i.patientId) ? ['/patients', r.i.patientId] : null
+                    "
+                  >
+                    <ui-initials [name]="r.patient" [key]="r.i.patientId" />
+                    <span>
+                      <strong
+                        ><bdi>{{ r.patient }}</bdi></strong
+                      >
+                      <small
+                        ><bdi>{{ r.c.provider }}</bdi> · <bdi>{{ r.c.member }}</bdi></small
+                      >
+                    </span>
+                  </a>
+                </td>
+                <td class="corner center"><ui-badge [value]="r.c.status" /></td>
+                <td class="amount" [attr.data-label]="i18n.t('Requested (JOD)')">
+                  <bdi dir="ltr">{{ i18n.money(r.c.requested) }}</bdi>
+                </td>
+                <td
+                  class="amount"
+                  [class.subtle]="!r.c.approved"
+                  [attr.data-label]="i18n.t('Approved (JOD)')"
+                >
+                  <bdi dir="ltr">{{ i18n.money(r.c.approved) }}</bdi>
+                </td>
+                <td
+                  class="amount"
+                  [class.positive]="r.received > 0"
+                  [class.key-figure]="r.received > 0"
+                  [class.subtle]="!r.received"
+                  [attr.data-label]="i18n.t('Received (JOD)')"
+                >
+                  <bdi dir="ltr">{{ i18n.money(r.received) }}</bdi>
+                </td>
+                <td
+                  class="amount"
+                  [class.due]="r.outstanding > 0"
+                  [class.key-figure]="r.outstanding > 0"
+                  [class.subtle]="!r.outstanding"
+                  [attr.data-label]="i18n.t('To collect (JOD)')"
+                >
+                  <bdi dir="ltr">{{ r.c.approved ? i18n.money(r.outstanding) : '—' }}</bdi>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty">
+                  {{ i18n.t('No claims match this view.') }}
+                  @if (filtered()) {
+                    <button type="button" class="row-link clear" (click)="clearFilters()">
+                      {{ i18n.t('Clear filters') }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </ui-paged-table>
+    </section>
+  }
 } @else {
   <insurance-coverage [view]="section() === 'Policies' ? 'Policies' : 'Providers'" />
 }

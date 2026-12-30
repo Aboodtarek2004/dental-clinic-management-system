@@ -1,20 +1,50 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { doctorAccount, sumAmount } from '../../core/accounts';
 import { AccountNav, AccountView } from './account-ui';
 import { PaymentDialog } from './payment-dialog';
+import { Icon } from '../../ui/icon';
+import { Initials } from '../../ui/record-tools';
+import { PagedTable } from '../../ui/paged-table';
+import { datesFor, periods, AccountPeriod } from './account-period';
 import { PaymentHistory } from './payment-history';
 @Component({
   selector: 'app-doctor-accounts',
-  imports: [FormsModule, AccountNav, PaymentDialog, PaymentHistory],
+  imports: [
+    FormsModule,
+    AccountNav,
+    PaymentDialog,
+    PaymentHistory,
+    Icon,
+    Initials,
+    RouterLink,
+    PagedTable,
+  ],
+  styleUrls: ['../../ui/financial-filters.css', '../../ui/financial-summary.css', './doctors.css'],
   templateUrl: './doctors.html',
 })
 export class DoctorAccounts extends AccountView {
   readonly paymentsOnly = inject(ActivatedRoute).snapshot.data['payments'] === true;
   readonly selected = signal('');
-  readonly start = signal('');
-  readonly end = signal('');
+  readonly periods = periods;
+  readonly period = signal<AccountPeriod>('All dates');
+  readonly custom = signal({ from: '', to: '' });
+  readonly range = computed(() =>
+    this.period() === 'Custom range' ? this.custom() : datesFor(this.period(), this.store.today()),
+  );
+  readonly start = computed(() => this.range().from);
+  readonly end = computed(() => this.range().to);
+  readonly hasRange = computed(() => !!(this.start() || this.end()));
+  changeDate(key: 'from' | 'to', value: string) {
+    this.custom.set({ ...this.range(), [key]: value });
+    this.period.set('Custom range');
+  }
+  clearFilters() {
+    this.selected.set('');
+    this.period.set('All dates');
+    this.custom.set({ from: '', to: '' });
+  }
   readonly paying = signal(false);
   readonly doctors = computed(() =>
     this.store
@@ -63,10 +93,6 @@ export class DoctorAccounts extends AccountView {
           n + doctorAccount(this.store.data(), d.id, this.end() || this.store.today()).balance,
         0,
       );
-    return [
-      { name: 'Total earned', value: earned },
-      { name: 'Total paid', value: paid },
-      { name: this.end() ? 'Closing balance (JOD)' : 'Remaining balance', value: balance },
-    ];
+    return { earned, paid, balance };
   });
 }

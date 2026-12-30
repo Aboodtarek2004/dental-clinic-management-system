@@ -1,27 +1,27 @@
-<div class="table-scroll">
-  <table class="data-table">
+<ui-paged-table #list [rows]="orders()" [label]="i18n.t('Laboratory orders')">
+  <table class="data-table" [attr.aria-label]="i18n.t('Laboratory orders')">
     <thead>
       <tr>
-        <th>{{ i18n.t('Laboratory order') }}</th>
+        <th scope="col">{{ i18n.t('Laboratory order') }}</th>
         @if (showPatient()) {
-          <th>{{ i18n.t('Patient') }}</th>
+          <th scope="col">{{ i18n.t('Patient') }}</th>
         }
         @if (showLaboratory()) {
-          <th>{{ i18n.t('Laboratory') }}</th>
+          <th scope="col">{{ i18n.t('Laboratory') }}</th>
         }
-        <th>{{ i18n.t('Status') }}</th>
-        <th>{{ i18n.t('Expected delivery') }}</th>
+        <th scope="col">{{ i18n.t('Status') }}</th>
+        <th scope="col">{{ i18n.t('Expected delivery') }}</th>
         @if (store.role() !== 'Accountant') {
-          <th>{{ i18n.t('Next step') }}</th>
+          <th scope="col" class="center">{{ i18n.t('Next step') }}</th>
         }
       </tr>
     </thead>
     <tbody>
-      @for (order of orders(); track order.id) {
+      @for (order of list.visible(); track order.id) {
         <tr>
           <td>
             <a
-              class="row-link"
+              class="row-link id-link"
               [attr.aria-label]="i18n.label(order.workType) + ' · ' + order.id"
               [routerLink]="['/laboratories/orders', order.id]"
               >{{ i18n.label(order.workType) }}</a><small
@@ -35,7 +35,9 @@
           }
           @if (showLaboratory()) {
             <td [attr.data-label]="i18n.t('Laboratory')">
-              <a class="row-link" [routerLink]="['/laboratories/directory', order.laboratoryId]"
+              <a
+                class="row-link lab-link"
+                [routerLink]="['/laboratories/directory', order.laboratoryId]"
                 ><bdi>{{ store.laboratoryMap().get(order.laboratoryId)?.name }}</bdi></a
               >
             </td>
@@ -62,7 +64,7 @@
             }
           </td>
           @if (store.role() !== 'Accountant') {
-            <td [attr.data-label]="i18n.t('Next step')">
+            <td class="center" [attr.data-label]="i18n.t('Next step')">
               @if (next(order.status, store.role())[0]; as status) {
                 <button class="btn step-btn" (click)="updating.set({ order, action: 'status' })">
                   {{ i18n.label(labels[status]) }}
@@ -90,7 +92,7 @@
       }
     </tbody>
   </table>
-</div>
+</ui-paged-table>
 @if (updating(); as current) {
   <lab-order-action
     [order]="current.order"

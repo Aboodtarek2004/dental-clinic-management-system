@@ -162,7 +162,7 @@ class AppointmentReminder implements OnInit {
       background: var(--positive-soft);
       border-color: #5ca678;
     }
-    @container schedule (max-width: 780px) {
+    @container schedule (min-width: 0px) {
       .remind {
         padding: 0;
         width: 34px;

@@ -97,6 +97,10 @@ Consider an invoice for ten units at 18 JOD each. The UI exposes three actions b
 
 ## Browser storage and API integration
 
+Patient and staff forms require `firstName`, `middleName` and `lastName` on creation and edit. Each part can contain multiple words. The adapters send the three fields separately to `/patients` and `/staff` and derive `name` for display. Old records with a single display string remain readable. Review the suggested parts and supply missing ones before saving. Directory searches accept either the full name or the first and last names together.
+
+The expense register supports full and partial payments from the row action. Its outstanding balance reflects all active installments, even when the date filter limits the payments shown.
+
 Demo records, selected employee and attachments use the stores below. In API mode, only language and appearance preferences use browser storage.
 
 | Storage | Contents |

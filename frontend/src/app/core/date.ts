@@ -64,14 +64,11 @@ export function bookingTime(hour: number, minute: number, period: DayPeriod): st
   return clockAt(((hour % 12) + (period === 'PM' ? 12 : 0)) * 60 + minute);
 }
 export function initials(name: string): string {
-  return name
-    .replace(/^Dr\.\s*/i, '')
+  const parts = name
     .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
+    .replace(/^(?:Dr\.|د\.)\s*/i, '')
+    .split(/\s+/);
+  return (parts[0].charAt(0) + (parts.length > 1 ? parts.at(-1)!.charAt(0) : '')).toUpperCase();
 }
 export function newId(): string {
   return crypto.randomUUID();
