@@ -13,7 +13,7 @@
     (keydown.escape)="active.set(-1)"
   >
     @for (t of scale().ticks; track $index) {
-      <i class="grid" [style.top.%]="$index * 25"></i>
+      <i class="grid" [style.top.%]="($index * 100) / (scale().ticks.length - 1)"></i>
     }
     @if (line()) {
       <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">

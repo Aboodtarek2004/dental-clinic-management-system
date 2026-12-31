@@ -109,8 +109,8 @@
       </div>
       <select [attr.aria-label]="i18n.t('Category')" [(ngModel)]="category">
         <option value="">{{ i18n.t('All categories') }}</option>
-        @for (c of categories; track c) {
-          <option [value]="c">{{ i18n.label(c) }}</option>
+        @for (c of categories().options; track c) {
+          <option [value]="c" dir="auto">{{ categoryLabel(c) }}</option>
         }
       </select>
       <select [attr.aria-label]="i18n.t('Payment status')" [(ngModel)]="status">
@@ -155,7 +155,8 @@
       ><div class="stack">
         <div class="inline">
           <p>
-            <bdi>{{ e.displayRef }}</bdi> · {{ i18n.label(e.category) }} · {{ i18n.date(e.date) }}
+            <bdi>{{ e.displayRef }}</bdi> · <bdi>{{ categoryLabel(e.category) }}</bdi> ·
+            {{ i18n.date(e.date) }}
           </p>
           <ui-badge class="push" [value]="e.status" />
         </div>

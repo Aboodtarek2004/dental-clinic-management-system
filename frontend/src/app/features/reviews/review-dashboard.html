@@ -1,0 +1,212 @@
+@if (service.owner()) {
+  @if (settings()) {
+    @defer (when settings()) {
+      <review-builder (finished)="saved.set($event); settings.set(false)" />
+    } @loading {
+      <p role="status">{{ i.t('Loading your review…') }}</p>
+    } @error {
+      <button class="btn" (click)="settings.set(false)">{{ i.t('Try again') }}</button>
+    }
+  } @else {
+    <header class="page-heading">
+      <div>
+        <a class="row-link" routerLink="/reports">{{ i.t('Reports') }}</a>
+        <h1>{{ i.t('Patient reviews') }}</h1>
+        @if (patient) {
+          <a
+            class="row-link"
+            [routerLink]="['/patients', patient]"
+            [queryParams]="{ section: 'plans' }"
+            ><bdi>{{ service.store.patientName(patient) }}</bdi></a
+          >
+        }
+      </div>
+      <div class="actions">
+        <button
+          type="button"
+          class="btn"
+          [disabled]="stats.isLoading() || rows.isLoading()"
+          (click)="refresh()"
+        >
+          {{ i.t('Refresh') }}
+        </button>
+        <button type="button" class="btn primary" (click)="settings.set(true)">
+          <ui-icon name="settings" />{{ i.t('Review form') }}
+        </button>
+      </div>
+    </header>
+    <div class="stack">
+      @if (saved()) {
+        <p class="message" role="status">
+          {{ i.t('Review form saved. Existing links keep their original questions.') }}
+        </p>
+      }
+      <section class="panel filter-panel">
+        <form class="review-filters" [class.scoped]="patient" (ngSubmit)="apply()">
+          @if (!patient) {
+            <label
+              >{{ i.t('Patient') }}
+              <span class="searchbox">
+                <ui-icon name="search" />
+                <input
+                  type="search"
+                  name="patient"
+                  [(ngModel)]="draft.search"
+                  [placeholder]="i.t('Search by name')"
+                  autocomplete="off" /></span
+            ></label>
+          }
+          <label class="doctor-filter"
+            >{{ i.t('Dentist') }}
+            <select name="doctor" [(ngModel)]="draft.dentistId">
+              <option value="">{{ i.t('All dentists') }}</option>
+              @for (d of dentists(); track d.id) {
+                <option [value]="d.id">{{ d.name }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >{{ i.t('Session from') }}<input type="date" name="from" [(ngModel)]="draft.from"
+          /></label>
+          <label
+            >{{ i.t('Session to') }}<input type="date" name="to" [(ngModel)]="draft.to"
+          /></label>
+          <label class="rating-filter"
+            ><span><ui-icon name="star" /> {{ i.t('Average rating') }}</span>
+            <select name="rating" [(ngModel)]="draft.rating">
+              <option value="all">{{ i.t('All ratings') }}</option>
+              <option value="high">{{ i.t('4 stars or more') }}</option>
+              <option value="middle">{{ i.t('3 to under 4') }}</option>
+              <option value="low">{{ i.t('Below 3 stars') }}</option>
+            </select>
+          </label>
+          <label class="comment-filter"
+            >{{ i.t('Comments') }}
+            <select name="notes" [(ngModel)]="draft.notes">
+              <option value="all">{{ i.t('All') }}</option>
+              <option value="with">{{ i.t('With comments') }}</option>
+              <option value="without">{{ i.t('Without comments') }}</option>
+            </select>
+          </label>
+          <div class="filter-actions">
+            <button type="submit" class="btn primary">
+              <ui-icon name="filter" />{{ i.t('Apply') }}
+            </button>
+            <button
+              type="button"
+              class="btn reset"
+              (click)="reset()"
+              [title]="i.t('Reset')"
+              [attr.aria-label]="i.t('Reset')"
+            >
+              <ui-icon name="reset" /><span>{{ i.t('Reset') }}</span>
+            </button>
+          </div>
+          @if (invalid()) {
+            <p role="alert">{{ i.t('The end date must be on or after the start date.') }}</p>
+          }
+        </form>
+      </section>
+      @if (stats.error()) {
+        <div role="alert">
+          {{ i.t('Could not load review statistics.') }}
+          <button class="btn" (click)="stats.reload()">{{ i.t('Try again') }}</button>
+        </div>
+      } @else if (stats.value(); as summary) {
+        <review-charts [stats]="summary" (doctor)="byDoctor($event)" />
+      } @else {
+        <p role="status">{{ i.t('Loading statistics…') }}</p>
+      }
+      <section class="panel registry">
+        <header class="inline">
+          <h2>{{ i.t('Session reviews') }}</h2>
+          <select
+            class="push"
+            [attr.aria-label]="i.t('Sort reviews')"
+            [ngModel]="sort()"
+            (ngModelChange)="sort.set($event); page.set(1)"
+          >
+            <option value="newest">{{ i.t('Newest first') }}</option>
+            <option value="oldest">{{ i.t('Oldest first') }}</option>
+            <option value="highest">{{ i.t('Highest rating') }}</option>
+            <option value="lowest">{{ i.t('Lowest rating') }}</option>
+          </select>
+        </header>
+        @if (rows.error()) {
+          <p role="alert">
+            {{ i.t('Could not load reviews.') }}
+            <button class="btn" (click)="rows.reload()">{{ i.t('Try again') }}</button>
+          </p>
+        } @else if (rows.value(); as list) {
+          @if (list.items.length) {
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>{{ i.t('Patient') }}</th>
+                  <th>{{ i.t('Dentist') }}</th>
+                  <th>{{ i.t('Session date') }}</th>
+                  <th>{{ i.t('Submitted on') }}</th>
+                  <th>{{ i.t('Average rating') }}</th>
+                  <th>{{ i.t('Comments') }}</th>
+                  <th>{{ i.t('Details') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of list.items; track row.id) {
+                  <tr>
+                    <td [attr.data-title]="i.t('Patient')">
+                      <a class="row-link" [routerLink]="['/patients', row.patientId]"
+                        ><bdi>{{ row.patient }}</bdi></a
+                      >
+                    </td>
+                    <td [attr.data-title]="i.t('Dentist')">
+                      <bdi>{{ row.dentist }}</bdi>
+                    </td>
+                    <td [attr.data-title]="i.t('Session date')">{{ i.date(row.sessionDate) }}</td>
+                    <td [attr.data-title]="i.t('Submitted on')">
+                      {{ i.date(day(row.submittedAt)) }}
+                      <small
+                        ><bdi>{{ i.time(time(row.submittedAt)) }}</bdi></small
+                      >
+                    </td>
+                    <td [attr.data-title]="i.t('Average rating')">
+                      <bdi class="rating" [class.low]="row.average < 3"
+                        ><ui-icon name="star" /> {{ score(row.average) }} / 5</bdi
+                      >
+                    </td>
+                    <td [attr.data-title]="i.t('Comments')">
+                      {{ row.hasComment ? i.t('With comments') : '—' }}
+                    </td>
+                    <td>
+                      <button class="row-link" (click)="selected.set(row.id)">
+                        {{ i.t('Review details') }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else {
+            <p class="muted">{{ i.t('No reviews match this selection.') }}</p>
+          }
+          @if (pages() > 1 || page() > 1) {
+            <footer class="inline">
+              <button class="btn" [disabled]="page() === 1" (click)="page.set(page() - 1)">
+                {{ i.t('Previous') }}
+              </button>
+              <bdi>{{ page() }} / {{ pages() }}</bdi>
+              <button class="btn" [disabled]="page() >= pages()" (click)="page.set(page() + 1)">
+                {{ i.t('Next') }}
+              </button>
+            </footer>
+          }
+        } @else {
+          <p role="status">{{ i.t('Loading reviews…') }}</p>
+        }
+      </section>
+    </div>
+    @if (selected()) {
+      <review-detail [id]="selected()" (dismissed)="selected.set('')" />
+    }
+  }
+}

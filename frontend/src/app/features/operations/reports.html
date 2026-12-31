@@ -15,6 +15,11 @@
     </p>
   </div>
   <div class="actions">
+    @if (!financePage && !labOnly() && store.role() === 'Clinic administrator') {
+      <a routerLink="/reports/reviews" class="btn"
+        ><ui-icon name="star" />{{ i18n.t('Patient reviews') }}</a
+      >
+    }
     <button class="btn" (click)="print()" [disabled]="!ready()">
       <ui-icon name="print" />{{ i18n.t('Print / PDF') }}
     </button>

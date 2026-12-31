@@ -1,4 +1,4 @@
-export type PlotUnit = 'JOD' | 'min' | 'count';
+export type PlotUnit = 'JOD' | 'min' | 'count' | '★';
 export interface Datum {
   text: string;
   short?: string;
@@ -37,6 +37,7 @@ export function ring(title: string, unit: PlotUnit, points: Datum[], note?: stri
   };
 }
 export function axis(points: Datum[], unit: PlotUnit) {
+  if (unit === '★') return { top: 5, ticks: [5, 4, 3, 2, 1, 0] };
   const high = points.reduce((v, p) => Math.max(v, ...p.values), 0);
   const target = Math.max(unit === 'JOD' ? 0.001 : 1, high / 4);
   const power = 10 ** Math.floor(Math.log10(target));

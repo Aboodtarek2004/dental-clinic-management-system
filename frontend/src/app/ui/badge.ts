@@ -13,6 +13,7 @@ export class Badge {
     const value = this.value();
     if (
       [
+        'Reviewed',
         'With dentist',
         'In stock',
         'Received in full',
@@ -27,6 +28,7 @@ export class Badge {
       return 'mint';
     if (
       [
+        'Awaiting patient review',
         'Pending',
         'Unpaid',
         'Partially paid',

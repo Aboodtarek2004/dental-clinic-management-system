@@ -1,3 +1,4 @@
+import { SessionReview } from '../reviews/session-review';
 import { appointmentLabel, canBegin, canRemind, isRunning, timings } from '../../core/visit-timing';
 import { visitNames, appointmentNames, visitTypes } from '../../core/contracts';
 import {
@@ -27,6 +28,7 @@ import { TimeInput } from '../../ui/time-input';
 @Component({
   selector: 'appointment-editor',
   imports: [
+    SessionReview,
     ReactiveFormsModule,
     RouterLink,
     Dialog,
@@ -121,6 +123,7 @@ export class AppointmentEditor implements OnInit {
   private readonly feedback = inject(Feedback);
   readonly error = signal('');
   readonly types = visitTypes;
+  readonly AppointmentStatus = AppointmentStatus;
   readonly statuses = appointmentStatuses.filter((s) => s !== AppointmentStatus.Completed);
   readonly dentists = computed(() =>
     this.store.role() === 'Dentist' ? [this.store.profile()] : this.store.dentists(),

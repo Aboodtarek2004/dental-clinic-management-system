@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 import { ClinicStore } from './core/clinic-store';
 import { AppearanceService, palettes } from './core/appearance';
 import { AppearancePicker } from './ui/appearance-picker';
@@ -50,13 +51,67 @@ describe('workspace navigation', () => {
     const sections = ['.sidebar', '.nav-drawer'].map((rail) => {
       const icons = root.querySelectorAll(rail + ' nav ui-icon[data-art="duotone"]');
       const sources = Array.from(icons, (icon) => icon.querySelector('use')?.getAttribute('href'));
-      expect(sources).toHaveLength(12);
-      expect(new Set(sources).size).toBe(12);
+      expect(sources).toHaveLength(13);
+      expect(new Set(sources).size).toBe(13);
+      expect(sources).toContain('clinic-marks.svg#star');
       expect(sources.every((src) => src?.startsWith('clinic-marks.svg#'))).toBe(true);
       expect(root.querySelector(rail + ' nav .branch-arrow')?.hasAttribute('data-art')).toBe(false);
       return sources;
     });
     expect(sections[1]).toEqual(sections[0]);
+  });
+
+  it('opens reviews directly and highlights only reviews, including patient-filtered links', async () => {
+    const router = TestBed.inject(Router);
+    router.resetConfig(routes);
+    const fixture = TestBed.createComponent(App);
+    const root = fixture.nativeElement as HTMLElement;
+    const language = TestBed.inject(LanguageService);
+    await fixture.whenStable();
+    const reviews = root.querySelectorAll<HTMLAnchorElement>('nav a[href="/reports/reviews"]');
+    expect(reviews).toHaveLength(2);
+    for (const link of reviews) {
+      expect(link.textContent).toContain('Patient reviews');
+      expect(link.previousElementSibling?.getAttribute('href')).toBe('/plans');
+      expect(link.querySelector('ui-icon')?.getAttribute('data-mark')).toBe('star');
+    }
+    reviews[0].click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/reports/reviews');
+    expect(root.querySelector('review-dashboard')).toBeTruthy();
+    expect(root.querySelector('.page-title')?.textContent).toBe('Patient reviews');
+    await language.setLanguage('ar');
+    await router.navigateByUrl('/reports/reviews?patient=P-1042');
+    await fixture.whenStable();
+    expect(root.querySelector('.page-title')?.textContent).toBe('تقييمات المرضى');
+    expect(root.querySelector('review-dashboard a[href^="/patients/P-1042"]')).toBeTruthy();
+    expect(root.querySelector('review-dashboard input[name=patient]')).toBeNull();
+    expect(root.querySelectorAll('nav a.active')).toHaveLength(2);
+    for (const link of reviews) {
+      expect(link.textContent).toContain('تقييمات المرضى');
+      expect(link.getAttribute('aria-current')).toBe('page');
+    }
+    reviews[1].click();
+    await fixture.whenStable();
+    expect(router.url).toBe('/reports/reviews');
+    expect(root.querySelector('review-dashboard input[name=patient]')).toBeTruthy();
+    await language.setLanguage('en');
+    await router.navigateByUrl('/reports');
+    await fixture.whenStable();
+    expect(root.querySelector('.sidebar nav a.active')?.getAttribute('href')).toBe('/reports');
+    expect(root.querySelector('nav a.active[href="/reports/reviews"]')).toBeNull();
+  });
+
+  it('keeps both review shortcuts exclusive to clinic administrators', async () => {
+    const fixture = TestBed.createComponent(App);
+    const store = TestBed.inject(ClinicStore);
+    const root = fixture.nativeElement as HTMLElement;
+    for (const profile of ['lina', 'dina', 'rana']) {
+      store.switchProfile(profile);
+      await fixture.whenStable();
+      expect(root.querySelector('nav a[href="/reports/reviews"]')).toBeNull();
+    }
+    expect(root.querySelector('.sidebar nav a[href="/reports"]')).toBeTruthy();
   });
 
   it('switches icons across the app while keeping both picker previews and other profiles independent', async () => {
@@ -119,13 +174,16 @@ describe('workspace navigation', () => {
     const picker = fixture.nativeElement.querySelector('ui-demo-picker') as HTMLElement;
     picker.querySelector<HTMLButtonElement>('.picker')!.click();
     await fixture.whenStable();
-    expect(picker.querySelectorAll('.samples a')).toHaveLength(5);
+    expect(picker.querySelectorAll('.samples a')).toHaveLength(6);
+    expect(picker.textContent).toContain('Patient reviews');
     expect(picker.querySelector('.samples a[href]')).toBeNull();
     expect(picker.textContent).toContain('INV-0248');
     expect(picker.textContent).toContain('PL-0106');
     TestBed.inject(ClinicStore).switchProfile('dina');
     await fixture.whenStable();
     expect(picker.textContent).not.toContain('INV-0248');
+    expect(picker.textContent).not.toContain('Patient reviews');
+    expect(picker.textContent).toContain('PL-0106');
     expect(picker.textContent).not.toContain('P-1042');
     expect(picker.textContent).toContain('Past and upcoming visits');
     expect(localStorage.getItem('dental-clinic-os.v2.workspace')).toBeNull();
@@ -139,6 +197,8 @@ describe('workspace navigation', () => {
     TestBed.inject(ClinicStore).switchProfile('dina');
     await fixture.whenStable();
     expect(nav.textContent).toContain('Appointments');
+    expect(nav.textContent).toContain('Treatment plans');
+    expect(nav.textContent).not.toContain('Reports');
     expect(nav.textContent).not.toContain('Billing');
     expect(nav.textContent).not.toContain('Inventory');
   });

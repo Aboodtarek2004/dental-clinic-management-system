@@ -1,9 +1,11 @@
+import { reviewsArabic } from './reviews-ar';
 import { chartsArabic } from './charts-ar';
 import { v2Arabic } from './v2-ar';
 import { laboratoryArabic } from './laboratory-ar';
 import { accountArabic } from './accounts-ar';
 
 export const arabic = {
+  ...reviewsArabic,
   ...chartsArabic,
   'Try again': 'حاول مرة أخرى',
   'Reload the workspace to check the latest records before saving.':
@@ -587,7 +589,6 @@ export const arabic = {
   'Staff member saved.': 'حُفظت بيانات الموظف.',
   'Close dialog': 'إغلاق النافذة',
   'Opening stock': 'الرصيد الافتتاحي',
-  Consumables: 'مواد استهلاكية',
   boxes: 'علب',
   ...v2Arabic,
 } as const;

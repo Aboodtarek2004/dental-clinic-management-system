@@ -30,7 +30,13 @@ export const navigation: { path: string; title: string; icon: string; roles: Rol
     roles: [admin, 'Dentist', 'Receptionist'],
   },
   { path: 'patients', title: 'Patients', icon: 'users', roles: [admin, 'Dentist', 'Receptionist'] },
-  { path: 'plans', title: 'Treatment plans', icon: 'plan', roles: [admin, 'Dentist'] },
+  {
+    path: 'plans',
+    title: 'Treatment plans',
+    icon: 'plan',
+    roles: [admin, 'Dentist', 'Receptionist'],
+  },
+  { path: 'reports/reviews', title: 'Patient reviews', icon: 'star', roles: [admin] },
   {
     path: 'laboratories',
     title: 'Dental laboratories',

@@ -8,14 +8,7 @@
   <form ngNativeValidate [formGroup]="form" (ngSubmit)="save()">
     <fieldset class="posting-fields" [disabled]="reviewing()">
       <div class="form-grid">
-        <label
-          >{{ i18n.label('Category') }}
-          <select formControlName="category">
-            @for (c of categories; track c) {
-              <option [value]="c">{{ i18n.label(c) }}</option>
-            }
-          </select>
-        </label>
+        <ui-category-field [categories]="categories()" />
         <label
           >{{ i18n.label('Amount (JOD)') }}
           <input

@@ -1,11 +1,13 @@
 <header class="page-heading">
   <h1 id="plans-heading">{{ i18n.t('Treatment plans') }}</h1>
-  <button class="btn primary large" (click)="adding.set(true)">
-    <ui-icon name="plus" />{{ i18n.t('New treatment plan') }}
-  </button>
+  @if (store.clinical()) {
+    <button class="btn primary large" (click)="adding.set(true)">
+      <ui-icon name="plus" />{{ i18n.t('New treatment plan') }}
+    </button>
+  }
 </header>
 <plan-list (details)="open($event)" (sessions)="open($event, true)" />
-@if (adding()) {
+@if (store.clinical() && adding()) {
   <plan-editor
     [patientId]="preset"
     [tooth]="tooth"
@@ -32,18 +34,23 @@
           <bdi>{{ store.staffName(p.dentistId) }}</bdi>
           <time [attr.datetime]="p.date">{{ i18n.date(p.date) }}</time>
         </p>
-        <ui-allergy-alert [patientId]="p.patientId" />
+        @if (store.clinical()) {
+          <ui-allergy-alert [patientId]="p.patientId" />
+        }
         <div class="inline">
-          <ui-badge [value]="planNames[p.status]" /><select
-            class="no-print"
-            [attr.aria-label]="i18n.t('Change plan status')"
-            [ngModel]="p.status"
-            (ngModelChange)="changeStatus($event)"
-          >
-            @for (s of statuses; track s) {
-              <option [ngValue]="s">{{ i18n.label(planNames[s]) }}</option>
-            }
-          </select>
+          <ui-badge [value]="planNames[p.status]" />
+          @if (store.clinical()) {
+            <select
+              class="no-print"
+              [attr.aria-label]="i18n.t('Change plan status')"
+              [ngModel]="p.status"
+              (ngModelChange)="changeStatus($event)"
+            >
+              @for (s of statuses; track s) {
+                <option [ngValue]="s">{{ i18n.label(planNames[s]) }}</option>
+              }
+            </select>
+          }
         </div>
         <div class="table-scroll">
           <table class="data-table">
@@ -71,7 +78,9 @@
                   <td class="procedure-status">
                     <ui-badge [value]="procedureStatus(p, row)" />
                     @if (
-                      p.status !== PlanStatus.Cancelled && procedureStatus(p, row) !== 'Cancelled'
+                      store.clinical() &&
+                      p.status !== PlanStatus.Cancelled &&
+                      procedureStatus(p, row) !== 'Cancelled'
                     ) {
                       <button
                         type="button"
@@ -225,7 +234,10 @@
                     {{ i18n.t('Fitted / completed') }} · <bdi>{{ s.labOrderId }}</bdi>
                   </a>
                 }
-                @if (s.pendingReview) {
+                @if (!s.labOrderId) {
+                  <session-review [planId]="p.id" [session]="s" />
+                }
+                @if (s.pendingReview && store.clinical()) {
                   <div class="inline">
                     <small>{{ i18n.t('Awaiting session notes') }}</small>
                     <button
@@ -255,7 +267,7 @@
                     }
                   </div>
                 }
-                @if (s.note) {
+                @if (s.note && store.clinical()) {
                   <p>
                     <bdi>{{ s.note }}</bdi>
                   </p>
@@ -265,7 +277,11 @@
               <li class="muted">{{ i18n.t('No sessions recorded.') }}</li>
             }
           </ul>
-          @if (p.status !== PlanStatus.Cancelled && p.status !== PlanStatus.Completed) {
+          @if (
+            store.clinical() &&
+            p.status !== PlanStatus.Cancelled &&
+            p.status !== PlanStatus.Completed
+          ) {
             <div>
               <button
                 type="button"
@@ -288,7 +304,7 @@
         <div>
           <div class="toolbar">
             <h3>{{ i18n.t('Laboratory orders') }}</h3>
-            @if (p.status !== PlanStatus.Cancelled) {
+            @if (store.clinical() && p.status !== PlanStatus.Cancelled) {
               <a
                 class="btn"
                 routerLink="/laboratories/orders/new"

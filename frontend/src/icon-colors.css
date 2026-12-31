@@ -67,6 +67,9 @@ ui-icon[data-art='accent'] {
 [data-mark='wifi'] {
   --icon-tone: light-dark(#037fb9, #69d4ff);
 }
+[data-mark='star'] {
+  --icon-tone: var(--rating-edge);
+}
 [data-mark='plan'],
 [data-mark='scalpel'],
 [data-mark='filter'],
@@ -81,6 +84,7 @@ ui-icon[data-art='accent'] {
 [data-mark='file'],
 [data-mark='file-plus'],
 [data-mark='mail'],
+[data-mark='qr'],
 [data-mark='clipboard'],
 [data-mark='print'] {
   --icon-tone: light-dark(#166fc8, #76c3ff);

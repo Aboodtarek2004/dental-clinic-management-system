@@ -1,0 +1,83 @@
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10.5rem, 100%), 1fr));
+  padding: 0.9rem 0.4rem;
+  gap: 1rem 0;
+}
+.numbers > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-inline: 1rem;
+  border-inline-start: 1px solid var(--soft-line);
+}
+.numbers > div:first-child {
+  border: 0;
+  color: var(--blue);
+}
+.numbers strong {
+  font-size: 1.8rem;
+  line-height: 1.4;
+  align-self: flex-start;
+}
+.numbers strong.low {
+  color: var(--negative);
+}
+.numbers span {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  color: var(--muted);
+  font-size: 0.91rem;
+  font-weight: 600;
+}
+ui-icon {
+  color: var(--blue);
+}
+small {
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+.notice {
+  margin-block-start: 0.8rem;
+  background: var(--blue-wash);
+  padding: 0.8rem;
+  border-radius: 0.8rem;
+}
+.plots {
+  display: grid;
+  margin-block-start: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+}
+@media (min-width: 1480px) {
+  .plots {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.plots > * {
+  min-width: 0;
+}
+.measure {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.measure button {
+  justify-self: start;
+}
+.track {
+  grid-column: 1/-1;
+  height: 7px;
+  background: var(--soft-line);
+  border-radius: 10px;
+}
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--chart-1);
+}

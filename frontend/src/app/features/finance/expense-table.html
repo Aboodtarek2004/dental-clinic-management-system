@@ -19,15 +19,16 @@
         <tr>
           <td class="identity">
             <div class="description">
-              <span class="symbol" [attr.data-icon]="categoryIcon[e.category]">
-                <ui-icon [name]="categoryIcon[e.category]" />
+              @let icon = categoryIcons.get(e.category) ?? 'receipt';
+              <span class="symbol" [attr.data-icon]="icon">
+                <ui-icon [name]="icon" />
               </span>
               <div>
                 <button type="button" class="row-link" (click)="details.emit(e.id)">
                   <bdi>{{ i18n.label(e.description) }}</bdi>
                 </button>
                 <small
-                  >{{ i18n.label(e.category) }} <span>·</span>
+                  ><bdi>{{ categoryLabel(e.category) }}</bdi> <span>·</span>
                   <bdi dir="ltr">{{ e.displayRef }}</bdi></small
                 >
               </div>

@@ -1,7 +1,6 @@
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
-  expenseCategories,
   expensePaymentsFor,
   paymentMethods,
   paymentSummary,
@@ -11,6 +10,9 @@ import {
   Expense,
 } from '../../core/accounts';
 import { toFils } from '../../core/finance';
+import { categoryLabel, CategoryList, validCategory } from '../../core/categories';
+import { CategoryField } from '../../ui/category-field';
+import { searchText } from '../../core/i18n/search';
 import { newId } from '../../core/date';
 import { AccountDateFilter } from './account-period';
 import { validDate } from '../../core/account-store';
@@ -24,7 +26,7 @@ import { ExpenseTable } from './expense-table';
 import { PaymentReview, UndoPayment } from './undo-payment';
 @Component({
   selector: 'expense-editor',
-  imports: [Dialog, ReactiveFormsModule, PostingActions],
+  imports: [Dialog, ReactiveFormsModule, PostingActions, CategoryField],
   templateUrl: './expense-editor.html',
   styles: `
     .correction {
@@ -68,12 +70,12 @@ class ExpenseEditor extends PostingDialog implements OnInit {
     expensePaymentsFor(this.store.data(), this.original()?.id ?? ''),
   );
   readonly toFils = toFils;
-  readonly categories = expenseCategories;
+  readonly categories = computed(() => new CategoryList(this.store.data(), 'expenses'));
   readonly methods = paymentMethods;
   private readonly id = newId();
   private readonly paymentId = newId();
   readonly form = inject(FormBuilder).nonNullable.group({
-    category: ['Rent' as Expense['category']],
+    category: ['Rent', Validators.required],
     amount: [0, [Validators.required, Validators.min(0.001)]],
     date: [this.store.today(), Validators.required],
     due: [this.store.today(), Validators.required],
@@ -87,12 +89,17 @@ class ExpenseEditor extends PostingDialog implements OnInit {
     if (e)
       this.form.patchValue({
         ...e,
+        category: this.categories().resolve(e.category),
         amount: e.amount / 1000,
         description: this.i18n.label(e.description),
       });
   }
   save() {
     const { payInFull, paymentDate, method, ...v } = this.form.getRawValue();
+    if (!validCategory(v.category)) {
+      this.form.controls.category.markAsTouched();
+      return;
+    }
     const original = this.original();
     const amount = toFils(v.amount);
     const payment =
@@ -145,7 +152,8 @@ class ExpenseEditor extends PostingDialog implements OnInit {
   styleUrls: ['../../ui/financial-filters.css', './expenses.css'],
 })
 export class Expenses extends AccountView {
-  readonly categories = expenseCategories;
+  readonly categories = computed(() => new CategoryList(this.store.data(), 'expenses'));
+  readonly categoryLabel = (name: string) => categoryLabel('expenses', name, this.i18n.language());
   readonly query = signal('');
   readonly category = signal('');
   readonly status = signal('');
@@ -201,16 +209,17 @@ export class Expenses extends AccountView {
   });
   readonly rows = computed(() => {
     if (this.dateFilter.invalid()) return [];
-    const query = this.query().toLowerCase().trim();
+    const query = searchText(this.query());
     return this.accountsByExpense()
       .filter(
         (e) =>
-          (!this.category() || this.category() === e.category) &&
+          (!this.category() || this.category() === this.categories().resolve(e.category)) &&
           (this.status() === 'Outstanding'
             ? e.balance > 0
             : !this.status() || this.status() === e.status) &&
           (!query ||
-            this.i18n.label(e.description).toLowerCase().includes(query) ||
+            searchText(this.i18n.label(e.description)).includes(query) ||
+            searchText(this.categoryLabel(e.category)).includes(query) ||
             e.id.toLowerCase().includes(query)),
       )
       .map((e) => {

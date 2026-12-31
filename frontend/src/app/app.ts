@@ -61,10 +61,16 @@ export class App {
   readonly activePage = activePage;
   readonly financeExpanded = linkedSignal(() => this.title() === 'Finance');
   readonly title = computed(() => {
-    const section =
-      this.router.lastSuccessfulNavigation()?.finalUrl?.root.children[PRIMARY_OUTLET]?.segments[0]
-        ?.path;
-    return this.links().find((item) => item.path === section)?.title ?? this.links()[0].title;
+    const segments =
+      this.router.lastSuccessfulNavigation()?.finalUrl?.root.children[PRIMARY_OUTLET]?.segments ??
+      [];
+    const path = segments.map((segment) => segment.path).join('/');
+    const links = this.links();
+    return (
+      links.find((item) => item.path === path) ??
+      links.find((item) => item.path === segments[0]?.path) ??
+      links[0]
+    ).title;
   });
   readonly activeStaff = computed(() => this.store.data().staff.filter((staff) => staff.active));
   readonly dialog = signal<'appearance' | 'profiles' | 'chart' | null>(null);

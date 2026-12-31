@@ -48,11 +48,14 @@
         @if (v.notes) {
           <p dir="auto">{{ v.notes }}</p>
         }
-        @if (v.planId && store.clinical()) {
+        @if (v.planId && store.canViewPlans()) {
+          @if (v.status === AppointmentStatus.Completed && session(); as entry) {
+            <session-review [planId]="v.planId" [session]="entry" />
+          }
           <a class="row-link" routerLink="/plans" [queryParams]="{ plan: v.planId }">
             {{ i18n.t('Treatment plan') }} · {{ v.planId }}
           </a>
-          @if (session(); as entry) {
+          @if (store.clinical() && session(); as entry) {
             @for (row of completed(); track row.id) {
               <strong
                 >{{ i18n.t('Completed') }} · <bdi>{{ row.label }}</bdi>

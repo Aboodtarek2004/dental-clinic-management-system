@@ -1,0 +1,172 @@
+<header class="page-heading">
+  <h1>{{ i.t('Review form') }}</h1>
+  <button class="btn" (click)="finished.emit(false)" [disabled]="saving()">
+    {{ i.t('Cancel') }}
+  </button>
+</header>
+@if (document.error()) {
+  <p role="alert">{{ i.t('Could not load review settings.') }}</p>
+  <button class="btn" (click)="document.reload()">{{ i.t('Try again') }}</button>
+} @else if (document.isLoading()) {
+  <p role="status">{{ i.t('Loading your review…') }}</p>
+} @else {
+  <div class="layout">
+    <div class="stack">
+      <section class="panel pad stack">
+        <div class="inline">
+          <h2>{{ i.t('Questions') }}</h2>
+          <small>{{ i.t('{n} active', { n: active() }) }}</small>
+          <button class="row-link push" (click)="resetting.set(true)">
+            {{ i.t('Restore default questions') }}
+          </button>
+        </div>
+        @if (resetting()) {
+          <div class="inline">
+            {{ i.t('Replace this draft with the defaults? Previous reviews will be kept.') }}
+            <button class="btn" (click)="resetting.set(false)">{{ i.t('Cancel') }}</button>
+            <button class="btn primary" (click)="restore()">{{ i.t('Restore') }}</button>
+          </div>
+        }
+        <div class="options">
+          <label
+            >{{ i.t('Questions shown (blank for all)') }}
+            <input
+              type="number"
+              min="1"
+              step="1"
+              [max]="active()"
+              [ngModel]="draft().limit"
+              (ngModelChange)="patch({ limit: $event })"
+            />
+          </label>
+          <label class="toggle"
+            ><input
+              type="checkbox"
+              [ngModel]="draft().comments"
+              (ngModelChange)="patch({ comments: $event })"
+            />{{ i.t('Allow written comments') }}</label
+          >
+        </div>
+        <small>{{
+          i.t('The first active questions appear in this order. Changes apply only to new links.')
+        }}</small>
+        @if (active() > 7) {
+          <p class="tip" role="status">
+            {{
+              i.t('Short forms may encourage patients to finish. You can keep all your questions.')
+            }}
+          </p>
+        }
+      </section>
+      <section class="panel pad">
+        @for (q of visible(); track $index; let n = $index) {
+          <article
+            [class.over]="over() === n"
+            (dragover)="$event.preventDefault(); over.set(n)"
+            (drop)="$event.preventDefault(); drop(n)"
+          >
+            <div class="inline">
+              <span
+                draggable="true"
+                class="handle"
+                [title]="i.t('Drag to reorder')"
+                (dragstart)="start($event, n)"
+                (dragend)="end()"
+                >⠿</span
+              >
+              <strong>{{ n + 1 }}</strong>
+              <label class="toggle"
+                ><input
+                  type="checkbox"
+                  [ngModel]="q.active"
+                  (ngModelChange)="update(q, { active: $event })"
+                />{{ i.t('Active') }}</label
+              >
+              <label class="toggle"
+                ><input
+                  type="checkbox"
+                  [ngModel]="q.required"
+                  (ngModelChange)="update(q, { required: $event })"
+                />{{ i.t('Required') }}</label
+              >
+              <div class="inline push">
+                <button
+                  class="icon-button up"
+                  [disabled]="$first"
+                  (click)="move(n, n - 1)"
+                  [attr.aria-label]="i.t('Move up')"
+                >
+                  <ui-icon name="chevron-down" />
+                </button>
+                <button
+                  class="icon-button"
+                  [disabled]="$last"
+                  (click)="move(n, n + 1)"
+                  [attr.aria-label]="i.t('Move down')"
+                >
+                  <ui-icon name="chevron-down" />
+                </button>
+                <button class="row-link" (click)="remove(q)">
+                  <ui-icon [name]="q.used ? 'box' : 'trash'" />{{
+                    i.t(q.used ? 'Archive' : 'Delete')
+                  }}
+                </button>
+              </div>
+            </div>
+            <div class="fields">
+              <label lang="ar"
+                >العربية<input
+                  dir="rtl"
+                  [ngModel]="q.textAr"
+                  (ngModelChange)="update(q, { textAr: $event })"
+              /></label>
+              <label lang="en"
+                >English<input
+                  dir="ltr"
+                  [ngModel]="q.text"
+                  (ngModelChange)="update(q, { text: $event })"
+              /></label>
+            </div>
+          </article>
+        }
+        <button class="btn" (click)="add()">
+          <ui-icon name="plus" />{{ i.t('Add question') }}
+        </button>
+        @if (archived().length) {
+          <details>
+            <summary>{{ i.t('Archived questions') }} · {{ archived().length }}</summary>
+            @for (q of archived(); track q.id) {
+              <div class="inline">
+                <bdi>{{ label(q, i.language()) }}</bdi><button
+                  class="row-link push"
+                  (click)="update(q, { archived: false, active: true })"
+                >
+                  {{ i.t('Restore') }}
+                </button>
+              </div>
+            }
+          </details>
+        }
+      </section>
+      <div class="panel pad inline">
+        @if (issue() || error()) {
+          <p role="alert">{{ i.label(issue() || error()) }}</p>
+        }
+        <button class="btn push" [disabled]="saving()" (click)="finished.emit(false)">
+          {{ i.t('Cancel') }}
+        </button>
+        <button class="btn primary" [disabled]="!!issue() || saving()" (click)="save()">
+          {{ i.t(saving() ? 'Saving…' : 'Save changes') }}
+        </button>
+      </div>
+    </div>
+    <aside class="panel pad">
+      <h2>{{ i.t('Live preview') }} · {{ preview().questions.length }}</h2>
+      @if (preview().questions.length) {
+        <review-form [preview]="true" [form]="preview()" />
+      } @else {
+        <p>{{ i.t('Enable at least one question.') }}</p>
+      }
+    </aside>
+  </div>
+}

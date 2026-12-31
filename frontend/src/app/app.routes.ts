@@ -106,6 +106,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/operations/inventory').then((m) => m.Inventory),
   },
   {
+    path: 'reports/reviews',
+    title: 'Patient reviews',
+    canActivate: [
+      permitted,
+      () =>
+        inject(ClinicStore).role() === 'Clinic administrator' ||
+        inject(Router).createUrlTree(['/reports']),
+    ],
+    loadComponent: () =>
+      import('./features/reviews/review-dashboard').then((m) => m.ReviewDashboard),
+  },
+  {
     path: 'reports',
     canActivate: [permitted],
     title: 'Reports',

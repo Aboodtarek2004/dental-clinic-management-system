@@ -1,0 +1,93 @@
+@let s = stats();
+<section class="numbers panel" [attr.aria-label]="i.t('Patient reviews')">
+  <div>
+    <span><ui-icon name="star" />{{ i.t('Average rating') }}</span>
+    <strong dir="ltr">{{ s.average === null ? '—' : score(s.average) }} <small>/ 5</small></strong>
+  </div>
+  <div>
+    <span><ui-icon name="clipboard" />{{ i.t('Total reviews') }}</span>
+    <strong>{{ i.number(s.total) }}</strong>
+    <small>{{ i.t('Rated sessions') }} · {{ i.number(s.rated) }}</small>
+  </div>
+  @if (s.eligible !== null) {
+    <div>
+      <span><ui-icon name="clock" />{{ i.t('Unrated sessions') }}</span>
+      <strong>{{ i.number(s.eligible - s.rated) }}</strong><small
+        >{{ i.t('Eligible sessions') }} · {{ i.number(s.eligible) }}</small
+      >
+    </div>
+    <div>
+      <span><ui-icon name="activity" />{{ i.t('Response rate') }}</span>
+      <strong>{{ s.eligible ? i.percent((100 * s.rated) / s.eligible) : '—' }}</strong>
+    </div>
+  }
+  <div>
+    <span><ui-icon name="alert" />{{ i.t('Low ratings') }}</span>
+    <strong [class.low]="s.low">{{ i.number(s.low) }}</strong><small>{{
+      i.t('Below 3 stars')
+    }}</small>
+  </div>
+</section>
+@if (s.eligible === null) {
+  <p class="muted">{{ i.t('Clear rating and comment filters to see response rates.') }}</p>
+}
+@if (s.total) {
+  @if (s.mixedForms) {
+    <p class="notice">
+      {{
+        i.t(
+          'These reviews use different forms. Question wording is kept separate and comparisons are hidden.'
+        )
+      }}
+    </p>
+  }
+  <div class="plots">
+    @if (!s.mixedForms && s.trend.length >= 2) {
+      <plot-card [plot]="trend()" />
+    } @else if (!s.mixedForms) {
+      <div class="panel pad">
+        <h2>{{ i.t('Satisfaction over time') }}</h2>
+        <p class="muted">{{ i.t('A trend needs reviews on at least two dates.') }}</p>
+      </div>
+    }
+    <plot-card [plot]="mix()" />
+    <section class="panel pad">
+      <h2>{{ i.t('Average by question') }}</h2>
+      @for (q of s.questions; track $index) {
+        <div class="measure">
+          <div>
+            <bdi>{{ label(q, i.language()) }}</bdi> <small>({{ i.number(q.count) }})</small>
+          </div>
+          <strong dir="ltr">{{ q.count ? score(q.average) + ' / 5' : '—' }}</strong>
+          @if (q.count) {
+            <div class="track">
+              <span
+                [style.background]="palette[$index % palette.length]"
+                [style.width.%]="q.average * 20"
+              ></span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+    <section class="panel pad">
+      <h2>{{ i.t('Average by dentist') }}</h2>
+      <small>{{ i.t('Select a dentist to see their scores by question.') }}</small>
+      @for (d of s.dentists; track d.id) {
+        <div class="measure">
+          <button class="row-link" (click)="doctor.emit(d.id)">
+            <bdi>{{ d.name }}</bdi>
+          </button>
+          <strong dir="ltr">{{ score(d.average) }} / 5</strong>
+          <small>{{ i.t('{n} reviews', { n: d.count }) }}</small>
+          @if (comparable() && d.count >= 2) {
+            <div class="track"><span [style.width.%]="d.average * 20"></span></div>
+          }
+        </div>
+      }
+      @if (!s.mixedForms && s.dentists.length > 1) {
+        <small>{{ i.t('Comparisons require at least two reviews per dentist.') }}</small>
+      }
+    </section>
+  </div>
+}

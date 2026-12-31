@@ -11,7 +11,6 @@ import {
   Supplier,
   doctorAccount,
   expenseAccount,
-  expenseCategories,
   expensePaymentsFor,
   invoiceTotal,
   paymentMethods,
@@ -19,6 +18,7 @@ import {
   received,
 } from './accounts';
 import { applyMovement } from './inventory-accounting';
+import { CategoryList, validCategory, withCategory } from './categories';
 import { ClinicData } from './models';
 
 export function validDate(value: string) {
@@ -205,7 +205,7 @@ export class AccountStore {
         postedDate(row.date, this.clinic.today());
         if (
           !row.id ||
-          !expenseCategories.includes(row.category) ||
+          !validCategory(row.category) ||
           !row.description.trim() ||
           row.description.length > 300 ||
           !Number.isSafeInteger(row.amount) ||
@@ -214,6 +214,9 @@ export class AccountStore {
           row.due < row.date
         )
           throw new Error('Check the expense amount, description and due date.');
+        const category = new CategoryList(s, 'expenses').resolve(row.category);
+        const record = { ...row, category };
+        const data = withCategory(s, 'expenses', category);
         if (initialPayment) {
           // One write for the bill and its receipt. A correction must never repost a payment.
           const p = initialPayment;
@@ -229,20 +232,25 @@ export class AccountStore {
           )
             throw new Error('Check the payment date and outstanding balance.');
           return {
-            ...s,
-            expenses: [row, ...s.expenses],
+            ...data,
+            expenses: [record, ...s.expenses],
             expensePayments: [{ ...p, expenseId: row.id }, ...s.expensePayments],
           };
         }
-        if (!original) return { ...s, expenses: [row, ...s.expenses] };
+        if (!original) return { ...data, expenses: [record, ...s.expenses] };
         // A payment may have been posted since the editor opened.
         const { paid, firstPayment } = expensePaymentsFor(s, row.id);
         if (row.amount < paid) throw new Error('The expense cannot be lower than the total paid.');
         if (firstPayment && row.date > firstPayment)
           throw new Error('The expense date cannot be after the first payment.');
-        return { ...s, expenses: s.expenses.map((e) => (e.id === row.id ? row : e)) };
+        return { ...data, expenses: s.expenses.map((e) => (e.id === row.id ? record : e)) };
       },
-      (api) => api.expenses.expense(row, !!original, initialPayment),
+      (api, next) =>
+        api.expenses.expense(
+          next.expenses.find((e) => e.id === row.id)!,
+          !!original,
+          initialPayment,
+        ),
     );
   }
   voidExpensePayment(original: ExpensePayment, expectedBalance: number, note = '') {

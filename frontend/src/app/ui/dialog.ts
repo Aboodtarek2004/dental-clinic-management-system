@@ -24,7 +24,9 @@ let nextDialog = 0;
   >
     <div class="dialog-body">
       <div class="dialog-heading">
-        <h2 [id]="titleId">{{ heading() }}</h2>
+        <h2 [id]="titleId">
+          <ng-content select="[dialogTitle]">{{ heading() }}</ng-content>
+        </h2>
         <button
           class="icon-button"
           type="button"

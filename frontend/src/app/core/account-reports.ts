@@ -1,4 +1,5 @@
 import { ClinicData } from './models';
+import { categoryNames } from './categories';
 import {
   consumption,
   expensePaymentsFor,
@@ -77,7 +78,7 @@ export function accountReport(
           const { paid, lastPayment } = expensePaymentsFor(s, e.id, end);
           return [
             label(e.description),
-            label(e.category),
+            Object.hasOwn(categoryNames.expenses, e.category) ? label(e.category) : e.category,
             formatDate(e.date),
             formatDate(e.due),
             paid === e.amount && lastPayment ? formatDate(lastPayment) : '—',

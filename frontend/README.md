@@ -4,7 +4,7 @@ Dental Clinic OS is a browser-based Angular 22 application. Start with the [proj
 
 ## From a URL to a screen
 
-1. [main.ts](src/main.ts) bootstraps the standalone `App` component. [app.config.ts](src/app/app.config.ts) registers the HTTP client and initializes the language and clinic workspace before routing. In API mode the app waits for the authenticated workspace. A failed load shows a retry action.
+1. [main.ts](src/main.ts) loads the public patient form separately on `/review` and bootstraps the standalone `App` component on staff routes. See the [session review guide](REVIEW_API.md) for the demo and API contracts. [app.config.ts](src/app/app.config.ts) registers the HTTP client and initializes the language and clinic workspace before routing. In API mode the app waits for the authenticated workspace. A failed load shows a retry action.
 2. [app.html](src/app/app.html) renders the desktop sidebar, mobile drawer, header, feedback region and `router-outlet`. [app.ts](src/app/app.ts) uses the active staff profile to build the menu. The shell stays mounted as the user navigates.
 3. [app.routes.ts](src/app/app.routes.ts) maps URLs to standalone pages loaded with `loadComponent()`. Its `permitted` guard checks the first URL segment against the role list in [navigation.ts](src/app/core/navigation.ts). Laboratory order creation and editing have an additional clinical-role guard.
 4. The routed component injects a store and reads Angular signals. A component's `.ts` file handles selection, form state and actions. Its `.html` template binds those values to controls, tables and dialogs. For example, `/inventory/purchases` loads [Purchases](src/app/features/finance/purchases.ts) and its [template](src/app/features/finance/purchases.html).

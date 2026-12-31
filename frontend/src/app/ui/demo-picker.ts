@@ -42,7 +42,14 @@ export class DemoPicker {
         ref: 'PL-0106',
         link: '/plans',
         params: { plan: 'PL-0106' },
-        visible: s.clinical() && (preview || s.plans().some((r) => r.id === 'PL-0106')),
+        visible: s.canViewPlans() && (preview || s.plans().some((r) => r.id === 'PL-0106')),
+      },
+      {
+        icon: 'chart',
+        title: 'Patient reviews',
+        ref: '',
+        link: '/reports/reviews',
+        visible: s.role() === 'Clinic administrator',
       },
       {
         icon: 'laboratory',

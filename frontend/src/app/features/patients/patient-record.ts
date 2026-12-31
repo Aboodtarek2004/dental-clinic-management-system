@@ -115,6 +115,7 @@ export class PatientRecord implements OnChanges {
       (t) =>
         t === 'Overview' ||
         t === 'Appointments' ||
+        (t === 'Treatment plans' && this.store.canViewPlans()) ||
         (t === 'Insurance' ? this.store.intake() : this.store.clinical()),
     ),
   );

@@ -265,6 +265,7 @@ export interface StockItem {
   movements: StockMovement[];
 }
 export interface ClinicData extends Accounts {
+  customCategories?: Partial<Record<'inventory' | 'expenses', string[]>>;
   /** Absent in older workspaces, which used per-invoice commissions. */
   doctorCommissions?: boolean;
   rooms: Room[];

@@ -9,6 +9,8 @@ import { applyMovement } from '../../core/inventory-accounting';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { searchText } from '../../core/i18n/search';
+import { categoryLabel, CategoryList, validCategory, withCategory } from '../../core/categories';
+import { CategoryField } from '../../ui/category-field';
 import { LanguageService } from '../../core/i18n/language';
 import { ClinicStore, errorText } from '../../core/clinic-store';
 import { newId, nextId, shiftDay } from '../../core/date';
@@ -32,6 +34,7 @@ const stockTabs = [
     RecordTools,
     ListFilters,
     PagedTable,
+    CategoryField,
     FormsModule,
     ReactiveFormsModule,
     Badge,
@@ -59,8 +62,18 @@ export class Inventory {
   readonly filter = signal('');
   readonly category = signal('');
   readonly supplier = signal('');
-  readonly categories = computed(() => this.options('category'));
-  readonly suppliers = computed(() => this.options('supplier'));
+  readonly categories = computed(() => new CategoryList(this.store.data(), 'inventory'));
+  readonly categoryLabel = (name: string) => categoryLabel('inventory', name, this.i18n.language());
+  readonly suppliers = computed(() =>
+    [
+      ...new Set(
+        this.store
+          .data()
+          .inventory.map((i) => i.supplier)
+          .filter(Boolean),
+      ),
+    ].sort((a, b) => a.localeCompare(b)),
+  );
   readonly filtered = computed(
     () => !!(this.filter() || this.searchTerm() || this.supplier() || this.category()),
   );
@@ -103,11 +116,17 @@ export class Inventory {
       .data()
       .inventory.filter(
         (i) =>
-          (!category || i.category === category) &&
+          (!category || this.categories().resolve(i.category) === category) &&
           (!supplier || i.supplier === supplier) &&
           (!term ||
             searchText(
-              [i.name, i.supplier, i.batch, ...(i.lots ?? []).map((l) => l.batch)].join(' '),
+              [
+                i.name,
+                this.categoryLabel(i.category),
+                i.supplier,
+                i.batch,
+                ...(i.lots ?? []).map((l) => l.batch),
+              ].join(' '),
             ).includes(term)),
       );
   });
@@ -165,16 +184,6 @@ export class Inventory {
       });
     }
   }
-  private options(key: 'supplier' | 'category') {
-    return [
-      ...new Set(
-        this.store
-          .data()
-          .inventory.map((i) => i[key])
-          .filter(Boolean),
-      ),
-    ].sort((a, b) => a.localeCompare(b));
-  }
   private matchesStatus(item: StockItem, status: string) {
     switch (status) {
       case 'low':
@@ -210,12 +219,16 @@ export class Inventory {
     this.error.set('');
   }
   add(): void {
-    this.form.reset({ category: this.i18n.t('Consumables'), unit: this.i18n.t('boxes') });
+    this.form.reset({ category: 'Consumables', unit: this.i18n.t('boxes') });
     this.error.set('');
     this.editing.set(true);
   }
   async saveItem(): Promise<void> {
     const v = this.form.getRawValue();
+    if (!validCategory(v.category)) {
+      this.form.controls.category.markAsTouched();
+      return;
+    }
     if (
       this.form.invalid ||
       !v.name.trim() ||
@@ -233,7 +246,7 @@ export class Inventory {
           const item: StockItem = {
             id: nextId('MAT-', s.inventory, 41),
             name: v.name.trim(),
-            category: v.category,
+            category: new CategoryList(s, 'inventory').resolve(v.category),
             unit: v.unit,
             supplier: v.supplier,
             batch: v.batch,
@@ -245,7 +258,10 @@ export class Inventory {
               { id: newId(), date: this.store.today(), delta: v.opening, note: 'Opening stock' },
             ],
           };
-          return { ...s, inventory: [item, ...s.inventory] };
+          return {
+            ...withCategory(s, 'inventory', item.category),
+            inventory: [item, ...s.inventory],
+          };
         },
         (api, next) => api.inventory.create(next.inventory[0]),
       );

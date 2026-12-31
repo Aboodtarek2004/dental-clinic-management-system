@@ -13,6 +13,9 @@ import { Expenses } from './expenses';
 import { DoctorAccounts } from './doctors';
 import { shiftDay } from '../../core/date';
 import { AccountStore } from '../../core/account-store';
+import { CategoryList } from '../../core/categories';
+import { accountReport } from '../../core/account-reports';
+import { Inventory } from '../operations/inventory';
 import { Reports } from '../operations/reports';
 import { Billing } from '../billing/billing';
 
@@ -647,6 +650,86 @@ describe('finance pages', () => {
     expect(component.dateFilter.range()).toEqual({ from: '', to: '' });
     expect(component.rows()).toHaveLength(1);
   });
+  it('adds an expense category with the expense, reuses it in corrections and keeps it out of inventory', async () => {
+    const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    await click('Add expense');
+    set('amount', '82.25');
+    set('description', 'December subscription');
+    set('category', 'Water');
+    await click('Add category');
+    set('category', '   ');
+    await click('Review');
+    expect(page().textContent).toContain('Enter a category name.');
+    set('category', '  مياه  ');
+    expect(page().textContent).toContain('Using the existing category “Water”');
+    await click('Choose from list');
+    expect(page().querySelector<HTMLSelectElement>('ui-category-field select')?.value).toBe(
+      'Water',
+    );
+    await click('Add category');
+    set('category', '  Online    services  ');
+    await click('Review');
+    expect(store.data().customCategories).toBeUndefined();
+    await click('Save expense');
+    expect(store.data().expenses[0].category).toBe('Online services');
+    expect(screen.categories().options).toContain('Online services');
+    expect(page().querySelector('expense-table .symbol ui-icon')?.getAttribute('data-mark')).toBe(
+      'receipt',
+    );
+    screen.category.set('Online services');
+    harness.detectChanges();
+    expect(screen.rows().map((e) => e.description)).toEqual(['December subscription']);
+    await click('Edit');
+    expect(page().querySelector<HTMLSelectElement>('ui-category-field select')?.value).toBe(
+      'Online services',
+    );
+    await click('Add category');
+    set('category', 'online SERVICES');
+    await click('Review');
+    await click('Save changes');
+    expect(store.data().customCategories?.expenses).toEqual(['Online services']);
+    const report = accountReport(
+      'expenses',
+      store.data(),
+      store.today(),
+      store.today(),
+      (key) => 'label:' + key,
+      (day) => day,
+    );
+    expect(report.rows[0][1]).toBe('Online services');
+    expect(new CategoryList(store.data(), 'inventory').options).not.toContain('Online services');
+    TestBed.resetTestingModule();
+    const reloaded = TestBed.inject(ClinicStore);
+    expect(new CategoryList(reloaded.data(), 'expenses').options).toContain('Online services');
+  });
+
+  it('adds a material category, supports filtering and does not retain a cancelled draft', async () => {
+    const screen = await harness.navigateByUrl('/inventory', Inventory);
+    await click('Add material');
+    await click('Add category');
+    set('category', 'لن يتم الحفظ');
+    await click('Cancel');
+    expect(screen.categories().options).not.toContain('لن يتم الحفظ');
+    await click('Add material');
+    set('name', 'Retainer');
+    set('supplier', 'Dental supplies');
+    set('batch', 'R-01');
+    set('expiry', shiftDay(store.today(), 90));
+    await click('Add category');
+    set('category', '  أجهزة   التقويم  ');
+    await click('Save material');
+    expect(store.data().inventory[0].category).toBe('أجهزة التقويم');
+    expect(new CategoryList(store.data(), 'expenses').options).not.toContain('أجهزة التقويم');
+    screen.category.set('أجهزة التقويم');
+    harness.detectChanges();
+    expect(screen.rows().map((i) => i.name)).toEqual(['Retainer']);
+    await click('Add material');
+    const choices = page().querySelector<HTMLSelectElement>('ui-category-field select')!;
+    expect([...choices.options].map((option) => option.value)).toContain('أجهزة التقويم');
+    expect(screen.categories().resolve('أجـهزة التَّقويم')).toBe('أجهزة التقويم');
+    expect(screen.categories().resolve('مواد استهلاكية')).toBe('Consumables');
+  });
+
   it('reviews an expense correction from the list and from details, keeping its payments', async () => {
     await harness.navigateByUrl('/finance/expenses');
     const original = store.data().expenses[0];

@@ -79,6 +79,7 @@ export class ClinicStore {
       this.staffRows().find((person) => person.active && person.role === 'Clinic administrator')!,
   );
   readonly role = computed(() => this.profile().role);
+  readonly canViewPlans = computed(() => this.clinical() || this.role() === 'Receptionist');
   readonly clinical = computed(
     () => this.role() === 'Dentist' || this.role() === 'Clinic administrator',
   );
@@ -338,6 +339,7 @@ export class ClinicStore {
   }
 
   savePlan(plan: Plan): Promise<string> {
+    if (!this.clinical()) return Promise.reject(new Error(unavailable));
     return this.saveRecord(
       (data) => savePlan(data, plan),
       (api, saved, before) =>
@@ -349,6 +351,7 @@ export class ClinicStore {
   }
 
   recordSession(planId: string, procedureIds: string[], day: string, note: string): Promise<void> {
+    if (!this.clinical()) return Promise.reject(new Error(unavailable));
     return this.mutate(
       (data) => recordSession(data, planId, procedureIds, day, note, this.profile(), this.today()),
       (api, next) =>

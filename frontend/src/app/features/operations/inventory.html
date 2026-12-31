@@ -12,8 +12,8 @@
           <ui-icon name="layers" art="duotone" />
           <select [attr.aria-label]="i18n.t('Category')" [(ngModel)]="category">
             <option value="">{{ i18n.t('All categories') }}</option>
-            @for (name of categories(); track name) {
-              <option [value]="name" dir="auto">{{ name }}</option>
+            @for (name of categories().options; track name) {
+              <option [value]="name" dir="auto">{{ categoryLabel(name) }}</option>
             }
           </select>
         </label>
@@ -180,7 +180,7 @@
                 </button>
               </td>
               <td class="subtle" [attr.data-label]="i18n.t('Category')">
-                <bdi>{{ i.category }}</bdi>
+                <bdi>{{ categoryLabel(i.category) }}</bdi>
               </td>
               <td class="center" [attr.data-label]="i18n.t('Batch')">
                 <bdi class="batch">{{ i.batch }}</bdi>
@@ -246,9 +246,8 @@
         }}<input dir="auto" formControlName="name" required maxlength="100"
       /></label>
       <div class="form-grid">
+        <ui-category-field [categories]="categories()" />
         <label
-          >{{ i18n.t('Category') }}<input dir="auto" formControlName="category" required /></label
-        ><label
           >{{ i18n.t('Unit of measure')
           }}<input dir="auto" formControlName="unit" required /></label
         ><label

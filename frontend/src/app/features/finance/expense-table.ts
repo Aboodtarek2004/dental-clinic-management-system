@@ -1,4 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
+import { categoryLabel } from '../../core/categories';
 import type { Expense, paymentSummary, totals } from '../../core/accounts';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
@@ -24,15 +25,15 @@ export class ExpenseTable {
   readonly pay = output<string>();
   readonly edit = output<string>();
   readonly undo = output<string>();
-  readonly categoryIcon: Record<Expense['category'], string> = {
-    Rent: 'home',
-    Electricity: 'bolt',
-    Water: 'drop',
-    Internet: 'wifi',
-    Maintenance: 'wrench',
-    Salaries: 'users',
-    Other: 'receipt',
-  };
+  readonly categoryLabel = (name: string) => categoryLabel('expenses', name, this.i18n.language());
+  readonly categoryIcons = new Map([
+    ['Rent', 'home'],
+    ['Electricity', 'bolt'],
+    ['Water', 'drop'],
+    ['Internet', 'wifi'],
+    ['Maintenance', 'wrench'],
+    ['Salaries', 'users'],
+  ]);
   readonly columns = [
     { key: 'total', label: 'Amount' },
     { key: 'paid', label: 'Total paid' },

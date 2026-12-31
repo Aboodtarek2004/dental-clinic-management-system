@@ -1,6 +1,8 @@
 /* The picker thumbnails and workspace use the same palette and sidebar layers. */
 :root {
   --surface: #fff;
+  --rating-gold: #ffce19;
+  --rating-edge: light-dark(#c58900, #ffe066);
   --field-edge: #bdcbdc;
   --tip: #161c2e;
   --negative: #973746;

@@ -36,8 +36,9 @@
         }
       } @else {
         <a
-          [routerLink]="['/', item.path]"
+          [routerLink]="'/' + item.path"
           routerLinkActive="active"
+          [routerLinkActiveOptions]="item.path === 'reports' ? activePage : { exact: false }"
           ariaCurrentWhenActive="page"
           (click)="closeDrawer()"
         >

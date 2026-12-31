@@ -3,7 +3,9 @@
 <header>
   <h2>
     {{ c.title }}
-    @if (c.unit !== 'count') {
+    @if (c.unit === '★') {
+      <ui-icon name="star" />
+    } @else if (c.unit !== 'count') {
       <small>{{ i.label(c.unit) }}</small>
     }
   </h2>

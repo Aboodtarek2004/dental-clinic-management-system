@@ -1,3 +1,4 @@
+import { SessionReview } from '../reviews/session-review';
 import { AppointmentStatus, PlanStatus, planStatuses } from '../../core/models';
 import { appointmentLabel } from '../../core/visit-timing';
 import { planNames } from '../../core/contracts';
@@ -34,6 +35,7 @@ import { procedureStatus } from '../../core/procedures';
 @Component({
   selector: 'app-plans',
   imports: [
+    SessionReview,
     FormsModule,
     RouterLink,
     Icon,

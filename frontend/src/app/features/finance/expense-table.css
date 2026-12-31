@@ -51,6 +51,7 @@ small {
 .settled small {
   display: block;
   margin-top: 3px;
+  overflow-wrap: anywhere;
 }
 .description small span {
   margin: 0 4px;

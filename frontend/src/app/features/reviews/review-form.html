@@ -1,0 +1,111 @@
+@let f = form();
+@if (preview()) {
+  <review-brand />
+}
+<section class="intro">
+  <h1>
+    {{
+      f.firstName
+        ? i.t('How was your visit, {name}?', { name: f.firstName })
+        : i.t('How was your visit?')
+    }}
+  </h1>
+  <div class="visit">
+    @if (f.dentist) {
+      <span
+        ><ui-icon name="staff" /><bdi>{{ f.dentist }}</bdi></span
+      >
+    }
+    <time [attr.datetime]="f.sessionDate"
+      ><ui-icon name="calendar" />{{ i.date(f.sessionDate) }}</time
+    >
+  </div>
+  <p class="notice">
+    <ui-icon name="lock" />
+    {{
+      i.t(
+        'Your review is linked to your name and session and is visible to clinic management. It is not anonymous.'
+      )
+    }}
+  </p>
+</section>
+<form (submit)="$event.preventDefault(); send()" novalidate>
+  <div class="progress">
+    <span>{{ i.t('Answered') }}</span>
+    <progress
+      [value]="reply().answers.length"
+      [max]="f.questions.length"
+      [attr.aria-label]="i.t('Answered')"
+    ></progress>
+    <bdi dir="ltr">{{ reply().answers.length }} / {{ f.questions.length }}</bdi>
+  </div>
+  <div class="scale">
+    <span>{{ i.t('1 · Poor') }}</span><span>{{ i.t('5 · Excellent') }}</span>
+  </div>
+  @for (q of f.questions; track q.id; let index = $index) {
+    @let score = scores().get(q.id) ?? 0;
+    @let missing = attempted() && q.required && !score;
+    <fieldset [disabled]="busy()" [class.invalid]="missing">
+      <legend>
+        <span class="prompt">
+          <span class="number">{{ index + 1 }}</span>
+          <bdi>{{ label(q, i.language()) }}</bdi>
+          <small [class.optional]="!q.required">{{
+            i.t(q.required ? 'Required' : 'Optional')
+          }}</small>
+        </span>
+      </legend>
+      <div class="stars">
+        @for (n of stars; track n) {
+          <label [class.lit]="score >= n">
+            <input
+              type="radio"
+              [required]="q.required"
+              [name]="'stars-' + index"
+              [value]="n"
+              [checked]="n === score"
+              [attr.aria-invalid]="missing"
+              [attr.aria-label]="i.t('{n} out of 5', { n })"
+              (change)="rate(q.id, n)"
+            />
+            <ui-icon name="star" />
+          </label>
+        }
+      </div>
+      @if (!q.required && score) {
+        <button type="button" class="row-link clear" (click)="rate(q.id, 0)">
+          {{ i.t('Clear rating') }}
+        </button>
+      }
+      @if (missing) {
+        <small role="alert">{{ i.t('Please rate this question.') }}</small>
+      }
+    </fieldset>
+  }
+  @if (f.comments) {
+    <label class="notes">
+      <span
+        >{{ i.t('Additional comments (optional)') }}
+        <small dir="ltr">{{ comment().length }} / 500</small></span
+      >
+      <textarea
+        dir="auto"
+        rows="3"
+        maxlength="500"
+        [disabled]="busy()"
+        [value]="comment()"
+        #notes
+        (input)="comment.set(notes.value)"
+      ></textarea>
+    </label>
+  }
+  @if (attempted() && !valid()) {
+    <p role="alert">{{ i.t('Rate at least one question and complete all required ratings.') }}</p>
+  }
+  @if (error()) {
+    <p role="alert">{{ i.label(error()) }}</p>
+  }
+  <button type="submit" class="btn primary" [disabled]="busy() || preview()">
+    <ui-icon name="check-ring" />{{ i.t(busy() ? 'Sending…' : 'Submit review') }}
+  </button>
+</form>

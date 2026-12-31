@@ -1,4 +1,5 @@
 import type { ClinicData, StockItem } from './models';
+import { categoryNames } from './categories';
 import { netInvoiceTotal } from './finance';
 import { labTotals } from './laboratory';
 
@@ -34,18 +35,10 @@ export interface StockReceipt {
   date: string;
   lines: ReceiptLine[];
 }
-export const expenseCategories = [
-  'Rent',
-  'Electricity',
-  'Water',
-  'Internet',
-  'Maintenance',
-  'Salaries',
-  'Other',
-] as const;
+export const expenseCategories = Object.keys(categoryNames.expenses);
 export interface Expense {
   id: string;
-  category: (typeof expenseCategories)[number];
+  category: string;
   description: string;
   amount: number;
   date: string;

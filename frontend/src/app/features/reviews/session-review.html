@@ -1,0 +1,159 @@
+@let r = current();
+@if (r && r.state !== 'ineligible') {
+  <div class="review-line">
+    <ui-badge [value]="badges[r.state]" />
+    @if (r.state === 'reviewed') {
+      @if (service.owner() && r.reviewId) {
+        <button type="button" class="row-link" (click)="details.set(r.reviewId)">
+          <ui-icon name="star" />
+          @if (r.average) {
+            <bdi>{{ score(r.average) }} / 5</bdi>
+          }
+          {{ i.t('Review details') }}
+        </button>
+      }
+    } @else {
+      <button
+        class="row-link"
+        type="button"
+        [disabled]="busy() || status.isLoading()"
+        (click)="show()"
+      >
+        <ui-icon name="qr" />{{
+          i.t(r.state === 'new' ? 'Generate session review QR code' : 'Review link')
+        }}
+      </button>
+    }
+  </div>
+} @else if (status.error()) {
+  <button class="row-link" type="button" (click)="refresh()">
+    {{ i.t('Review status unavailable.') }} · {{ i.t('Try again') }}
+  </button>
+} @else if (status.isLoading()) {
+  <small role="status">{{ i.t('Checking review status…') }}</small>
+}
+@if (details()) {
+  <review-detail [id]="details()" (dismissed)="details.set('')" />
+}
+@if (open()) {
+  <ui-dialog [heading]="i.t('Session review')" (dismissed)="close()">
+    <review-brand dialogTitle />
+    @if (preview(); as draft) {
+      @if (r?.state === 'pending') {
+        <review-form [form]="draft" [busy]="busy()" (submitted)="simulate($event)" />
+      } @else {
+        <p role="alert">{{ i.t('This review link has expired.') }}</p>
+      }
+    } @else {
+      <div class="stack">
+        @if (plan(); as p) {
+          <div class="facts-box">
+            <strong dir="auto">{{ store.patientName(p.patientId) }}</strong>
+            <bdi>{{ store.staffName(visit()?.dentistId ?? p.dentistId) }}</bdi>
+            <span
+              >{{ i.date(visit()?.date ?? day(session().at)) }}
+              @if (visit(); as v) {
+                · <bdi>{{ i.time(v.start) }}</bdi>
+              }
+            </span>
+            <bdi>{{ p.id }} · {{ session().id }}</bdi>
+          </div>
+        }
+        @if (busy() || status.isLoading()) {
+          <p role="status">{{ i.t('Checking review status…') }}</p>
+        } @else if (status.error()) {
+          <button class="btn" (click)="refresh()">
+            {{ i.t('Review status unavailable.') }} · {{ i.t('Try again') }}
+          </button>
+        } @else if (r) {
+          <div class="inline" role="status">
+            <ui-badge [value]="badges[r.state]" />
+            @if (r.state === 'pending') {
+              <small
+                >{{ i.t('Valid until') }} {{ i.date(day(r.expiresAt)) }} ·
+                <bdi>{{ i.time(time(r.expiresAt)) }}</bdi> ·
+                {{ i.t('{n} min left', { n: remaining() }) }}</small
+              >
+            }
+          </div>
+          @if (r.state === 'reviewed') {
+            @if (success()) {
+              <p role="status">{{ i.t('Thank you for your feedback!') }}</p>
+            }
+            @if (service.owner() && r.reviewId) {
+              <button class="btn" (click)="details.set(r.reviewId); close()">
+                {{ i.t('Review details') }}
+              </button>
+            }
+          } @else if (r.state !== 'ineligible') {
+            @if (service.offline) {
+              <p class="hint">
+                {{
+                  i.t(
+                    'Local demo. Test on this device. Scanning from a phone requires a link issued by the clinic server.'
+                  )
+                }}
+              </p>
+            }
+            @if (r.state === 'pending') {
+              @if (service.offline) {
+                <button type="button" class="btn primary" (click)="tryForm()">
+                  {{ i.t('Try the patient form') }}
+                </button>
+              } @else if (link()) {
+                @defer (when link()) {
+                  <review-qr [link]="link()" />
+                }
+                <button type="button" class="btn primary" (click)="copy()">
+                  <ui-icon name="clipboard" />{{
+                    i.t(copied() ? 'Link copied' : 'Copy review link')
+                  }}
+                </button>
+              } @else {
+                <p>
+                  {{
+                    i.t(
+                      'The previous link is still active. Generate a replacement to display a new code.'
+                    )
+                  }}
+                </p>
+              }
+            }
+            @if (confirm()) {
+              <p>{{ i.t('Replacing this link will invalidate the previous code.') }}</p>
+              <div class="actions">
+                <button class="btn" type="button" (click)="confirm.set(false)">
+                  {{ i.t('Cancel') }}
+                </button>
+                <button class="btn primary" type="button" (click)="generate()">
+                  {{ i.t('Replace link') }}
+                </button>
+              </div>
+            } @else {
+              <div class="actions">
+                <button type="button" class="btn" (click)="refresh()">
+                  {{ i.t('Refresh status') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn"
+                  (click)="r.state === 'pending' ? confirm.set(true) : generate()"
+                >
+                  {{
+                    i.t(r.state === 'new' ? 'Generate session review QR code' : 'Regenerate code')
+                  }}
+                </button>
+              </div>
+            }
+          }
+        }
+        @if (message()) {
+          <p role="alert">{{ i.label(message()) }}</p>
+        }
+      </div>
+    }
+    <div class="form-actions">
+      <button type="button" class="btn" (click)="close()">{{ i.t('Close') }}</button>
+    </div>
+  </ui-dialog>
+}

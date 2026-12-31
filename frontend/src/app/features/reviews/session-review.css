@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+.review-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.9rem;
+}
+.row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.facts-box {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 8px 14px;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--blue-wash);
+  overflow-wrap: anywhere;
+}
+.facts-box span,
+.facts-box bdi:last-child,
+.hint {
+  font-size: 0.9rem;
+  color: var(--muted);
+}

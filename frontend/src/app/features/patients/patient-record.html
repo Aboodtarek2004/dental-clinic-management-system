@@ -96,13 +96,20 @@
         </section>
       }
     </div>
-  } @else if (tab() === 'Treatment plans' && store.clinical()) {
+  } @else if (tab() === 'Treatment plans' && store.canViewPlans()) {
     <section class="panel pad">
       <div class="panel-head">
         <h2>{{ i18n.t('Treatment plans') }}</h2>
-        <a class="btn primary" routerLink="/plans" [queryParams]="{ new: 1, patient: p.id }">{{
-          i18n.t('New treatment plan')
-        }}</a>
+        @if (store.role() === 'Clinic administrator') {
+          <a class="btn push" routerLink="/reports/reviews" [queryParams]="{ patient: p.id }"
+            ><ui-icon name="star" />{{ i18n.t('Patient reviews') }}</a
+          >
+        }
+        @if (store.clinical()) {
+          <a class="btn primary" routerLink="/plans" [queryParams]="{ new: 1, patient: p.id }">{{
+            i18n.t('New treatment plan')
+          }}</a>
+        }
       </div>
       <ul class="note-list">
         @for (plan of plans(); track plan.id) {

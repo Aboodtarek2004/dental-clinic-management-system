@@ -1,0 +1,210 @@
+:host {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+review-brand {
+  margin-block-end: 1rem;
+}
+.intro h1 {
+  font-size: 1.4rem;
+  line-height: 1.4;
+  margin: 0;
+}
+.visit,
+.visit span,
+time,
+.notice,
+.progress,
+.scale,
+.notes span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.visit {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin-block: 0.3rem 0.8rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.visit ui-icon,
+.notice ui-icon {
+  color: var(--blue);
+}
+.notice {
+  color: var(--ink);
+  background: var(--blue-wash);
+  padding: 0.65rem 0.8rem;
+  border-radius: 11px;
+  margin: 0;
+  gap: 0.6rem;
+  line-height: 1.65;
+  font-size: 0.85rem;
+}
+form {
+  display: block;
+}
+.progress {
+  gap: 0.75rem;
+  margin-block: 1rem 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.progress bdi {
+  color: var(--blue);
+}
+progress {
+  flex: 1;
+  min-width: 1rem;
+  width: 0;
+  height: 6px;
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--soft-line);
+}
+progress::-webkit-progress-bar {
+  background: var(--soft-line);
+}
+progress::-webkit-progress-value {
+  background: var(--accent-fill);
+  border-radius: 8px;
+}
+progress::-moz-progress-bar {
+  background: var(--accent-fill);
+}
+.scale,
+.notes span {
+  justify-content: space-between;
+}
+.scale,
+small,
+.clear {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.scale {
+  margin-block-end: 0.9rem;
+}
+fieldset {
+  min-width: 0;
+  margin: 0 0 0.95rem;
+  border: none;
+  border-block-end: 1px solid var(--soft-line);
+  padding: 0 0 0.6rem;
+}
+legend {
+  width: 100%;
+  padding: 0;
+  line-height: 1.55;
+}
+.prompt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.55rem;
+  align-items: baseline;
+  font-weight: 680;
+  font-size: 0.97rem;
+}
+.number,
+.optional {
+  padding: 0.13rem 0.45rem;
+  font-size: 0.8rem;
+  border-radius: 7px;
+  background: var(--blue-wash);
+  color: var(--blue);
+}
+.number {
+  min-width: 1.55rem;
+  text-align: center;
+}
+.optional {
+  background: var(--soft-line);
+  color: var(--ink);
+}
+.stars {
+  display: flex;
+  max-width: 18rem;
+  margin: 0.35rem auto 0;
+  gap: 2px;
+}
+.stars label {
+  display: grid;
+  place-items: center;
+  place-content: center;
+  position: relative;
+  flex: 1;
+  height: 46px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.stars ui-icon {
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  fill: var(--rating-gold);
+  stroke: var(--rating-edge);
+}
+.stars label:not(.lit) ui-icon {
+  fill: var(--canvas);
+  stroke: color-mix(in srgb, var(--muted) 68%, var(--surface));
+}
+.stars input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  min-height: 0;
+}
+.stars label:has(input:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: -1px;
+}
+@media (hover: hover) {
+  fieldset:enabled .stars label:hover {
+    background: color-mix(in srgb, var(--rating-gold) 14%, transparent);
+  }
+  fieldset:enabled .stars label:is(:hover, :has(~ label:hover)) ui-icon {
+    fill: var(--rating-gold);
+    stroke: var(--rating-edge);
+  }
+  fieldset:enabled .stars label:hover ~ label ui-icon {
+    fill: var(--canvas);
+    stroke: var(--muted);
+  }
+}
+.clear {
+  display: block;
+  color: var(--blue);
+  margin: auto;
+}
+.invalid .number {
+  background: var(--negative-soft);
+  color: var(--negative);
+}
+[role='alert'] {
+  color: var(--negative);
+  display: block;
+}
+.notes small {
+  white-space: nowrap;
+}
+textarea {
+  resize: vertical;
+}
+.primary {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.8rem;
+}
