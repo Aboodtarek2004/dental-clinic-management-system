@@ -9,14 +9,14 @@ For deployment, run `npm run build:api`, serve `dist/dental-clinic/browser/`, an
 
 ## Startup requests
 
-Start with the browser's Network tab. [SessionApi](../frontend/src/app/core/api/session.api.ts) reads the employee ID and revision. [ClinicResources.load()](../frontend/src/app/core/api/clinic-resources.ts) then requests all 26 lists in parallel. The router waits for those requests to finish.
+Start with the browser's Network tab. [SessionApi](../frontend/src/app/core/api/session.api.ts) reads the employee ID. [ClinicResources.load()](../frontend/src/app/core/api/clinic-resources.ts) then requests all 26 lists in parallel. The router waits for those requests to finish.
 
 | What to inspect | Expected response |
 | --- | --- |
-| `GET /api/me` | HTTP 200 with `{"profileId":"employee-1","doctorCommissions":true}` and a strong, quoted `ETag` such as `"r41"`. |
-| `GET /api/staff` with `If-Match: "r41"` | A JSON array containing the active employee with that exact ID and a [recognized role](../frontend/src/app/core/models.ts). Include the dentists available for assignment. |
-| The other 25 list requests with the same `If-Match` | JSON arrays, including the three `?deleted=true` lists. Return `[]` for an empty list. A 404, a wrapped object such as `{"items":[]}` or an HTML fallback prevents startup. |
-| Requests after the shell opens | [View queries](#dashboards-reports-search-and-alerts) also send `If-Match`. For example, an administrator on the dashboard needs the overview and alert responses. |
+| `GET /api/me` | HTTP 200 with `{"profileId":"employee-1","doctorCommissions":true}`. |
+| `GET /api/staff` | A JSON array containing the active employee with that exact ID and a [recognized role](../frontend/src/app/core/models.ts). Include the dentists available for assignment. |
+| The other 25 list requests | JSON arrays, including the three `?deleted=true` lists. Return `[]` for an empty list. A 404, a wrapped object such as `{"items":[]}` or an HTML fallback prevents startup. |
+| Requests after the shell opens | [View queries](#dashboards-reports-search-and-alerts) use the current filters. For example, an administrator on the dashboard needs the overview and alert responses. |
 
 For a test clinic with an administrator and one dentist, the staff list can look like this.
 
@@ -33,11 +33,11 @@ For a test clinic with an administrator and one dentist, the staff list can look
 ]
 ```
 
-If the app fails before showing a page, inspect the first failed list and confirm the response body, status and revision. If all lists succeed, compare `profileId` with the staff row's `id`, `active` and `role`. See [session and revisions](#session-and-revisions) for conflict handling.
+If the app fails before showing a page, inspect the first failed list and confirm the response body and status. If all lists succeed, compare `profileId` with the staff row's `id`, `active` and `role`. See [session and saves](#session-and-saves) for conflict handling.
 
 ## Where to connect each feature
 
-Each Angular service next to its feature owns the HTTP paths, verbs and payloads for that area. To wire up a patients controller, open [patients.api.ts](../frontend/src/app/features/patients/patients.api.ts). Its `listPatients`, `create`, `update`, `remove` and `restore` methods correspond to the operations below. The shared [API client](../frontend/src/app/core/api/api-client.ts) supplies the base URL, revision headers and HTTP transport. The store calls the appropriate feature method when a form is submitted.
+Each Angular service next to its feature owns the HTTP paths, verbs and payloads for that area. To wire up a patients controller, open [patients.api.ts](../frontend/src/app/features/patients/patients.api.ts). Its `listPatients`, `create`, `update`, `remove` and `restore` methods correspond to the operations below. The shared [API client](../frontend/src/app/core/api/api-client.ts) supplies the base URL and HTTP transport. The store calls the appropriate feature method when a form is submitted.
 
 All paths in these tables are relative to `/api`. Every list GET returns a JSON array. Read permissions apply to nested fields as well as records. For listings outside the employee's visibility, return an empty array so the shared dashboard, search and reports can initialize. Authorize each write separately on the server.
 
@@ -61,7 +61,7 @@ The patient, invoice and lab-order list endpoints also accept `?deleted=true` fo
 
 ## Dashboards, reports, search and alerts
 
-These GET requests run when their view is in use. Filters go in query parameters; the client re-requests the view when the filter or session revision changes. The feature files linked below define the JSON response types. Serve only results visible to the authenticated employee, including search suggestions, alert counts and financial aggregates.
+These GET requests run when their view is in use. Views refresh when filters change or the workspace publishes saved records. The feature files linked below define the JSON response types. Serve only results visible to the authenticated employee, including search suggestions, alert counts and financial aggregates.
 
 | Screen | GET path and query | Response |
 | --- | --- | --- |
@@ -73,23 +73,23 @@ These GET requests run when their view is in use. Filters go in query parameters
 
 The profile, order detail, invoice detail and patient chart screens share their feature's resource service and the authorized records held in memory. The [screen directory](features.md) maps every application route to its owning component. Language, appearance, printing and Excel file creation run in the browser.
 
-## Session and revisions
+## Session and saves
 
-The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1","doctorCommissions":true}` with a strong HTTP `ETag`, for example `"r41"`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup for forms, record details and cross-feature lookups.
+The .NET service establishes a signed-in session before Angular opens. `GET /api/me` returns `{"profileId":"employee-1","doctorCommissions":true}`. The staff list must contain the corresponding active employee. The connected client currently loads the authorized lists at startup for forms, record details and cross-feature lookups.
 
-The ETag identifies the revision of the clinic data visible to that session. Treat it as opaque and bind it to the employee, clinic and visibility scope. Each record list GET and record write carries the current revision in `If-Match`. Read the requested revision or reject it with 412. Compare the revision and commit all effects of a write in one database transaction, then return a successful response with the new strong ETag. The frontend uses this tag to re-read the affected lists and displays their canonical records. Return `Cache-Control: no-store` on private responses.
+Angular sends one write at a time. Validate the operation, commit its related changes in one transaction and return a successful response, such as 201 for a new record or 204 for an update with no body. Angular reads the affected lists again before starting the next save. Return `Cache-Control: no-store` on private responses.
 
-Use HTTP 401 for an expired session, 403 for a denied action, and 400 or 422 with a user-facing Problem Details `detail` for validation. On conflict (409 or 412), a lost response, or a failed read after a commit, the client asks for a reload before another save. Configure ASP.NET Core to issue and validate Angular's same-origin `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header alongside the HTTP-only session cookie.
+Use HTTP 401 for an expired session, 403 for a denied action, and 400 or 422 with a user-facing Problem Details `detail` for validation. On conflict (409), a lost response, or a failed read after a commit, the client asks for a reload before another save. Configure ASP.NET Core to issue and validate Angular's same-origin `XSRF-TOKEN` cookie and `X-XSRF-TOKEN` header alongside the HTTP-only session cookie.
 
 ### Clinic pay structure
 
-The setting applies to everyone in one clinic. Only a clinic administrator can update it. The client sends the current `If-Match`, then verifies the setting and returned revision with a fresh `GET /api/me`. Omitting the boolean preserves the commission workflow for older servers.
+The setting applies to everyone in one clinic. Only a clinic administrator can update it. The client verifies the setting with a fresh `GET /api/me`. Omitting the boolean preserves the commission workflow for older servers.
 
 While disabled, accept invoices and staff updates without commission fields. Skip new earnings and reject rate and payout updates on the server. Keep authorized historical transactions available for balances, existing invoice locks and net cash totals. Omit commission breakdowns from reports. Salaries use the regular expenses workflow.
 
 ## Create a patient
 
-The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`. Angular sends this patient directly as JSON in `POST /api/patients` with `If-Match: "r41"`.
+The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`. Angular sends this patient directly as JSON in `POST /api/patients`.
 
 ```json
 {
@@ -100,7 +100,7 @@ The form calls `ClinicStore.savePatient()`, which selects `PatientsApi.create()`
 }
 ```
 
-Validate the request, persist the supplied stable ID, and return 201 with the new `ETag: "r42"`. Angular then reads `GET /api/patients` using `If-Match: "r42"`. Editing the same patient uses PUT with their ID in the URL. Record writes may return an empty body. Use camelCase, string IDs, integer fils (1,000 fils per JOD) and YYYY-MM-DD date-only values. See [clinic types](../frontend/src/app/core/models.ts), [accounting types](../frontend/src/app/core/accounts.ts) and [laboratory types](../frontend/src/app/core/laboratory.ts).
+Validate the request, persist the supplied stable ID, and return 201. Angular then reads `GET /api/patients`. Editing the same patient uses PUT with their ID in the URL. Record writes may return an empty body. Use camelCase, string IDs, integer fils (1,000 fils per JOD) and YYYY-MM-DD date-only values. See [clinic types](../frontend/src/app/core/models.ts), [accounting types](../frontend/src/app/core/accounts.ts) and [laboratory types](../frontend/src/app/core/laboratory.ts).
 
 ## Operations that affect several records
 
@@ -117,13 +117,13 @@ Each user action sends one business write. Recording an insurer payment calls `P
 | Stage a laboratory file | POST a multipart field named `file` to `/lab-files`. Return 201 with `{"id":"file-123"}`. |
 | Read a laboratory file | GET `/lab-files/{id}` returns the bytes. |
 
-File transport is session-authorized separately from the revisioned record lists. Patient-file writes and staged uploads do not advance the record-list revision. Claim staged lab uploads atomically when their owning directory entry, order or note is saved. Check ownership and expire unclaimed files.
+Authorize file requests against the signed-in session. Claim staged lab uploads atomically when their owning directory entry, order or note is saved. Check ownership and expire unclaimed files.
 
 ## First integration check
 
 1. Start the API and Angular in connected mode with a signed-in test employee. Inspect `GET /api/me` and the authorized resource lists.
 2. Add a fictional patient. Inspect the POST, reload the browser and find that patient. Edit, delete and restore the unused record.
-3. Open two tabs at the same revision. Save in the first, then try saving in the second. Verify that the stale write is rejected.
+3. Return 204 for a successful edit. Confirm that Angular requests the affected list and displays the saved values without a manual reload.
 4. Record a payment or book a waiting-list patient. Confirm there is one business write and the linked records agree after reloading.
 5. Upload and download a patient attachment, then attach a file to a lab order and reopen it.
 

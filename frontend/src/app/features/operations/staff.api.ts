@@ -9,12 +9,12 @@ const rates = '/doctor-rates';
 @Injectable({ providedIn: 'root' })
 export class StaffApi {
   private readonly client = inject(ApiClient);
-  async listStaff(etag: string) {
-    const people = await this.client.list<Omit<Staff, 'name'>>(staff, etag);
+  async listStaff() {
+    const people = await this.client.list<Omit<Staff, 'name'>>(staff);
     return people.map(readPerson);
   }
-  listRates(etag: string) {
-    return this.client.list<DoctorCommissionSettings>(rates, etag);
+  listRates() {
+    return this.client.list<DoctorCommissionSettings>(rates);
   }
 
   save(employee: Staff, existing: boolean, rate?: DoctorCommissionSettings) {

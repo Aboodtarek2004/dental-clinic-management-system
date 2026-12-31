@@ -7,11 +7,11 @@ const receipts = '/purchase-receipts';
 @Injectable({ providedIn: 'root' })
 export class PurchasesApi {
   private readonly client = inject(ApiClient);
-  listPurchases(etag: string) {
-    return this.client.list<PurchaseInvoice>(purchases, etag);
+  listPurchases() {
+    return this.client.list<PurchaseInvoice>(purchases);
   }
-  listReceipts(etag: string) {
-    return this.client.list<StockReceipt>(receipts, etag);
+  listReceipts() {
+    return this.client.list<StockReceipt>(receipts);
   }
   purchase(row: PurchaseInvoice) {
     return this.client.write('POST', purchases, row);

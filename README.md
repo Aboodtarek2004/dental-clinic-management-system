@@ -74,7 +74,7 @@ Use the language switch in the sidebar or mobile header to change between Englis
 | Find a screen, URL or permitted role | [Features and routes](docs/features.md) |
 | Follow a booking through Angular | [Frontend architecture and worked example](frontend/README.md#follow-an-appointment-from-click-to-calendar) |
 | Trace patient balances, lab costs and commissions | [Records and workflows](docs/data-and-workflows.md) |
-| Connect the frontend to .NET | [HTTP endpoints, session, revisions and example JSON](docs/backend-integration.md) |
+| Connect the frontend to .NET | [HTTP endpoints, session, saves and example JSON](docs/backend-integration.md) |
 | Inspect a SQL Server schema offline | [SQL explorer instructions and sample](docs/backend-integration.md#inspect-a-sql-server-schema) |
 | Test and submit a change | [Contribution and review guide](CONTRIBUTING.md) |
 
@@ -85,8 +85,8 @@ Use the language switch in the sidebar or mobile header to change between Englis
 | npm cannot find `package.json` | Run npm commands inside `frontend/`, the directory containing the [package manifest](frontend/package.json). |
 | Port 4201 is busy | Stop the other development server or run `npm start -- --port 4202` and open the address printed in the terminal. The new port has its own demo data. |
 | A sidebar item is missing or a direct URL redirects | Check the selected staff profile. The [feature guide](docs/features.md) lists the roles that can open each area. |
-| The API workspace fails to open | Check the status of `GET /api/me`. A 401 requires a signed-in session. For a connection failure, check the API listener and proxy target. A 200 response must match the [session contract](docs/backend-integration.md#session-and-revisions). |
-| The API asks for a reload after a save | Reload and check the record before retrying. A stale revision or an interrupted response can trigger this message. |
+| The API workspace fails to open | Check the status of `GET /api/me`. A 401 requires a signed-in session. For a connection failure, check the API listener and proxy target. A 200 response must match the [session contract](docs/backend-integration.md#session-and-saves). |
+| The API asks for a reload after a save | Reload and check the record before retrying. A conflict or an interrupted response can trigger this message. |
 | A teammate sees different demo records | Each browser origin has its own data. Use the same host and port to reopen your demo, or a fresh browser profile to reproduce the initial seed. |
 
 ## Verify a change

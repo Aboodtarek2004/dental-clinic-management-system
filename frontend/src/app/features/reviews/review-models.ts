@@ -18,7 +18,6 @@ export interface ReviewSettings {
 export interface SettingsDocument {
   settings: ReviewSettings;
   defaults: ReviewSettings;
-  revision: string;
 }
 export interface FrozenQuestion extends QuestionText {
   id: string;

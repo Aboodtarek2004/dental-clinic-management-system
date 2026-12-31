@@ -13,10 +13,9 @@ const waiting = '/waiting-list';
 @Injectable({ providedIn: 'root' })
 export class AppointmentsApi {
   private readonly client = inject(ApiClient);
-  listAppointments(etag: string) {
+  listAppointments() {
     return this.client.list<Appointment>(
       appointments,
-      etag,
       (row) =>
         appointmentStatuses.includes(row?.status) &&
         visitTypes.includes(row.type) &&
@@ -26,8 +25,8 @@ export class AppointmentsApi {
           )),
     );
   }
-  listWaiting(etag: string) {
-    return this.client.list<WaitEntry>(waiting, etag, (row) => visitTypes.includes(row?.type));
+  listWaiting() {
+    return this.client.list<WaitEntry>(waiting, (row) => visitTypes.includes(row?.type));
   }
 
   save(row: Appointment, existing: boolean, waitingId?: string) {

@@ -8,8 +8,8 @@ const plans = '/treatment-plans';
 @Injectable({ providedIn: 'root' })
 export class PlansApi {
   private readonly client = inject(ApiClient);
-  listPlans(etag: string) {
-    return this.client.list<Plan>(plans, etag, (row) => planStatuses.includes(row?.status));
+  listPlans() {
+    return this.client.list<Plan>(plans, (row) => planStatuses.includes(row?.status));
   }
 
   save(row: Plan, existing: boolean) {

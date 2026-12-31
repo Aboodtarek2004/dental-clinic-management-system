@@ -89,7 +89,7 @@ describe('administrative review workflow', () => {
     expect(doc.settings.comments).toBe(false);
     expect(questionnaire(doc.settings).questions).toHaveLength(2);
     expect(settingsIssue({ ...doc.settings, questions: [] })).toBeTruthy();
-    await expect(service.save(doc.settings, 'stale')).rejects.toThrow();
+    await expect(service.save({ ...doc.settings, questions: [] })).rejects.toThrow();
     b.add();
     b.finished.emit(false);
     expect((await service.settings()).settings.questions).toHaveLength(8);
@@ -107,7 +107,7 @@ describe('administrative review workflow', () => {
     changed.questions[1].text = 'Replacement';
     changed.limit = 3;
     changed.comments = false;
-    await service.save(changed, doc.revision);
+    await service.save(changed);
     expect(await service.preview(plan, id)).toEqual(before);
     const score = reply(before);
     score.answers[0].rating = 1;
@@ -115,7 +115,7 @@ describe('administrative review workflow', () => {
     await expect(service.simulate(plan, id, link.expiresAt, score)).rejects.toThrow();
     await expect(service.issue(plan, id, true)).rejects.toThrow();
     const updated = await service.settings();
-    await service.save(restoreQuestions(updated.settings, updated.defaults), updated.revision);
+    await service.save(restoreQuestions(updated.settings, updated.defaults));
     const detail = await service.detail(id);
     expect(detail.average).toBe(3.5);
     expect(detail.snapshot.questions).toEqual(before.questions);
@@ -180,7 +180,7 @@ describe('administrative review workflow', () => {
     expect(source.statistics({ ...query, notes: 'with' }).eligible).toBeNull();
     const doc = source.settings();
     doc.settings.questions[0].text = 'Different question';
-    source.save(doc.settings, doc.revision);
+    source.save(doc.settings);
     const id = 'PL-0104-s1';
     source.submit(id, source.begin(id, false).expiresAt, reply(source.preview(id)));
     expect(source.statistics(query).mixedForms).toBe(true);

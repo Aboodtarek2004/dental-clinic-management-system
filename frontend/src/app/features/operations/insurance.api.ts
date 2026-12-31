@@ -8,14 +8,14 @@ const claims = '/insurance/claims';
 @Injectable({ providedIn: 'root' })
 export class InsuranceApi {
   private readonly client = inject(ApiClient);
-  listProviders(etag: string) {
-    return this.client.list<Provider>(providers, etag);
+  listProviders() {
+    return this.client.list<Provider>(providers);
   }
-  listPolicies(etag: string) {
-    return this.client.list<Policy>(policies, etag);
+  listPolicies() {
+    return this.client.list<Policy>(policies);
   }
-  listClaims(etag: string) {
-    return this.client.list<Claim>(claims, etag);
+  listClaims() {
+    return this.client.list<Claim>(claims);
   }
   saveProvider(row: Provider, existing: boolean) {
     return this.client.write(

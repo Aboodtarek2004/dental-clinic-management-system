@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, InjectionToken, Injector } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { API_BASE, ApiClient, apiError, revision } from '../../core/api/api-client';
+import { API_BASE, ApiClient, apiError } from '../../core/api/api-client';
 import { ClinicStore } from '../../core/clinic-store';
 import { unavailable } from '../../core/records/guards';
 import {
@@ -23,7 +23,7 @@ export const REVIEW_ORIGIN = new InjectionToken<string>('Clinic review origin', 
   factory: () => location.origin,
 });
 
-/** Staff endpoints only. The form has its own ETag, independent of the clinical workspace. */
+/** Staff endpoints only. */
 @Injectable({ providedIn: 'root' })
 export class ReviewService {
   readonly store = inject(ClinicStore);
@@ -54,7 +54,7 @@ export class ReviewService {
     if (!this.plan(planId).sessions.some((s) => s.id === id && !s.labOrderId))
       throw new Error(unavailable);
   }
-  private request<T>(method: 'GET' | 'POST', path: string, body?: unknown) {
+  private request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown) {
     return firstValueFrom(
       this.http.request<T>(method, this.base + path, { body, cache: 'no-store', timeout: 30000 }),
     ).catch((e) => {
@@ -64,25 +64,15 @@ export class ReviewService {
   async settings(): Promise<SettingsDocument> {
     this.admin();
     if (this.offline) return (await this.demo()).settings();
-    try {
-      const reply = await firstValueFrom(
-        this.http.get<Omit<SettingsDocument, 'revision'>>(this.base + '/review-form', {
-          observe: 'response',
-          cache: 'no-store',
-          timeout: 30000,
-        }),
-      );
-      if (!reply.body) throw new Error('Could not load review settings.');
-      return { ...reply.body, revision: revision(reply) };
-    } catch (e) {
-      throw apiError(e);
-    }
+    const form = await this.request<SettingsDocument>('GET', '/review-form');
+    if (!form?.settings || !form.defaults) throw new Error('Could not load review settings.');
+    return form;
   }
-  async save(settings: ReviewSettings, etag: string) {
+  async save(settings: ReviewSettings) {
     this.admin();
     const issue = settingsIssue(settings);
     if (issue) throw new Error(issue);
-    if (this.offline) return (await this.demo()).save(settings, etag);
+    if (this.offline) return (await this.demo()).save(settings);
     // One ordered replacement: no partial updates if a reorder or archive fails.
     const questions = settings.questions.map(
       ({ id, text, textAr, required, active, archived }, index) => ({
@@ -95,17 +85,7 @@ export class ReviewService {
         displayOrder: index + 1,
       }),
     );
-    try {
-      await firstValueFrom(
-        this.http.put<void>(
-          this.base + '/review-form',
-          { ...settings, questions },
-          { headers: { 'If-Match': etag }, timeout: 30000 },
-        ),
-      );
-    } catch (e) {
-      throw apiError(e);
-    }
+    await this.request<void>('PUT', '/review-form', { ...settings, questions });
   }
 
   // Sibling session rows share one request per open plan, never cache a bearer link.

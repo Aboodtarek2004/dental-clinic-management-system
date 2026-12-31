@@ -41,15 +41,15 @@ function validHistory(row: MedicalHistoryEntry) {
 @Injectable({ providedIn: 'root' })
 export class PatientsApi {
   private readonly client = inject(ApiClient);
-  private async list(path: string, etag: string) {
-    const rows = await this.client.list<Omit<Patient, 'name'>>(path, etag, validPatientCodes);
+  private async list(path: string) {
+    const rows = await this.client.list<Omit<Patient, 'name'>>(path, validPatientCodes);
     return rows.map(readPerson);
   }
-  listPatients(etag: string) {
-    return this.list(patients, etag);
+  listPatients() {
+    return this.list(patients);
   }
-  listDeleted(etag: string) {
-    return this.list(patients + '?deleted=true', etag);
+  listDeleted() {
+    return this.list(patients + '?deleted=true');
   }
   remove(id: string) {
     return this.client.write('DELETE', itemPath(patients, id));
@@ -57,21 +57,20 @@ export class PatientsApi {
   restore(id: string) {
     return this.client.write('POST', itemPath(patients, id) + '/restore');
   }
-  listNotes(etag: string) {
-    return this.client.list<ClinicalNote>(notes, etag);
+  listNotes() {
+    return this.client.list<ClinicalNote>(notes);
   }
-  listFindings(etag: string) {
+  listFindings() {
     return this.client.list<Finding>(
       findings,
-      etag,
       (row) =>
         (row?.condition === null || conditions.includes(row?.condition)) &&
         (row.surface == null || toothSurfaces.includes(row.surface)),
     );
   }
 
-  listMedicalHistory(etag: string) {
-    return this.client.list<MedicalHistoryEntry>(historyPath, etag, validHistory);
+  listMedicalHistory() {
+    return this.client.list<MedicalHistoryEntry>(historyPath, validHistory);
   }
   saveMedicalHistory(row: MedicalHistoryEntry, existing: boolean) {
     const path = itemPath(patients, row.patientId) + historyPath;

@@ -7,11 +7,11 @@ const doctorPayments = '/doctor-payments';
 @Injectable({ providedIn: 'root' })
 export class DoctorsApi {
   private readonly client = inject(ApiClient);
-  listEarnings(etag: string) {
-    return this.client.list<DoctorEarning>(earnings, etag);
+  listEarnings() {
+    return this.client.list<DoctorEarning>(earnings);
   }
-  listDoctorPayments(etag: string) {
-    return this.client.list<DoctorPayment>(doctorPayments, etag);
+  listDoctorPayments() {
+    return this.client.list<DoctorPayment>(doctorPayments);
   }
   recordPayment(id: string, payment: CashPayment) {
     return this.client.write('POST', itemPath('/doctors', id) + '/payments', payment);

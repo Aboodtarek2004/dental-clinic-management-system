@@ -14,14 +14,14 @@ const labOrders = '/lab-orders';
 @Injectable({ providedIn: 'root' })
 export class LaboratoriesApi {
   private readonly client = inject(ApiClient);
-  listLaboratories(etag: string) {
-    return this.client.list<Laboratory>(laboratories, etag);
+  listLaboratories() {
+    return this.client.list<Laboratory>(laboratories);
   }
-  listLabOrders(etag: string) {
-    return this.client.list<LabOrder>(labOrders, etag);
+  listLabOrders() {
+    return this.client.list<LabOrder>(labOrders);
   }
-  listDeleted(etag: string) {
-    return this.client.list<LabOrder>(labOrders + '?deleted=true', etag);
+  listDeleted() {
+    return this.client.list<LabOrder>(labOrders + '?deleted=true');
   }
   remove(id: string) {
     return this.client.write('DELETE', itemPath(labOrders, id));

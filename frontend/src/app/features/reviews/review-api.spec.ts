@@ -45,24 +45,25 @@ describe('connected review resources', () => {
   });
   afterEach(() => http.verify());
 
-  it('loads the API defaults and sends one conditional form revision in display order', async () => {
+  it('loads the API defaults and saves the ordered form without conditional headers', async () => {
     const load = service.settings();
     const initial = defaultQuestions();
     initial.questions = initial.questions.slice(0, 2);
     const req = http.expectOne('/api/review-form');
-    req.flush({ settings: initial, defaults: initial }, { headers: { ETag: '"f5"' } });
+    expect(req.request.headers.has('If-Match')).toBe(false);
+    req.flush({ settings: initial, defaults: initial });
     const doc = await load;
     expect(doc.defaults.questions).toHaveLength(2);
     doc.settings.questions.reverse();
-    const save = service.save(doc.settings, doc.revision);
+    const save = service.save(doc.settings);
     const write = http.expectOne('/api/review-form');
     expect(write.request.method).toBe('PUT');
-    expect(write.request.headers.get('If-Match')).toBe('"f5"');
+    expect(write.request.headers.has('If-Match')).toBe(false);
     expect(write.request.body.questions[0]).toMatchObject({
       displayOrder: 1,
       text: 'Quality of service and treatment',
     });
-    write.flush(null);
+    write.flush(null, { status: 204, statusText: 'No Content' });
     await save;
   });
   it('shares one status request across a plan and sends only the session key for issuance and replacement', async () => {

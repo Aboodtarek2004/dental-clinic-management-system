@@ -111,12 +111,11 @@ export class ReviewBuilder {
     this.over.set(-1);
   }
   async save() {
-    const doc = this.document.value();
-    if (this.issue() || this.saving() || !doc) return;
+    if (this.issue() || this.saving() || !this.document.hasValue()) return;
     this.saving.set(true);
     this.error.set('');
     try {
-      await this.service.save(this.draft(), doc.revision);
+      await this.service.save(this.draft());
       this.finished.emit(true);
     } catch (e) {
       this.error.set(e instanceof Error ? e.message : 'Could not save the review form.');

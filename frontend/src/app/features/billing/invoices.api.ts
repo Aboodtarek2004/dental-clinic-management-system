@@ -6,11 +6,11 @@ const invoices = '/invoices';
 @Injectable({ providedIn: 'root' })
 export class InvoicesApi {
   private readonly client = inject(ApiClient);
-  listInvoices(etag: string) {
-    return this.client.list<Invoice>(invoices, etag);
+  listInvoices() {
+    return this.client.list<Invoice>(invoices);
   }
-  listDeleted(etag: string) {
-    return this.client.list<Invoice>(invoices + '?deleted=true', etag);
+  listDeleted() {
+    return this.client.list<Invoice>(invoices + '?deleted=true');
   }
   remove(id: string) {
     return this.client.write('DELETE', itemPath(invoices, id));

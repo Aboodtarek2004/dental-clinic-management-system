@@ -10,9 +10,8 @@ export function featureQuery<T>(path: string, params: () => Record<string, strin
   const store = inject(ClinicStore);
   return httpResource<T>(() => {
     const filters = params();
-    const etag = store.revision();
-    return filters && etag
-      ? { url: base + path, params: filters, headers: { 'If-Match': etag }, timeout: 30000 }
-      : undefined;
+    // The workspace starts empty and publishes fresh records after each successful save.
+    if (!filters || !store.data().staff.length) return undefined;
+    return { url: base + path, params: filters, cache: 'no-store', timeout: 30000 };
   });
 }

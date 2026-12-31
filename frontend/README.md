@@ -70,7 +70,7 @@ Start in [ClinicStore](src/app/core/clinic-store.ts) to follow a write from a sc
 
 [ClinicStore](src/app/core/clinic-store.ts) is a root-provided Angular service. In API mode it loads the signed-in employee and records from the [session service](src/app/core/api/session.api.ts) and [feature API services](../docs/backend-integration.md#where-to-connect-each-feature). In demo mode [DemoWorkspace](src/app/core/demo-workspace.ts) builds fictional records using [seed.ts](src/app/core/seed.ts) and [account-seed.ts](src/app/core/account-seed.ts), then overlays the collections saved in this browser. Pages read the store's read-only `data` signal or derived signals such as `plans`, `lowStock` and `pendingClaims`. A page can keep its search query or open dialog in a local signal.
 
-A write goes through `ClinicStore.mutate(current => next)`. The callback checks the latest records and returns new versions of the affected collections. The store persists those collections together and publishes the new state. Angular `computed()` values then refresh dependent views. In demo mode, Web Locks serialize commits across tabs where available, and storage events reload changes. In API mode, the server checks the revision and returns the committed records.
+A write goes through `ClinicStore.mutate(current => next)`. The callback checks the latest records and returns new versions of the affected collections. The store persists those collections together and publishes the new state. Angular `computed()` values then refresh dependent views. In demo mode, Web Locks serialize commits across tabs where available, and storage events reload changes. In API mode, the client reloads the affected lists after each successful write.
 
 ```mermaid
 flowchart TD
@@ -114,7 +114,7 @@ Consider an invoice for ten units at 18 JOD each. The UI exposes three actions b
 
 A clinic administrator can choose **Staff → Pay structure → Fixed salary** for the entire clinic. This bypasses commission entry, removes the compensation views and stops new commission postings. Enter salaries manually under **Expenses → Salaries**. Existing earnings and payments remain in the financial totals. Selecting **Invoice commission** restores the detailed views. The demo stores this choice per workspace. A missing `doctorCommissions` flag preserves the existing commission workflow.
 
-In API mode, return the clinic's boolean `doctorCommissions` in `GET /me` for every role. The administrator saves with `PUT /settings/doctor-commissions` and a JSON body such as `{"enabled":false}`. Use the same `If-Match` and response `ETag` as other writes. The client reloads `/me` to verify the change. Enforce administrator access and the pay structure on the server. In salary mode accept invoices without commission terms, skip commission postings, reject new rate and payout writes, and keep authorized history available for existing balances and invoice locks. Omit commission breakdowns from reports while retaining historical transactions in the totals.
+In API mode, return the clinic's boolean `doctorCommissions` in `GET /me` for every role. The administrator saves with `PUT /settings/doctor-commissions` and a JSON body such as `{"enabled":false}`. The client reloads `/me` to verify the change. Enforce administrator access and the pay structure on the server. In salary mode accept invoices without commission terms, skip commission postings, reject new rate and payout writes, and keep authorized history available for existing balances and invoice locks. Omit commission breakdowns from reports while retaining historical transactions in the totals.
 
 ### Names and expenses
 
@@ -155,7 +155,7 @@ The optional [API adapter](src/app/features/patients/patients.api.ts) assumes th
 | --- | --- |
 | `GET /medical-history` | Return the authorized list with numeric IDs and type codes. Existing `/clinical-notes` rows are shown separately in the timeline. Return each note in one collection only. |
 | `POST /patients/{patientId}/medical-history` | Create an entry and assign its history ID on the server. Patient registration can include a `medicalHistory` array in the same transaction. |
-| `PUT /patients/{patientId}/medical-history/{historyId}` | Edit the entry, retaining its ID, owner and recording time. History writes follow the workspace revision protocol. |
+| `PUT /patients/{patientId}/medical-history/{historyId}` | Edit the entry, retaining its ID, owner and recording time. The client reloads the history after saving. |
 | `POST /patients/{patientId}/files` | Accept multipart `file` with optional `historyId`. Include the nullable link in the files list. |
 | `PUT /patients/{patientId}/files/{fileId}/history` | Change the link using `historyId` and `previousHistoryId`. A null target removes the link. Reject stale updates and cross-patient references. |
 

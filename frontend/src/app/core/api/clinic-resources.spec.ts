@@ -1,3 +1,4 @@
+import { alertsQuery } from '../../features/alerts/alerts.api';
 import {
   VisitType,
   AppointmentStatus,
@@ -62,8 +63,6 @@ describe('connected clinic workspace', () => {
   let http: HttpTestingController;
   const me = '/api/me';
   const patients = '/api/patients';
-  const etag = { ETag: '"v1"' };
-  const updated = { ETag: '"v2"' };
   // Resume the callbacks scheduled by the HTTP promise and the serialized save queue.
   const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
   beforeEach(() => {
@@ -88,12 +87,14 @@ describe('connected clinic workspace', () => {
   });
   async function load(staff: Staff[] = [person], collections: Record<string, object[]> = {}) {
     const pending = store.initialize();
-    http.expectOne({ method: 'GET', url: me }).flush({ profileId: person.id }, { headers: etag });
+    const session = http.expectOne({ method: 'GET', url: me });
+    expect(session.request.headers.has('If-Match')).toBe(false);
+    session.flush({ profileId: person.id });
     await tick();
     const requests = http.match((r) => r.method === 'GET');
     expect(requests.some((r) => r.request.url === patients)).toBe(true);
     for (const req of requests) {
-      expect(req.request.headers.get('If-Match')).toBe(etag.ETag);
+      expect(req.request.headers.has('If-Match')).toBe(false);
       req.flush(
         req.request.url === patients
           ? [patient]
@@ -109,17 +110,17 @@ describe('connected clinic workspace', () => {
     async (existing) => {
       const staff = TestBed.inject(ClinicResources).staff;
       const { name, ...fields } = person;
-      const list = staff.listStaff(etag.ETag);
+      const list = staff.listStaff();
       http.expectOne('/api/staff').flush([fields]);
       expect(await list).toEqual([person]);
-      const save = staff.save(person, existing).send(etag.ETag);
+      const save = staff.save(person, existing).send();
       const request = http.expectOne({
         method: existing ? 'PUT' : 'POST',
         url: existing ? '/api/staff/' + person.id : '/api/staff',
       });
       expect(request.request.body).not.toHaveProperty('name');
       expect(request.request.body).toMatchObject(fields);
-      request.flush(null, { headers: updated });
+      request.flush(null);
       await save;
     },
   );
@@ -129,13 +130,11 @@ describe('connected clinic workspace', () => {
     const pending = store.setDoctorCommissions(false);
     await tick();
     const change = http.expectOne({ method: 'PUT', url: '/api/settings/doctor-commissions' });
-    expect(change.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(change.request.headers.has('If-Match')).toBe(false);
     expect(change.request.body).toEqual({ enabled: false });
-    change.flush(null, { headers: updated });
+    change.flush(null);
     await tick();
-    http
-      .expectOne(me)
-      .flush({ profileId: person.id, doctorCommissions: false }, { headers: updated });
+    http.expectOne(me).flush({ profileId: person.id, doctorCommissions: false });
     await pending;
     expect(store.commissions()).toBe(false);
     const invoice = store.issueInvoice({
@@ -151,8 +150,8 @@ describe('connected clinic workspace', () => {
     await tick();
     const post = http.expectOne({ method: 'POST', url: '/api/invoices' });
     expect(post.request.body).not.toHaveProperty('doctorCommission');
-    expect(post.request.headers.get('If-Match')).toBe(updated.ETag);
-    post.flush(null, { headers: { ETag: '"v3"' } });
+    expect(post.request.headers.has('If-Match')).toBe(false);
+    post.flush(null);
     await tick();
     http.expectOne('/api/invoices').flush([post.request.body]);
     await invoice;
@@ -189,6 +188,37 @@ describe('connected clinic workspace', () => {
     ]);
     expect(fixture.componentInstance.cards()).toEqual([{ label: 'Net cash flow', value: -15.3 }]);
   });
+  it('refreshes active queries only after saved records have been read back', async () => {
+    const alerts = TestBed.runInInjectionContext(() => alertsQuery(() => '2026-01-02'))!;
+    TestBed.tick();
+    await tick();
+    const url = '/api/alerts?date=2026-01-02';
+    http.expectNone(url);
+    await load();
+    TestBed.tick();
+    await tick();
+    const counts = { labFollowUp: 0, pendingClaims: 0, lowStock: 0, pendingVisits: 1 };
+    http.expectOne(url).flush(counts);
+    await tick();
+    expect(alerts.value()?.pendingVisits).toBe(1);
+
+    const edit = store.savePatient({ ...patient, firstName: 'Renamed' });
+    await tick();
+    const put = http.expectOne({ method: 'PUT', url: patients + '/p1' });
+    expect(put.request.headers.has('If-Match')).toBe(false);
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    await tick();
+    http.expectNone(url);
+    http.expectOne(patients).flush([{ ...patient, firstName: 'Renamed' }]);
+    await edit;
+    TestBed.tick();
+    await tick();
+    const refresh = http.expectOne(url);
+    expect(refresh.request.headers.has('If-Match')).toBe(false);
+    refresh.flush({ ...counts, pendingVisits: 2 });
+    await tick();
+    expect(alerts.value()?.pendingVisits).toBe(2);
+  });
   it('requests the selected report and disables export after a failed filter change', async () => {
     await load();
     const fixture = TestBed.createComponent(Reports);
@@ -200,7 +230,7 @@ describe('connected clinic workspace', () => {
     const req = http.expectOne((r) => r.url === '/api/reports');
     expect(req.request.params.get('start')).toBe('2026-12-02');
     expect(req.request.params.get('end')).toBe('2026-12-02');
-    expect(req.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(req.request.headers.has('If-Match')).toBe(false);
     req.flush({
       metrics: [],
       sections: [{ title: 'Clinic activity', columns: ['Count'], rows: [[75]] }],
@@ -325,7 +355,7 @@ describe('connected clinic workspace', () => {
     await tick();
     const post = http.expectOne({ method: 'POST', url: '/api/expenses' });
     expect(post.request.body).toEqual({ ...row, initialPayment: p });
-    post.flush(null, { headers: updated });
+    post.flush(null);
     await tick();
     http.expectOne('/api/expenses').flush([row]);
     http.expectOne('/api/expense-payments').flush([{ ...p, expenseId: row.id }]);
@@ -351,7 +381,7 @@ describe('connected clinic workspace', () => {
       url: '/api/expenses/' + row.id + '/payments/p1/void',
     });
     expect(post.request.body).toEqual({ reason: 'duplicate', expectedBalance: 0 });
-    post.flush(null, { headers: updated });
+    post.flush(null);
     await tick();
     http
       .expectOne('/api/expense-payments')
@@ -359,7 +389,7 @@ describe('connected clinic workspace', () => {
     await pending;
     expect(financialSummary(store.data()).expensesPaid).toBe(0);
   });
-  it('updates an expense by ID with the current revision and reloads the server row', async () => {
+  it('updates an expense by ID and reloads the server row', async () => {
     const original = createDemo(store.today()).expenses[0];
     await load([person], { '/api/expenses': [original] });
     const changed = { ...original, amount: 124125 };
@@ -367,12 +397,12 @@ describe('connected clinic workspace', () => {
     await tick();
     const put = http.expectOne({ method: 'PUT', url: '/api/expenses/' + original.id });
     expect(put.request.body).toEqual(changed);
-    expect(put.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(put.request.headers.has('If-Match')).toBe(false);
     expect(store.data().expenses[0]).toEqual(original);
-    put.flush(null, { headers: updated });
+    put.flush(null);
     await tick();
     const get = http.expectOne({ method: 'GET', url: '/api/expenses' });
-    expect(get.request.headers.get('If-Match')).toBe(updated.ETag);
+    expect(get.request.headers.has('If-Match')).toBe(false);
     get.flush([changed]);
     await pending;
     expect(store.data().expenses).toEqual([changed]);
@@ -385,12 +415,12 @@ describe('connected clinic workspace', () => {
     const id = post.request.body.id;
     const { name, ...fields } = patient;
     expect(post.request.body).toEqual({ ...fields, id });
-    expect(post.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(post.request.headers.has('If-Match')).toBe(false);
     expect(store.patient(id)).toBeUndefined();
-    post.flush(null, { status: 201, statusText: 'Created', headers: updated });
+    post.flush(null, { status: 201, statusText: 'Created' });
     await tick();
     const get = http.expectOne({ method: 'GET', url: patients });
-    expect(get.request.headers.get('If-Match')).toBe(updated.ETag);
+    expect(get.request.headers.has('If-Match')).toBe(false);
     get.flush([{ ...fields, id, firstName: 'Canonical' }]);
     expect(await pending).toBe(id);
     expect(store.patient(id)?.name).toBe('Canonical Nour Saad');
@@ -408,14 +438,14 @@ describe('connected clinic workspace', () => {
       middleName: 'Nour',
       lastName: 'Saad',
     });
-    put.flush(null, { headers: updated });
+    put.flush(null);
     await tick();
     http.expectOne(patients).flush([canonical]);
     await edit;
     await tick();
     const del = http.expectOne({ method: 'DELETE', url: patients + '/p1' });
-    expect(del.request.headers.get('If-Match')).toBe(updated.ETag);
-    del.flush(null, { headers: { ETag: '"v3"' } });
+    expect(del.request.headers.has('If-Match')).toBe(false);
+    del.flush(null);
     await tick();
     http.expectOne(patients).flush([]);
     http.expectOne(patients + '?deleted=true').flush([canonical]);
@@ -448,7 +478,7 @@ describe('connected clinic workspace', () => {
     await tick();
     const post = http.expectOne({ method: 'POST', url: '/api/invoices/i1/payments' });
     expect(post.request.body).toEqual({ ...payment, requestId: 'payment-1' });
-    post.flush(null, { headers: updated });
+    post.flush(null);
     await tick();
     http
       .expectOne('/api/invoices')
@@ -485,10 +515,10 @@ describe('connected clinic workspace', () => {
         },
         false,
       )
-      .send(etag.ETag);
+      .send();
     const planReq = http.expectOne('/api/treatment-plans');
     expect(planReq.request.body.status).toBe(1);
-    planReq.flush(null, { headers: updated });
+    planReq.flush(null);
     await plan;
     const finding = api.patients
       .addFinding({
@@ -501,10 +531,10 @@ describe('connected clinic workspace', () => {
         at: '2026-01-02T08:00:00Z',
         author: 'Test',
       })
-      .send(etag.ETag);
+      .send();
     const req = http.expectOne('/api/patients/p1/findings');
     expect(req.request.body).toMatchObject({ condition: 1, surface: 8 });
-    req.flush(null, { headers: updated });
+    req.flush(null);
     await finding;
     const update = api.patients
       .update({
@@ -522,10 +552,10 @@ describe('connected clinic workspace', () => {
           },
         ],
       })
-      .send(etag.ETag);
+      .send();
     const patientReq = http.expectOne('/api/patients/p1');
     expect(patientReq.request.body.allergies[0]).toMatchObject({ type: 3, severity: 0, status: 0 });
-    patientReq.flush(null, { headers: updated });
+    patientReq.flush(null);
     await update;
   });
   it('submits a lab status correction with the original event and refreshes the order and plan together', async () => {
@@ -541,7 +571,7 @@ describe('connected clinic workspace', () => {
     );
     await tick();
     const put = http.expectOne({ method: 'PUT', url: '/api/lab-orders/' + order.id + '/status' });
-    expect(put.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(put.request.headers.has('If-Match')).toBe(false);
     expect(put.request.body).toEqual({
       from: 'In Progress',
       to: 'Accepted',
@@ -549,7 +579,7 @@ describe('connected clinic workspace', () => {
       deliveryDate: '',
       correction: { expectedEventId, restoreEventId },
     });
-    put.flush(null, { headers: updated });
+    put.flush(null);
     await tick();
     const event = {
       action: 'Status corrected',
@@ -585,11 +615,11 @@ describe('connected clinic workspace', () => {
       false,
       'w/1',
     );
-    const pending = booking.send(etag.ETag);
+    const pending = booking.send();
     const req = http.expectOne({ method: 'POST', url: '/api/appointments?waitingId=w%2F1' });
     expect(req.request.body).toMatchObject({ patientId: 'p1', type: 1, status: 1 });
-    req.flush(null, { headers: updated });
-    expect(await pending).toBe(updated.ETag);
+    req.flush(null, { status: 204, statusText: 'No Content' });
+    await pending;
     http.expectNone('/api/waiting-list/w%2F1');
   });
   it.each([409, 503])(
@@ -608,7 +638,7 @@ describe('connected clinic workspace', () => {
     await load();
     const pending = store.savePatient({ ...patient, firstName: 'Edit' });
     await tick();
-    http.expectOne(patients + '/p1').flush(null, { headers: updated });
+    http.expectOne(patients + '/p1').flush(null);
     await tick();
     http.expectOne(patients).flush({}, { status: 403, statusText: 'Forbidden' });
     await expect(pending).rejects.toThrow(reloadWorkspace);
@@ -638,9 +668,9 @@ describe('connected clinic workspace', () => {
       recordedAt: expect.any(String),
       resolvedAt: null,
     });
-    expect(post.request.headers.get('If-Match')).toBe(etag.ETag);
+    expect(post.request.headers.has('If-Match')).toBe(false);
     const entry = { ...post.request.body, historyId: 501 };
-    post.flush(null, { headers: updated });
+    post.flush(null);
     await tick();
     http.expectOne(history).flush([entry]);
     await created;
@@ -649,7 +679,7 @@ describe('connected clinic workspace', () => {
     await tick();
     const put = http.expectOne({ method: 'PUT', url: path + '/501' });
     expect(put.request.body).toEqual({ ...entry, resolvedAt: expect.any(String) });
-    put.flush(null, { headers: { ETag: '"v3"' } });
+    put.flush(null);
     await tick();
     http.expectOne(history).flush([put.request.body]);
     await changed;

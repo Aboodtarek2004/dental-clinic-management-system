@@ -48,8 +48,6 @@ export class ClinicStore {
   private demo =
     this.apiMode || this.sampleMode ? null : new DemoWorkspace(this.storageNotice, this.loadDemo);
   private workspace?: Workspace;
-  private readonly serverRevision = signal('');
-  readonly revision = this.serverRevision.asReadonly();
   private writes = Promise.resolve();
   readonly data = this.state.asReadonly();
   readonly commissions = computed(() => this.data().doctorCommissions !== false);
@@ -137,7 +135,6 @@ export class ClinicStore {
     if (!this.api) return;
     this.workspace = await this.api.load();
     this.profileId.set(this.workspace.profileId);
-    this.serverRevision.set(this.workspace.revision);
     this.state.set(this.workspace.data);
   }
   private initialProfile(): string {
@@ -189,7 +186,7 @@ export class ClinicStore {
     };
     if (this.demo) return this.demo.mutate(checked);
     if (!action) throw new Error('Missing API operation.');
-    // Each local command uses the revision acknowledged for the preceding command.
+    // Finish refreshing the affected records before starting the next save.
     const pending = this.writes.then(() => this.saveRemote(checked, action));
     this.writes = pending.catch(() => {});
     return pending;
@@ -203,7 +200,6 @@ export class ClinicStore {
     const next = update(this.workspace.data);
     try {
       this.workspace = await this.api.save(this.workspace, next, action);
-      this.serverRevision.set(this.workspace.revision);
       this.state.set(this.workspace.data);
     } catch (error) {
       // A lost response may follow a successful commit. Require a fresh read before another write.

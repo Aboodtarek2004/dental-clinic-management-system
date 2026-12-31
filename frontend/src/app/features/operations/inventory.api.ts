@@ -6,8 +6,8 @@ const inventory = '/inventory/items';
 @Injectable({ providedIn: 'root' })
 export class InventoryApi {
   private readonly client = inject(ApiClient);
-  listInventory(etag: string) {
-    return this.client.list<StockItem>(inventory, etag);
+  listInventory() {
+    return this.client.list<StockItem>(inventory);
   }
 
   create(row: StockItem) {

@@ -28,7 +28,6 @@ interface Trial {
 }
 interface DemoState {
   settings: ReviewSettings;
-  revision: number;
   lastQuestion: number;
   trials: Trial[];
 }
@@ -71,7 +70,6 @@ export class DemoReviews {
     const data: DemoState = {
       settings,
       lastQuestion: settings.questions.length,
-      revision: 1,
       trials: [],
     };
     if (this.store.sampleMode) {
@@ -113,12 +111,10 @@ export class DemoReviews {
     return {
       settings: data.settings,
       defaults: defaultQuestions(),
-      revision: String(data.revision),
     };
   }
-  save(settings: ReviewSettings, revision: string) {
+  save(settings: ReviewSettings) {
     const data = this.read();
-    if (String(data.revision) !== revision) throw stale();
     const linked = new Set(data.trials.flatMap((t) => t.snapshot.questions.map((q) => q.id)));
     data.settings = structuredClone(settings);
     for (const q of data.settings.questions) {
@@ -130,7 +126,6 @@ export class DemoReviews {
         data.settings.questions.push({ ...q, archived: true, active: false });
       }
     }
-    data.revision++;
     this.commit(data);
   }
   states(ids: string[], owner: boolean): ReviewStatus[] {

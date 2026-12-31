@@ -7,11 +7,11 @@ const supplierPayments = '/supplier-payments';
 @Injectable({ providedIn: 'root' })
 export class SuppliersApi {
   private readonly client = inject(ApiClient);
-  listSuppliers(etag: string) {
-    return this.client.list<Supplier>(suppliers, etag);
+  listSuppliers() {
+    return this.client.list<Supplier>(suppliers);
   }
-  listSupplierPayments(etag: string) {
-    return this.client.list<SupplierPayment>(supplierPayments, etag);
+  listSupplierPayments() {
+    return this.client.list<SupplierPayment>(supplierPayments);
   }
   saveSupplier(row: Supplier, existing: boolean) {
     return this.client.write(

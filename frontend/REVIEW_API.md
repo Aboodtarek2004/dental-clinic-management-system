@@ -26,8 +26,8 @@ Paths below are relative to `/api`. See [review-models.ts](src/app/features/revi
 
 | Method and path | Request | Response |
 | --- | --- | --- |
-| GET /review-form | Admin | `{settings,defaults}` and a strong ETag for this form |
-| PUT /review-form | Admin, If-Match, ordered settings | 204 after atomic save, 412 on a stale version |
+| GET /review-form | Admin | `{settings,defaults}` |
+| PUT /review-form | Admin, ordered settings | 204 after atomic save |
 | GET /session-reviews/status?planId=… | Authorized staff | `ReviewStatus[]` for all plan sessions, including new and ineligible states |
 | POST /plan-sessions/{sessionId}/review-link | Authorized staff, empty object | `{url,expiresAt}` from server issuance |
 | POST /plan-sessions/{sessionId}/review-link/regenerate | Authorized staff, empty object | Revoke the old invitation and issue a replacement for an unrated session |
