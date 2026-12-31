@@ -10,6 +10,8 @@ import { Dialog } from '../../ui/dialog';
 import { AppointmentEditor } from '../appointments/appointment-editor';
 import { ReviewBuilder, restoreQuestions, removeQuestion } from './review-builder';
 import { ReviewService } from './review-service';
+import { SessionReview } from './session-review';
+import { qrPaths } from './qr-code';
 import { ReviewDashboard } from './review-dashboard';
 import { defaultQuestions } from './demo-questions';
 import { DemoReviews } from './demo-reviews';
@@ -200,6 +202,50 @@ describe('administrative review workflow', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('session-review')).toBeNull();
   });
+  it('renders only a generic test QR for pending desktop trials, including after reopening in Arabic', async () => {
+    const plan = store.plans().find((p) => p.id === 'PL-0102')!;
+    const fixture = TestBed.createComponent(SessionReview);
+    fixture.componentRef.setInput('planId', plan.id);
+    fixture.componentRef.setInput('session', plan.sessions[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const code = () => root.querySelector('review-qr svg');
+    expect(code()).toBeNull();
+    root.querySelector('button')!.click();
+    await fixture.whenStable();
+    const expected = await qrPaths(
+      'Dental Clinic OS · Test scan successful. Try the review form on the clinic computer.',
+    );
+    expect(code()?.querySelector('path')?.getAttribute('d')).toBe(expected.path);
+    expect(root.textContent).not.toContain('Copy review link');
+    expect(fixture.componentInstance.link()).toBe('');
+
+    fixture.componentInstance.close();
+    await fixture.whenStable();
+    expect(code()).toBeNull();
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    root.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(code()?.getAttribute('aria-label')).toBe('رمز QR تجريبي');
+    expect(code()?.querySelector('path')?.getAttribute('d')).toBe(
+      (await qrPaths('نظام عيادة الأسنان · تم المسح بنجاح. جرّب نموذج التقييم على كمبيوتر العيادة.'))
+        .path,
+    );
+    expect(root.textContent).toContain('تجربة نموذج المريض');
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 60_000);
+    store.now.set(Date.now());
+    await fixture.whenStable();
+    expect(code()).toBeNull();
+    expect(fixture.componentInstance.current()?.state).toBe('expired');
+    fixture.componentInstance.close();
+    await fixture.whenStable();
+    expect(root.querySelector('button')?.textContent).toContain('إعادة التجربة');
+    root.querySelector('button')!.click();
+    await fixture.whenStable();
+    expect(code()).toBeTruthy();
+    expect(fixture.componentInstance.current()?.state).toBe('pending');
+  });
   it('opens a plan for reception without edit rights and lets the manager read the submitted review', async () => {
     const app = await RouterTestingHarness.create();
     const settle = async () => {
@@ -222,6 +268,7 @@ describe('administrative review workflow', () => {
     session.querySelector<HTMLButtonElement>('button')!.click();
     await settle();
     expect(session.textContent).toContain('Local demo');
+    expect(session.querySelector('review-qr svg path')).toBeTruthy();
     const title = session.querySelector('.dialog-heading h2')!;
     expect(title.querySelector('review-brand .brand-mark [data-mark="tooth"]')).toBeTruthy();
     expect(title.textContent?.match(/Session review/g)).toHaveLength(1);
@@ -234,6 +281,7 @@ describe('administrative review workflow', () => {
     session.querySelector<HTMLButtonElement>('[type=submit]')!.click();
     await settle();
     expect(session.textContent).toContain('Reviewed');
+    expect(session.querySelector('review-qr')).toBeNull();
     expect(session.textContent).not.toContain('Review details');
     await expect(service.detail('PL-0102-s2')).rejects.toThrow();
     await app.navigateByUrl('/reports/reviews');

@@ -44,6 +44,10 @@ export const reviewsArabic = {
   'Sending…': 'جارٍ الإرسال…',
   'Submit review': 'إرسال التقييم',
   'Unable to display the code. Copy the link instead.': 'تعذّر عرض الرمز. يمكنك نسخ الرابط.',
+  'Unable to display the test code.': 'تعذّر عرض الرمز التجريبي.',
+  'Test QR code': 'رمز QR تجريبي',
+  'Dental Clinic OS · Test scan successful. Try the review form on the clinic computer.':
+    'نظام عيادة الأسنان · تم المسح بنجاح. جرّب نموذج التقييم على كمبيوتر العيادة.',
   'Scan to review this session': 'امسح الرمز لتقييم الجلسة',
   'Preparing code…': 'جارٍ تجهيز الرمز…',
   'Review details': 'تفاصيل التقييم',
@@ -67,8 +71,13 @@ export const reviewsArabic = {
   'Review status unavailable.': 'تعذّر جلب حالة التقييم.',
   'Checking review status…': 'جارٍ التحقق من حالة التقييم…',
   'Valid until': 'صالح حتى',
-  'Local demo. Test on this device. Scanning from a phone requires a link issued by the clinic server.':
-    'نسخة تجريبية محلية. جرّب النموذج على هذا الجهاز. المسح بالهاتف يتطلب رابطًا يصدره خادم العيادة.',
+  'Local demo · Test scan': 'نسخة محلية · اختبار المسح',
+  'Scanning shows a test message. To open the form on a phone, the clinic server must issue a secure link.':
+    'مسح الرمز يعرض رسالة تجريبية فقط. لفتح النموذج على الهاتف، يلزم رابط آمن من خادم العيادة.',
+  'Show test QR code': 'عرض الرمز التجريبي',
+  'Restart demo': 'إعادة التجربة',
+  'Restart the demo with the current review questions?':
+    'هل تريد إعادة التجربة بأسئلة التقييم الحالية؟',
   'Try the patient form': 'تجربة نموذج المريض',
   'Link copied': 'تم نسخ الرابط',
   'Copy review link': 'نسخ رابط التقييم',

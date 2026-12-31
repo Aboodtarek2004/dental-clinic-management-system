@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { SessionReview } from './session-review';
+import { qrPaths } from './qr-code';
 import { Dialog } from '../../ui/dialog';
 import { signal } from '@angular/core';
 import { API_BASE } from '../../core/api/api-client';
@@ -108,17 +109,26 @@ describe('connected review resources', () => {
     await fixture.whenStable();
     root.querySelector('button')!.click();
     const issue = http.expectOne('/api/plan-sessions/' + session.id + '/review-link');
-    issue.flush({
-      url: 'https://clinic.test/review#fixture_for_angular_http_tests_only',
-      expiresAt: new Date(Date.now() + 60000).toISOString(),
-    });
+    const url = 'https://clinic.test/review#fixture_for_angular_http_tests_only';
+    const expiresAt = new Date(Date.now() + 60000).toISOString();
+    issue.flush({ url, expiresAt });
     await tick();
     await fixture.whenStable();
     expect(root.textContent).toContain('Copy review link');
     expect(root.textContent).not.toContain('fixture_for_angular');
-    expect(root.querySelector('review-qr svg path')?.getAttribute('d')?.length).toBeGreaterThan(
-      200,
+    expect(root.textContent).not.toContain('Local demo');
+    expect(root.querySelector('review-qr svg path')?.getAttribute('d')).toBe(
+      (await qrPaths(url)).path,
     );
+    fixture.componentInstance.close();
+    await fixture.whenStable();
+    fixture.componentInstance.show();
+    await tick();
+    http.expectOne(endpoint).flush([{ sessionId: session.id, state: 'pending', expiresAt }]);
+    await fixture.whenStable();
+    expect(root.textContent).toContain('The previous link is still active');
+    expect(root.querySelector('review-qr')).toBeNull();
+    expect(root.textContent).not.toContain('Copy review link');
     fixture.componentInstance.refresh();
     await tick();
     http

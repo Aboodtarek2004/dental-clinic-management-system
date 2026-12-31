@@ -357,6 +357,14 @@ export const arabic = {
   'This record is unavailable in the current workspace.': 'هذا الملف غير متاح للحساب الحالي.',
   'Return to patients': 'العودة إلى المرضى',
   'Patient directory': 'دليل المرضى',
+  'Filter patients': 'تصفية المرضى',
+  'All patients': 'كل المرضى',
+  'New this month': 'المسجّلون هذا الشهر',
+  'Today’s patients': 'مرضى اليوم',
+  'With active insurance': 'لديهم تأمين سارٍ',
+  'No active policies': 'لا توجد وثائق سارية',
+  'No patients in this group.': 'لا يوجد مرضى في هذه الفئة.',
+  'No patients registered yet.': 'لم يُسجّل أي مريض بعد.',
   'Register patient': 'تسجيل مريض',
   'Search patients': 'البحث عن مريض',
   'Name, patient ID or phone': 'اسم المريض أو رقم ملفه أو هاتفه',
@@ -594,6 +602,15 @@ export const arabic = {
 } as const;
 
 export type MessageKey = keyof typeof arabic;
+
+export const policyCounts: Record<Intl.LDMLPluralRule, string> = {
+  zero: 'لا توجد وثائق',
+  one: 'وثيقة واحدة',
+  two: 'وثيقتان',
+  few: '{count} وثائق',
+  many: '{count} وثيقة',
+  other: '{count} وثيقة',
+};
 
 export const visitCounts: Record<Intl.LDMLPluralRule, string> = {
   zero: 'لا زيارات',

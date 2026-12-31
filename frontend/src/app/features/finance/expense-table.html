@@ -1,4 +1,4 @@
-@let settlement = i18n.t(byPayment() ? 'Last payment in range' : 'Settlement date');
+@let settlement = i18n.t(byPayment() ? 'Payment dates in range' : 'Settlement date');
 <div class="table-scroll">
   <table class="data-table" [attr.aria-label]="i18n.t('Expense register')">
     <thead>
@@ -38,21 +38,22 @@
           <td [attr.data-label]="i18n.t('Due date')">{{ i18n.date(e.due) }}</td>
           <td class="settled" [attr.data-label]="settlement">
             <div>
-              @if (e.matched; as matched) {
-                <time [attr.datetime]="matched.lastPayment">{{
-                  i18n.date(matched.lastPayment)
-                }}</time>
-                <small
-                  >{{ i18n.t('Payments in range') }} · <bdi>{{ i18n.money(matched.paid) }}</bdi>
-                  {{ i18n.t('JOD') }}</small
-                >
-              } @else if (e.lastPayment) {
-                <time [attr.datetime]="e.lastPayment">{{ i18n.date(e.lastPayment) }}</time>
-                @if (e.balance > 0) {
+              @let payments = e.matched?.payments ?? e.activePayments;
+              @if (payments.length > 1) {
+                <expense-payment-dates [payments]="payments" />
+              } @else if (payments[0]; as payment) {
+                <time [attr.datetime]="payment.date">{{ i18n.date(payment.date) }}</time>
+                @if (!e.matched && e.balance > 0) {
                   <small>{{ i18n.t('Last payment') }}</small>
                 }
               } @else {
                 —
+              }
+              @if (e.matched; as matched) {
+                <small
+                  >{{ i18n.t('Payments in range') }} · <bdi>{{ i18n.money(matched.paid) }}</bdi>
+                  {{ i18n.t('JOD') }}</small
+                >
               }
             </div>
           </td>
@@ -63,10 +64,29 @@
               [attr.data-sum]="col.key"
               [class.zero]="!e[col.key]"
             >
-              <span
-                ><bdi dir="ltr">{{ i18n.money(e[col.key]) }}</bdi>
-                <small>{{ i18n.t('JOD') }}</small></span
-              >
+              <div>
+                <span
+                  ><bdi dir="ltr">{{ i18n.money(e[col.key]) }}</bdi>
+                  <small>{{ i18n.t('JOD') }}</small></span
+                >
+                @if (col.key === 'paid' && e.activePayments.length > 1) {
+                  <button
+                    type="button"
+                    class="row-link history no-print"
+                    aria-haspopup="dialog"
+                    [attr.aria-label]="
+                      i18n.t('Payment history') +
+                      ' · ' +
+                      i18n.label(e.description) +
+                      ' · ' +
+                      e.displayRef
+                    "
+                    (click)="details.emit(e.id)"
+                  >
+                    {{ i18n.t('Payment history') }}
+                  </button>
+                }
+              </div>
             </td>
           }
           <td class="state">

@@ -4,79 +4,129 @@
     <div class="inline">
       <ui-deleted-records kind="patients" />
       <button class="btn primary large" (click)="adding.set(true)">
-        <ui-icon name="plus" />{{ i18n.t('Register patient') }}
+        <ui-icon name="user-plus" />{{ i18n.t('Register patient') }}
       </button>
     </div>
   }
 </header>
+@let active = selected();
+@let dayView = active.key === 'today';
+<div class="groups no-print" role="group" [attr.aria-label]="i18n.t('Filter patients')">
+  @for (item of groups(); track item.key) {
+    <button
+      class="stat"
+      type="button"
+      [attr.data-tone]="active.key === item.key ? 'total' : item.key"
+      [attr.aria-pressed]="active.key === item.key"
+      aria-controls="patient-directory"
+      (click)="group.set(item.key)"
+    >
+      <span>{{ i18n.t(item.label) }}</span>
+      <strong
+        ><bdi>{{ i18n.number(item.rows.length) }}</bdi></strong
+      >
+      <span class="emblem"
+        ><ui-icon [name]="item.icon" [art]="item.key === 'new' ? 'accent' : 'duotone'"
+      /></span>
+    </button>
+  }
+</div>
 <section
   class="panel registry"
-  #directory
-  tabindex="-1"
+  id="patient-directory"
   [attr.aria-label]="i18n.t('Patient directory')"
 >
   <ui-record-tools
-    [heading]="i18n.t('Patient directory')"
+    [heading]="i18n.t(active.key === 'all' ? 'Patient directory' : active.label)"
     [count]="filtered().length"
     [searchLabel]="i18n.t('Search patients')"
     [placeholder]="i18n.t('Name, patient ID or phone')"
-    [query]="query()"
-    (queryChange)="search($event)"
-  />
-  <div class="table-scroll">
+    [(query)]="query"
+  >
+    @if (query() || active.key !== 'all') {
+      <button class="row-link reset" type="button" (click)="reset()">
+        <ui-icon name="reset" />{{ i18n.t('Reset') }}
+      </button>
+    }
+  </ui-record-tools>
+  <ui-paged-table #list [rows]="filtered()" [label]="i18n.t('Patient directory')">
     <table class="data-table cards" [attr.aria-label]="i18n.t('Patients')">
       <thead>
         <tr>
           <th scope="col">{{ i18n.t('Patient') }}</th>
+          @if (dayView) {
+            <th scope="col">{{ i18n.t('Time') }}</th>
+          }
           <th scope="col">{{ i18n.t('Phone') }}</th>
           @if (store.intake()) {
             <th class="center" scope="col">{{ i18n.t('Active policies') }}</th>
           }
-          <th scope="col">{{ i18n.t('Registered') }}</th>
-          <th class="end no-print" scope="col">{{ i18n.t('Booking') }}</th>
+          <th class="center" scope="col">{{ i18n.t('Registered') }}</th>
+          <th class="center no-print" scope="col">{{ i18n.t('Booking') }}</th>
         </tr>
       </thead>
       <tbody>
-        @for (p of visible(); track p.id) {
+        @for (p of list.visible(); track p.id) {
           <tr>
             <td>
-              <span class="person">
+              <a class="person" [routerLink]="['/patients', p.id]">
                 <ui-initials [name]="p.name" [key]="p.id" />
-                <span
-                  ><a [routerLink]="['/patients', p.id]"
-                    ><bdi>{{ p.name }}</bdi></a
+                <span>
+                  <strong
+                    ><bdi>{{ p.name }}</bdi></strong
                   >
                   <small
                     ><bdi dir="ltr">{{ p.id }}</bdi></small
-                  ></span
-                >
-              </span>
+                  >
+                </span>
+              </a>
             </td>
-            <td class="nowrap" [attr.data-label]="i18n.t('Phone')">
-              <bdi dir="ltr">{{ p.phone || '—' }}</bdi>
+            @if (dayView) {
+              <td [attr.data-label]="i18n.t('Time')">
+                <span class="times">
+                  @for (visit of visitsToday().get(p.id); track visit.id) {
+                    <a
+                      class="row-link"
+                      routerLink="/appointments"
+                      [queryParams]="{ date: visit.date, visit: visit.id }"
+                    >
+                      <bdi dir="ltr">{{ i18n.time(visit.start) }}</bdi>
+                    </a>
+                  }
+                </span>
+              </td>
+            }
+            <td [attr.data-label]="i18n.t('Phone')">
+              @if (p.phone) {
+                <span class="phone"
+                  ><ui-icon name="phone" /><bdi dir="ltr">{{ p.phone }}</bdi></span
+                >
+              } @else {
+                <span class="subtle">—</span>
+              }
             </td>
             @if (store.intake()) {
               <td class="center" [attr.data-label]="i18n.t('Active policies')">
                 @if (policyCounts().get(p.id); as count) {
                   <a
-                    class="row-link"
+                    class="coverage"
                     [routerLink]="['/patients', p.id]"
                     [queryParams]="{ section: 'insurance' }"
                     [attr.aria-label]="
                       i18n.t('Active policies') + ' · ' + p.name + ' · ' + i18n.number(count)
                     "
                   >
-                    <ui-icon name="shield" /> {{ i18n.number(count) }}
+                    <ui-icon name="shield" art="duotone" />{{ i18n.policies(count) }}
                   </a>
                 } @else {
-                  <span class="subtle">—</span>
+                  <span class="subtle uncovered">{{ i18n.t('No active policies') }}</span>
                 }
               </td>
             }
-            <td class="subtle nowrap" [attr.data-label]="i18n.t('Registered')">
+            <td class="center subtle nowrap" [attr.data-label]="i18n.t('Registered')">
               <time [attr.datetime]="p.registered">{{ i18n.date(p.registered) }}</time>
             </td>
-            <td class="end corner no-print">
+            <td class="center no-print">
               <a
                 class="shortcut"
                 routerLink="/appointments"
@@ -89,33 +139,23 @@
           </tr>
         } @empty {
           <tr>
-            <td [attr.colspan]="store.intake() ? 5 : 4" class="empty">
-              {{ i18n.t('No patients match your search.') }}
+            <td [attr.colspan]="4 + (store.intake() ? 1 : 0) + (dayView ? 1 : 0)" class="empty">
+              <ui-icon [name]="query() ? 'search' : 'users'" />
+              {{
+                i18n.t(
+                  query()
+                    ? 'No patients match your search.'
+                    : active.key === 'all'
+                      ? 'No patients registered yet.'
+                      : 'No patients in this group.'
+                )
+              }}
             </td>
           </tr>
         }
       </tbody>
     </table>
-  </div>
-  @if (pages() > 1) {
-    <div class="pager">
-      <span aria-live="polite">{{
-        i18n.t('Page {page} of {total}', { page: i18n.number(page()), total: i18n.number(pages()) })
-      }}</span>
-      <div class="inline">
-        <button class="btn" [disabled]="page() === 1" (click)="changePage(page() - 1, directory)">
-          <ui-icon name="chevron-left" />{{ i18n.t('Previous') }}
-        </button>
-        <button
-          class="btn"
-          [disabled]="page() === pages()"
-          (click)="changePage(page() + 1, directory)"
-        >
-          {{ i18n.t('Next') }}<ui-icon name="chevron-right" />
-        </button>
-      </div>
-    </div>
-  }
+  </ui-paged-table>
 </section>
 @if (adding()) {
   <patient-editor (dismissed)="closeEditor()" (saved)="saved($event)" />

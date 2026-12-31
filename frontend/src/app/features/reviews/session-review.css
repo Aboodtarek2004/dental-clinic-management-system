@@ -15,7 +15,7 @@
 }
 .facts-box {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: 8px 14px;
   padding: 1rem;
   border-radius: 12px;
@@ -27,4 +27,21 @@
 .hint {
   font-size: 0.9rem;
   color: var(--muted);
+}
+.scan-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: center;
+  gap: 18px;
+}
+.scan-info {
+  display: grid;
+  gap: 12px;
+  text-align: center;
+}
+.hint {
+  line-height: 1.65;
+}
+.form-actions {
+  margin-block-start: 18px;
 }

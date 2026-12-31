@@ -85,7 +85,9 @@ export const accountArabic = {
   'No expenses recorded yet.': 'لم تسجّل أي مصروفات بعد.',
   'Settlement date': 'تاريخ السداد',
   'Last payment': 'آخر دفعة',
-  'Last payment in range': 'آخر دفعة في الفترة',
+  'Payment dates in range': 'تواريخ السداد في الفترة',
+  'Show all ({count})': 'عرض الكل ({count})',
+  'Show less': 'عرض أقل',
   'Record full payment': 'تسجيل سداد المصروف بالكامل',
   'Choose a payment date between the expense date and today.':
     'اختر تاريخ سداد بين تاريخ المصروف واليوم.',

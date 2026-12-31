@@ -1,9 +1,9 @@
 import { Component, inject, input, resource } from '@angular/core';
 import { LanguageService } from '../../core/i18n/language';
 
-export async function qrPaths(link: string) {
+export async function qrPaths(text: string) {
   const { qrcodegen } = await import('../../vendor/qrcodegen');
-  const code = qrcodegen.QrCode.encodeText(link, qrcodegen.QrCode.Ecc.MEDIUM);
+  const code = qrcodegen.QrCode.encodeText(text, qrcodegen.QrCode.Ecc.MEDIUM);
   const side = code.size + 8;
   let path = '';
   for (let y = 0; y < code.size; y++) {
@@ -17,11 +17,21 @@ export async function qrPaths(link: string) {
 @Component({
   selector: 'review-qr',
   template: `@if (image.error()) {
-      <p role="alert">{{ i.t('Unable to display the code. Copy the link instead.') }}</p>
+      <p role="alert">
+        {{
+          i.t(
+            source() === 'demo'
+              ? 'Unable to display the test code.'
+              : 'Unable to display the code. Copy the link instead.'
+          )
+        }}
+      </p>
     } @else if (image.value(); as code) {
       <svg
         role="img"
-        [attr.aria-label]="i.t('Scan to review this session')"
+        [attr.aria-label]="
+          i.t(source() === 'demo' ? 'Test QR code' : 'Scan to review this session')
+        "
         [attr.viewBox]="code.viewBox"
         shape-rendering="crispEdges"
       >
@@ -34,18 +44,32 @@ export async function qrPaths(link: string) {
   styles: `
     :host {
       display: grid;
-      justify-items: center;
+      grid-template-columns: minmax(0, 1fr);
+      place-items: center;
     }
     svg {
       width: min(100%, 18rem);
+      height: auto;
       aspect-ratio: 1;
+      forced-color-adjust: none;
       border: 1px solid var(--line);
       border-radius: 14px;
     }
   `,
 })
 export class ReviewQr {
-  readonly link = input.required<string>();
+  readonly source = input.required<'demo' | { url: string }>();
   readonly i = inject(LanguageService);
-  readonly image = resource({ params: () => this.link(), loader: ({ params }) => qrPaths(params) });
+  readonly image = resource({
+    params: () => {
+      const source = this.source();
+      // Only the explicit offline preview encodes text. Never substitute a demo for a failed issuance.
+      return source === 'demo'
+        ? this.i.t(
+            'Dental Clinic OS · Test scan successful. Try the review form on the clinic computer.',
+          )
+        : source.url;
+    },
+    loader: ({ params }) => qrPaths(params),
+  });
 }

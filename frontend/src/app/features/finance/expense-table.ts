@@ -1,19 +1,20 @@
 import { Component, inject, input, output } from '@angular/core';
 import { categoryLabel } from '../../core/categories';
-import type { Expense, paymentSummary, totals } from '../../core/accounts';
+import type { Expense, ExpensePayment, paymentSummary, totals } from '../../core/accounts';
 import { LanguageService } from '../../core/i18n/language';
 import { Icon } from '../../ui/icon';
+import { ExpensePaymentDates } from './expense-payment-dates';
 
 type ExpenseRow = Expense &
   ReturnType<typeof totals> & {
     displayRef: string;
-    lastPayment: string;
-    matched: ReturnType<typeof paymentSummary> | null;
+    activePayments: readonly ExpensePayment[];
+    matched: (ReturnType<typeof paymentSummary> & { payments: readonly ExpensePayment[] }) | null;
   };
 
 @Component({
   selector: 'expense-table',
-  imports: [Icon],
+  imports: [Icon, ExpensePaymentDates],
   templateUrl: './expense-table.html',
   styleUrl: './expense-table.css',
 })

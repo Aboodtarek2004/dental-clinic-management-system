@@ -105,6 +105,15 @@ export class LanguageService {
           : '{count} visits';
     return pattern.replace('{count}', this.number(count));
   }
+  policies(count: number): string {
+    const pattern =
+      this.current() === 'ar' && this.catalog
+        ? this.catalog.policyCounts[this.formats().plurals.select(count)]
+        : count === 1
+          ? '{count} policy'
+          : '{count} policies';
+    return pattern.replace('{count}', this.number(count));
+  }
   percent(value: number): string {
     return this.formats().percent.format(value / 100);
   }

@@ -133,6 +133,73 @@ describe('V2 patient, booking and laboratory screens', () => {
       store.patientName('P-1042'),
     );
   });
+  it('counts insured patients once, filters within the group and resets the directory pager', async () => {
+    await TestBed.inject(LanguageService).setLanguage('ar');
+    await go('/patients');
+    const cards = page().querySelectorAll<HTMLButtonElement>('.groups button');
+    const count = (index: number) => cards[index].querySelector('bdi')!.textContent;
+    const search = page().querySelector<HTMLInputElement>('ui-record-tools input')!;
+    const today = store.today();
+    const active = store.data().policies.filter((p) => p.start <= today && today <= p.end);
+    const insured = new Set(active.map((p) => p.patientId));
+    expect(count(3)).toBe(String(insured.size));
+    page().querySelector<HTMLButtonElement>('.pager [aria-label$=" 2"]')!.click();
+    await settle();
+    expect(page().querySelector('.pager [aria-current]')?.textContent.trim()).toBe('2');
+    cards[1].click();
+    await settle();
+    const registered = store
+      .patients()
+      .filter((p) => p.registered.slice(0, 7) === today.slice(0, 7));
+    expect(count(1)).toBe(String(registered.length));
+    expect(page().querySelector('tbody time')?.getAttribute('datetime')).toBe(today);
+    cards[3].click();
+    await settle();
+    expect(page().querySelectorAll('tbody .coverage')).toHaveLength(insured.size);
+    field(search, 'P-١٠٤٢');
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(page().querySelector('.coverage')?.textContent).toContain('وثيقتان');
+    expect(page().querySelector('.coverage')?.getAttribute('href')).toBe(
+      '/patients/P-1042?section=insurance',
+    );
+    field(search, 'P-1055');
+    expect(page().querySelector('.empty')).toBeTruthy();
+    expect(count(3)).toBe(String(insured.size));
+    await click('إعادة ضبط');
+    expect(search.value).toBe('');
+    expect(cards[0].getAttribute('aria-pressed')).toBe('true');
+    expect(page().querySelector('.pager [aria-current]')?.textContent.trim()).toBe('1');
+  });
+  it('links each time in today’s directory, skips missed visits and respects dentist access', async () => {
+    const today = store.today();
+    const visit = store.visits().find((v) => v.date === today && v.patientId === 'P-1042')!;
+    await store.mutate((data) => ({
+      ...data,
+      appointments: [
+        { ...visit, id: 'later', start: '14:15' },
+        { ...visit, id: 'missed', patientId: 'P-1043', status: AppointmentStatus.NoShow },
+        { ...visit, id: 'other', patientId: 'P-1044', dentistId: 'omar', start: '08:30' },
+        { ...visit, id: 'cancelled', patientId: 'P-1045', status: AppointmentStatus.Cancelled },
+        visit,
+      ],
+    }));
+    store.switchProfile('dina');
+    await go('/patients');
+    page().querySelectorAll<HTMLButtonElement>('.groups button')[2].click();
+    await settle();
+    const times = () => [...page().querySelectorAll('.times a')].map((a) => a.textContent.trim());
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(times()).toEqual(['08:30 AM', '09:00 AM', '02:15 PM']);
+    expect(page().querySelector('.times a')?.getAttribute('href')).toBe(
+      '/appointments?date=' + today + '&visit=other',
+    );
+    store.switchProfile('lina');
+    await settle();
+    expect(page().querySelectorAll('.groups button')).toHaveLength(3);
+    expect(page().querySelector('.coverage')).toBeNull();
+    expect(page().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(times()).toEqual(['09:00 AM', '02:15 PM']);
+  });
   it('keeps the claims summary on the entire filtered set and preserves the pending dashboard link', async () => {
     const sample = createSampleClinic(store.today());
     await store.mutate(() => sample);

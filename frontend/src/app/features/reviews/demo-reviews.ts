@@ -34,7 +34,7 @@ interface DemoState {
 }
 const stale = () => new Error(staleRecord);
 
-// Offline walkthrough only. No URL, QR, credential, or public endpoint exists in this mode.
+// Offline trials have no public URL or credential. The scan preview is independent of trial data.
 export class DemoReviews {
   private readonly key: string;
   constructor(private readonly store: ClinicStore) {

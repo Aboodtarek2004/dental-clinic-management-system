@@ -6,7 +6,9 @@ This is the frontend contract. The API and database are maintained separately.
 
 Open the sample clinic as administrator. Go to Reports → Patient reviews → Review form to change the questionnaire. The preview accepts ratings but cannot save a response. Use the drag handle or the move buttons. Enter the prompt in either or both languages. A missing translation falls back to the supplied language.
 
-In Treatment plans, open PL-0106 and choose an unrated entry in Session history. The same action is available on its completed appointment. In the local build choose **Try the patient form**. An offline trial lasts 30 minutes and uses local demo data, with a separate storage key per workspace. A trial never creates a network link or a token. Only the sample clinic starts with example responses. Local demo role switching is for demonstration only.
+In Treatment plans, open PL-0106 and choose an unrated entry in Session history. The same action is available on its completed appointment. Select **Generate session review QR code**. In the local build the test QR encodes only a generic scan confirmation in the interface language. It contains no patient or session information, URL or token. Choose **Try the patient form** on the same computer to complete the offline trial. The trial lasts 30 minutes and uses local demo data, with a separate storage key per workspace. Only the sample clinic starts with example responses. Local demo role switching is for demonstration only.
+
+In the connected build the QR contains the validated URL issued by the clinic server. Failed requests never fall back to the test QR. Both builds render the image locally on demand.
 
 The administrator can also open a patient's reviews from the Treatment plans tab in their record. Click a dentist in the report for their question breakdown. The full list is paged independently of the summary.
 

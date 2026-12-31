@@ -165,7 +165,7 @@ export class Expenses extends AccountView {
       this.review.set({
         description: e.description,
         balance: e.balance,
-        payments: e.payments.filter((p) => !p.voided).sort((a, b) => b.date.localeCompare(a.date)),
+        payments: e.activePayments,
       });
   }
   readonly adding = signal(false);
@@ -202,9 +202,18 @@ export class Expenses extends AccountView {
       groups.set(p.expenseId, list);
     }
     return data.expenses.map((e) => {
-      const payments = groups.get(e.id) ?? [];
-      const { paid, lastPayment } = paymentSummary(payments);
-      return { ...e, displayRef: this.ref(e.id), ...totals(e.amount, paid), lastPayment, payments };
+      // Keep voided receipts in the full history only. Never merge payments made on the same day.
+      const history = (groups.get(e.id) ?? []).sort((a, b) => b.date.localeCompare(a.date));
+      const activePayments = history.filter((p) => !p.voided);
+      const { paid, lastPayment } = paymentSummary(activePayments);
+      return {
+        ...e,
+        displayRef: this.ref(e.id),
+        ...totals(e.amount, paid),
+        lastPayment,
+        history,
+        activePayments,
+      };
     });
   });
   readonly rows = computed(() => {
@@ -224,10 +233,10 @@ export class Expenses extends AccountView {
       )
       .map((e) => {
         if (this.byPayment()) {
-          const matched = paymentSummary(
-            e.payments.filter((p) => this.dateFilter.includes(p.date)),
-          );
-          return matched.lastPayment ? { ...e, matched } : null;
+          const payments = e.activePayments.filter((p) => this.dateFilter.includes(p.date));
+          return payments.length
+            ? { ...e, matched: { ...paymentSummary(payments), payments } }
+            : null;
         }
         return this.dateFilter.includes(this.basis() === 'Due date' ? e.due : e.date)
           ? { ...e, matched: null }
@@ -249,11 +258,10 @@ export class Expenses extends AccountView {
     ] as const;
   });
   readonly item = computed(() => this.accountsByExpense().find((e) => e.id === this.selected()));
-  readonly payments = computed(() =>
-    this.store
-      .data()
-      .expensePayments.filter((p) => p.expenseId === this.selected())
-      .map((p) => ({ ...p, account: this.i18n.label(this.item()?.description ?? '') }))
-      .sort((a, b) => b.date.localeCompare(a.date)),
-  );
+  readonly payments = computed(() => {
+    const item = this.item();
+    if (!item) return [];
+    const account = this.i18n.label(item.description);
+    return item.history.map((p) => ({ ...p, account }));
+  });
 }

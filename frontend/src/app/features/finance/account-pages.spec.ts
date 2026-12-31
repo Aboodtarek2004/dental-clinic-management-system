@@ -375,6 +375,7 @@ describe('finance pages', () => {
       );
     }
     const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+    expect(page().querySelectorAll('.settled li')).toHaveLength(2);
     await click('Undo payment');
     expect(page().querySelector<HTMLButtonElement>('undo-payment .primary')?.disabled).toBe(true);
     page().querySelector<HTMLInputElement>('input[value="rc-100000"]')!.click();
@@ -387,6 +388,11 @@ describe('finance pages', () => {
       balance: 100000,
     });
     expect(store.data().expensePayments.find((p) => p.id === 'rc-50000')?.voided).toBeUndefined();
+    expect(page().querySelector('expense-payment-dates')).toBeNull();
+    expect(page().querySelector('.settled time')?.getAttribute('datetime')).toBe(store.today());
+    await click(e.description);
+    expect(page().querySelectorAll('payment-history tbody tr')).toHaveLength(2);
+    expect(page().querySelector('payment-history s')?.textContent).toContain('100');
   });
   it('can cancel or confirm undoing a mistaken settlement without erasing its history', async () => {
     const e = { ...store.data().expenses[0], id: 'settled', description: 'Office internet' };
@@ -614,6 +620,20 @@ describe('finance pages', () => {
     harness.detectChanges();
     expect(page().querySelector('.settled time')?.getAttribute('datetime')).toBe(today);
     expect(page().querySelector('.settled')?.textContent).not.toContain('Last payment');
+    const breakdown = () =>
+      [...page().querySelectorAll('.settled li')].map((li) => [
+        li.querySelector('time')?.getAttribute('datetime'),
+        li.querySelector('bdi')?.textContent,
+      ]);
+    expect(breakdown()).toHaveLength(2);
+    await click('Show all (3)');
+    expect(breakdown()).toEqual([
+      [today, '100'],
+      [yesterday, '20'],
+      [yesterday, '30'],
+    ]);
+    await click('Show less');
+    expect(breakdown()).toHaveLength(2);
     const change = (key: string, value: string) => {
       const field = page().querySelector<HTMLInputElement | HTMLSelectElement>(
         '[aria-label="' + key + '"]',
@@ -632,11 +652,19 @@ describe('finance pages', () => {
       matched: { lastPayment: yesterday, paid: 50000 },
     });
     expect(component.periodPaid()).toBe(50000);
+    expect(breakdown()).toEqual([
+      [yesterday, '20'],
+      [yesterday, '30'],
+    ]);
+    expect(page().querySelector('.settled button')).toBeNull();
     expect(component.summary().map((metric) => metric.amount)).toEqual([150000, 150000, 0]);
     change('From', today);
     expect(page().querySelector('[role="alert"]')).toBeTruthy();
     change('To', today);
     expect(component.periodPaid()).toBe(100000);
+    expect(page().querySelector('expense-payment-dates')).toBeNull();
+    expect(page().querySelector('.settled time')?.getAttribute('datetime')).toBe(today);
+    expect(page().querySelector('.settled')?.textContent).toContain('100');
     change('From', yesterday);
     expect(component.periodPaid()).toBe(150000);
     change('Filter by date', 'Due date');
@@ -649,6 +677,50 @@ describe('finance pages', () => {
     expect(component.basis()).toBe('Expense date');
     expect(component.dateFilter.range()).toEqual({ from: '', to: '' });
     expect(component.rows()).toHaveLength(1);
+  });
+  it('shows dated partial payments per expense in Arabic and opens the complete ledger from the filtered register', async () => {
+    const i18n = TestBed.inject(LanguageService);
+    await i18n.setLanguage('ar');
+    try {
+      const accounts = TestBed.inject(AccountStore);
+      const e = store.data().expenses[0];
+      const today = store.today();
+      const yesterday = shiftDay(today, -1);
+      const cash = { method: 'Cash' as const, notes: '', reference: '' };
+      await accounts.expense({ ...e, id: 'other', description: 'Another bill' }, undefined, {
+        ...cash,
+        id: 'other-paid',
+        date: today,
+        amount: e.amount,
+      });
+      for (const [date, amount] of [
+        [yesterday, 25450],
+        [today, 50000],
+      ] as const) {
+        await accounts.pay(
+          { kind: 'expense', expenseId: e.id },
+          { ...cash, id: 'receipt-' + date, date, amount },
+        );
+      }
+      const screen = await harness.navigateByUrl('/finance/expenses', Expenses);
+      const lines = page().querySelectorAll('.settled li');
+      expect(lines).toHaveLength(2);
+      expect(lines[0].textContent).toContain(i18n.date(today));
+      expect(lines[0].textContent).toContain('50');
+      expect(lines[1].textContent).toContain(i18n.date(yesterday));
+      expect(lines[1].textContent).toContain('25.45');
+      screen.basis.set('Settlement date');
+      screen.dateFilter.period.set('Yesterday');
+      harness.detectChanges();
+      expect(screen.rows()).toHaveLength(1);
+      expect(screen.rows()[0]).toMatchObject({ paid: 75450, balance: 74550 });
+      await click('سجل الدفعات');
+      expect(
+        [...page().querySelectorAll('payment-history time')].map((t) => t.getAttribute('datetime')),
+      ).toEqual([today, yesterday]);
+    } finally {
+      await i18n.setLanguage('en');
+    }
   });
   it('adds an expense category with the expense, reuses it in corrections and keeps it out of inventory', async () => {
     const screen = await harness.navigateByUrl('/finance/expenses', Expenses);

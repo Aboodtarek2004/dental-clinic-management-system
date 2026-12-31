@@ -19,9 +19,7 @@
         [disabled]="busy() || status.isLoading()"
         (click)="show()"
       >
-        <ui-icon name="qr" />{{
-          i.t(r.state === 'new' ? 'Generate session review QR code' : 'Review link')
-        }}
+        <ui-icon name="qr" />{{ i.t(triggerLabel()) }}
       </button>
     }
   </div>
@@ -36,7 +34,7 @@
   <review-detail [id]="details()" (dismissed)="details.set('')" />
 }
 @if (open()) {
-  <ui-dialog [heading]="i.t('Session review')" (dismissed)="close()">
+  <ui-dialog [heading]="i.t('Session review')" [wide]="!preview()" (dismissed)="close()">
     <review-brand dialogTitle />
     @if (preview(); as draft) {
       @if (r?.state === 'pending') {
@@ -85,65 +83,52 @@
                 {{ i.t('Review details') }}
               </button>
             }
-          } @else if (r.state !== 'ineligible') {
-            @if (service.offline) {
-              <p class="hint">
+          } @else if (r.state === 'pending') {
+            @if (service.offline || link()) {
+              <div class="scan-panel">
+                <review-qr [source]="service.offline ? 'demo' : { url: link() }" />
+                <div class="scan-info">
+                  @if (service.offline) {
+                    <strong>{{ i.t('Local demo · Test scan') }}</strong>
+                    <p class="hint">
+                      {{
+                        i.t(
+                          'Scanning shows a test message. To open the form on a phone, the clinic server must issue a secure link.'
+                        )
+                      }}
+                    </p>
+                    <button type="button" class="btn primary" (click)="tryForm()">
+                      {{ i.t('Try the patient form') }}
+                    </button>
+                  } @else {
+                    <strong>{{ i.t('Scan to review this session') }}</strong>
+                    <button type="button" class="btn primary" (click)="copy()">
+                      <ui-icon name="clipboard" />{{
+                        i.t(copied() ? 'Link copied' : 'Copy review link')
+                      }}
+                    </button>
+                  }
+                </div>
+              </div>
+            } @else {
+              <p>
                 {{
                   i.t(
-                    'Local demo. Test on this device. Scanning from a phone requires a link issued by the clinic server.'
+                    'The previous link is still active. Generate a replacement to display a new code.'
                   )
                 }}
               </p>
             }
-            @if (r.state === 'pending') {
-              @if (service.offline) {
-                <button type="button" class="btn primary" (click)="tryForm()">
-                  {{ i.t('Try the patient form') }}
-                </button>
-              } @else if (link()) {
-                @defer (when link()) {
-                  <review-qr [link]="link()" />
-                }
-                <button type="button" class="btn primary" (click)="copy()">
-                  <ui-icon name="clipboard" />{{
-                    i.t(copied() ? 'Link copied' : 'Copy review link')
-                  }}
-                </button>
-              } @else {
-                <p>
-                  {{
-                    i.t(
-                      'The previous link is still active. Generate a replacement to display a new code.'
-                    )
-                  }}
-                </p>
-              }
-            }
             @if (confirm()) {
-              <p>{{ i.t('Replacing this link will invalidate the previous code.') }}</p>
-              <div class="actions">
-                <button class="btn" type="button" (click)="confirm.set(false)">
-                  {{ i.t('Cancel') }}
-                </button>
-                <button class="btn primary" type="button" (click)="generate()">
-                  {{ i.t('Replace link') }}
-                </button>
-              </div>
-            } @else {
-              <div class="actions">
-                <button type="button" class="btn" (click)="refresh()">
-                  {{ i.t('Refresh status') }}
-                </button>
-                <button
-                  type="button"
-                  class="btn"
-                  (click)="r.state === 'pending' ? confirm.set(true) : generate()"
-                >
-                  {{
-                    i.t(r.state === 'new' ? 'Generate session review QR code' : 'Regenerate code')
-                  }}
-                </button>
-              </div>
+              <p>
+                {{
+                  i.t(
+                    service.offline
+                      ? 'Restart the demo with the current review questions?'
+                      : 'Replacing this link will invalidate the previous code.'
+                  )
+                }}
+              </p>
             }
           }
         }
@@ -153,6 +138,35 @@
       </div>
     }
     <div class="form-actions">
+      @if (r && canIssue()) {
+        @if (confirm() && r.state === 'pending') {
+          <button class="btn" type="button" (click)="confirm.set(false)">
+            {{ i.t('Cancel') }}
+          </button>
+          <button class="btn primary" type="button" (click)="generate()">
+            {{ i.t(service.offline ? 'Restart demo' : 'Replace link') }}
+          </button>
+        } @else {
+          <button type="button" class="btn" (click)="refresh()">
+            {{ i.t('Refresh status') }}
+          </button>
+          <button
+            type="button"
+            class="btn"
+            (click)="r.state === 'pending' ? confirm.set(true) : generate()"
+          >
+            {{
+              i.t(
+                r.state === 'new'
+                  ? 'Generate session review QR code'
+                  : service.offline
+                    ? 'Restart demo'
+                    : 'Regenerate code'
+              )
+            }}
+          </button>
+        }
+      }
       <button type="button" class="btn" (click)="close()">{{ i.t('Close') }}</button>
     </div>
   </ui-dialog>

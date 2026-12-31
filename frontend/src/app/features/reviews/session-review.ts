@@ -87,6 +87,23 @@ export class SessionReview {
   readonly message = signal('');
   readonly copied = signal(false);
   readonly success = signal(false);
+  readonly triggerLabel = computed(() => {
+    const state = this.current()?.state;
+    if (state === 'new') return 'Generate session review QR code';
+    if (!this.service.offline) return 'Review link';
+    return state === 'expired' ? 'Restart demo' : 'Show test QR code';
+  });
+  readonly canIssue = computed(() => {
+    const row = this.current();
+    return (
+      !!row &&
+      row.state !== 'reviewed' &&
+      row.state !== 'ineligible' &&
+      !this.busy() &&
+      !this.status.isLoading() &&
+      !this.preview()
+    );
+  });
   readonly day = timestampDate;
   readonly time = timeOf;
   readonly score = scoreText;
@@ -94,7 +111,7 @@ export class SessionReview {
     const r = this.current();
     if (!r || this.busy()) return;
     this.open.set(true);
-    if (r.state === 'new') void this.generate();
+    if (r.state === 'new' || (this.service.offline && r.state === 'expired')) void this.generate();
     else this.refresh();
   }
   close() {
@@ -113,14 +130,7 @@ export class SessionReview {
   }
   async generate() {
     const current = this.current();
-    if (
-      !current ||
-      current.state === 'reviewed' ||
-      current.state === 'ineligible' ||
-      this.busy() ||
-      this.status.isLoading()
-    )
-      return;
+    if (!current || !this.canIssue()) return;
     this.busy.set(true);
     this.confirm.set(false);
     this.copied.set(false);
